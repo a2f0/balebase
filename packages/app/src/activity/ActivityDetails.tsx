@@ -114,20 +114,27 @@ export const actionLabels: Record<string, string> = {
   ...systemActionLabels,
 };
 
+/** Details that are the root's one-line summary. */
+const detailSummaries: Partial<
+  Record<string, (event: ActivityEvent) => string>
+> = {
+  api_key: apiKeySummary,
+  contract: contractActivitySummary,
+  contract_template: contractActivitySummary,
+  employee_requirement: requirementActivitySummary,
+  organization: organizationActivitySummary,
+  organization_group: groupActivitySummary,
+  organization_invitation: organizationActivitySummary,
+  project: projectActivitySummary,
+  user: purgeSummary,
+};
+
 /** One-line summaries for roots whose events share a format. */
 const rootSummaries: Partial<Record<string, (event: ActivityEvent) => string>> =
   {
-    api_key: apiKeySummary,
-    contract: contractActivitySummary,
-    contract_template: contractActivitySummary,
-    employee_requirement: requirementActivitySummary,
+    ...detailSummaries,
     equipment: equipmentActivitySummary,
-    organization: organizationActivitySummary,
-    organization_group: groupActivitySummary,
-    organization_invitation: organizationActivitySummary,
     organization_member: memberSummary,
-    project: projectActivitySummary,
-    user: purgeSummary,
   };
 
 function memberSummary(event: ActivityEvent) {
@@ -176,21 +183,6 @@ export function activitySummary(event: ActivityEvent) {
   }
   return textValue(details.title) || textValue(details.filename) || "Details";
 }
-
-/** Details that are the root's one-line summary. */
-const detailSummaries: Partial<
-  Record<string, (event: ActivityEvent) => string>
-> = {
-  api_key: apiKeySummary,
-  contract: contractActivitySummary,
-  contract_template: contractActivitySummary,
-  employee_requirement: requirementActivitySummary,
-  organization: organizationActivitySummary,
-  organization_group: groupActivitySummary,
-  organization_invitation: organizationActivitySummary,
-  project: projectActivitySummary,
-  user: purgeSummary,
-};
 
 export function ActivityDetails({ event }: { event: ActivityEvent }) {
   const details = event.details;
