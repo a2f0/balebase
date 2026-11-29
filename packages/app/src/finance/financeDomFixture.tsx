@@ -6,23 +6,16 @@ import type {
 } from "@balebase/validators/finance";
 import type { FinancePeriod } from "@balebase/validators/rules";
 import { act, type ReactNode } from "react";
-import type { Root } from "react-dom/client";
+import type { installDom } from "../testing/dom";
 import { IntersectionObserverFixture } from "../testing/intersectionObserver";
 import { Finance } from "./Finance";
 
-type Handler = (url: URL, init?: RequestInit) => Response | Promise<Response>;
-
-interface FinanceDomWindow {
-  Event: new (type: string, init?: { bubbles?: boolean }) => unknown;
-  HTMLInputElement: { prototype: object };
-  MouseEvent: new (type: string, init?: { bubbles?: boolean }) => unknown;
-}
-
-interface InstalledFinanceDom {
-  mount: (node: ReactNode) => Promise<{ container: HTMLElement; root: Root }>;
-  respond: (handler: Handler) => void;
-  window: FinanceDomWindow;
-}
+type InstalledFinanceDom = Pick<
+  ReturnType<typeof installDom>,
+  "mount" | "respond" | "window"
+>;
+type Handler = Parameters<InstalledFinanceDom["respond"]>[0];
+type FinanceDomWindow = InstalledFinanceDom["window"];
 
 /**
  * Whether a request reached `handler` for the change feed (each load reads
@@ -42,7 +35,7 @@ export function isFeed(url: URL) {
  * feed is worked out from it against what the device was last sent.
  */
 function respondWithFeed(
-  respondFetch: (handler: Handler) => void,
+  respondFetch: InstalledFinanceDom["respond"],
   handler: Handler,
 ) {
   const sent: Map<string, FinanceTransaction>[] = [];
@@ -81,6 +74,24 @@ function findButton(container: HTMLElement, label: string) {
   return match;
 }
 
+async function clickButton(
+  container: HTMLElement,
+  dom: FinanceDomWindow,
+  label: string,
+) {
+  await act(async () => {
+    findButton(container, label).dispatchEvent(
+      new dom.MouseEvent("click", { bubbles: true }) as unknown as MouseEvent,
+    );
+  });
+}
+
+function menuItems() {
+  return [...document.querySelectorAll('[role="menuitem"]')].map(
+    (item) => item.textContent,
+  );
+}
+
 async function chooseMenuItem(label: string) {
   const item = [
     ...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
@@ -95,6 +106,26 @@ async function openMenu(container: HTMLElement, name: string) {
   );
   if (!trigger) throw new Error(`No menu for ${name}`);
   await act(async () => trigger.click());
+}
+
+function moneyTotalsOf(container: HTMLElement) {
+  return [...container.querySelectorAll(".financeTransactionTotals dd")].map(
+    (amount) => amount.textContent,
+  );
+}
+
+function rowNamesOf(container: HTMLElement) {
+  return [...container.querySelectorAll(".financeTransactionName")].map(
+    (row) => row.textContent,
+  );
+}
+
+function selectedAccountsOf(container: HTMLElement) {
+  return [
+    ...container.querySelectorAll(
+      '.financeAccount[aria-pressed="true"] .financeAccountName',
+    ),
+  ].map((node) => node.textContent);
 }
 
 async function typeSearch(
@@ -134,9 +165,13 @@ async function selectSort(
   });
 }
 
-/** Creates DOM test helpers bound to the caller's `installDom` instance. */
+/**
+ * Creates DOM test helpers bound to the caller's `installDom` instance.
+ * Call once at the top level of a test file: registers an `afterEach` hook
+ * that clears `IntersectionObserverFixture.instances`.
+ */
 export function createFinanceDomHarness({
-  mount,
+  mount: installMount,
   respond: respondFetch,
   window: dom,
 }: InstalledFinanceDom) {
@@ -147,7 +182,11 @@ export function createFinanceDomHarness({
     IntersectionObserverFixture.instances.length = 0;
   });
 
-  const button = (label: string) => findButton(container, label);
+  async function mount(node: ReactNode) {
+    const view = await installMount(node);
+    container = view.container;
+    return view;
+  }
 
   /** Renders Finance at a path; the result navigates as Back or a link would. */
   async function mountFinance(
@@ -170,7 +209,6 @@ export function createFinanceDomHarness({
       );
     };
     const view = await mount(page(pathname));
-    container = view.container;
     function navigate(path: string) {
       view.root.render(page(path));
     }
@@ -181,45 +219,21 @@ export function createFinanceDomHarness({
     get container() {
       return container;
     },
-    set container(next: HTMLElement) {
-      container = next;
-    },
     get currentPath() {
       return currentPath;
     },
-    button,
+    button: (label: string) => findButton(container, label),
     choose: chooseMenuItem,
-    async click(label: string) {
-      await act(async () => {
-        button(label).dispatchEvent(
-          new dom.MouseEvent("click", {
-            bubbles: true,
-          }) as unknown as MouseEvent,
-        );
-      });
-    },
-    menuItems: () =>
-      [...document.querySelectorAll('[role="menuitem"]')].map(
-        (item) => item.textContent,
-      ),
-    moneyTotals: () =>
-      [...container.querySelectorAll(".financeTransactionTotals dd")].map(
-        (amount) => amount.textContent,
-      ),
+    click: (label: string) => clickButton(container, dom, label),
+    menuItems,
+    moneyTotals: () => moneyTotalsOf(container),
+    mount,
     mountFinance,
     openRowMenu: (name: string) => openMenu(container, name),
     respond: (handler: Handler) => respondWithFeed(respondFetch, handler),
-    rowNames: () =>
-      [...container.querySelectorAll(".financeTransactionName")].map(
-        (row) => row.textContent,
-      ),
+    rowNames: () => rowNamesOf(container),
     searchHistory: (value: string) => typeSearch(container, dom, value),
-    selectedAccounts: () =>
-      [
-        ...container.querySelectorAll(
-          '.financeAccount[aria-pressed="true"] .financeAccountName',
-        ),
-      ].map((node) => node.textContent),
+    selectedAccounts: () => selectedAccountsOf(container),
     sortHistory: (value: string) => selectSort(container, dom, value),
   };
 }

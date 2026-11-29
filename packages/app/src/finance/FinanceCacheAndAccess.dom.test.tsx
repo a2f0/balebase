@@ -20,13 +20,14 @@ const installed = installDom({
     IntersectionObserver: IntersectionObserverFixture,
   }),
 });
-const { mount, respond: respondFetch, window: dom } = installed;
+const { respond: respondFetch, window: dom } = installed;
 const finance = createFinanceDomHarness(installed);
 const {
   button,
   choose,
   click,
   moneyTotals,
+  mount,
   mountFinance,
   openRowMenu,
   respond,
@@ -206,13 +207,13 @@ describe("Finance cache and access", () => {
         : Response.json(data),
     );
     const scope = { organizationId: "organization", userId: "person" };
-    ({ container: finance.container } = await mount(
+    await mount(
       <Finance
         onNavigate={() => undefined}
         pathname="/finance"
         scope={scope}
       />,
-    ));
+    );
     expect(rowNames()).toEqual(["Coffee", "Supplies"]);
     const otherTab = new BroadcastChannel("balebase-finance-cleared");
     const announce = (cleared: object) =>
@@ -268,7 +269,6 @@ describe("Finance cache and access", () => {
     respond(() => Response.json(data));
     try {
       const view = await mount(section("/finance", "overview"));
-      finance.container = view.container;
       await click("By payee");
       await view.render(section("/finance/transactions/Coffee", "record"));
       await view.render(section("/finance", "overview"));
@@ -292,7 +292,6 @@ describe("Finance cache and access", () => {
     });
     try {
       const view = await mount(section("/finance", "overview"));
-      finance.container = view.container;
       await view.render(section("/finance/categories", "categories"));
       const download = Promise.withResolvers<void>();
       held = download.promise;
@@ -336,7 +335,6 @@ describe("Finance cache and access", () => {
     });
     try {
       const view = await mount(section("/finance", "overview"));
-      finance.container = view.container;
       await click("By payee");
       await view.render(section("/finance/transactions/Coffee", "record"));
       // Hidden, Finance ignores its load, but the refusal clears the copy
@@ -362,7 +360,6 @@ describe("Finance cache and access", () => {
       <Finance onNavigate={() => undefined} pathname={pathname} scope={scope} />
     );
     const view = await mount(page("/finance"));
-    finance.container = view.container;
     expect(rowNames()).toEqual(["Coffee", "Supplies"]);
     // Another tab switched organizations; this one loads again.
     switched = true;
@@ -381,13 +378,13 @@ describe("Finance cache and access", () => {
         ? Response.json({ currencies: [], from: null, to: null })
         : Response.json(data),
     );
-    ({ container: finance.container } = await mount(
+    await mount(
       <Finance
         onNavigate={() => undefined}
         pathname="/finance/reports"
         scope={{ organizationId: "organization", userId: "person" }}
       />,
-    ));
+    );
     expect(finance.container.textContent).toContain(
       "Spending by expense category",
     );
@@ -614,7 +611,6 @@ describe("Finance cache and access", () => {
       />
     );
     const view = await mount(page("organization"));
-    finance.container = view.container;
     await click("Add common categories");
     // The session moves to another organization while the save waits.
     organizationId = "other";
@@ -691,86 +687,88 @@ describe("Finance cache and access", () => {
   });
 });
 
-it("clears what is shown when sync polling finds access gone", async () => {
-  using polls = holdTimers(syncPollMs);
-  respond((url) =>
-    url.pathname.endsWith("/sync-status")
-      ? Response.json({ error: "Finance access required." }, { status: 403 })
-      : Response.json({
-          ...data,
-          connections: [
-            {
-              id: "connection-1",
-              institutionId: null,
-              institutionName: "Bank",
-              accountCount: 1,
-              createdAt: "2026-01-01",
-              errorCode: null,
-              lastSyncedAt: null,
-              status: "active",
-              dailySync: true,
-              syncStatus: "running",
-            },
-          ],
-        }),
-  );
-  await mountFinance();
-  expect(rowNames()).toEqual(["Coffee", "Supplies"]);
-  await polls.fire();
-  expect(rowNames()).toEqual([]);
-  expect(finance.container.textContent).toContain("Finance access required.");
-});
-
-it("polls a running bank sync and catches up once it finishes", async () => {
-  using polls = holdTimers(syncPollMs);
-  let feedRequests = 0;
-  let statusRequests = 0;
-  let finished = false;
-  const listing: FinanceData = {
-    ...data,
-    connections: [
-      {
-        id: "connection-1",
-        institutionId: null,
-        institutionName: "Bank",
-        accountCount: 1,
-        createdAt: "2026-01-01",
-        errorCode: null,
-        lastSyncedAt: null,
-        status: "active",
-        dailySync: true,
-        syncStatus: "running",
-      },
-    ],
-  };
-  respond((url) => {
-    if (url.pathname.endsWith("/sync-status")) {
-      statusRequests++;
-      return Response.json({
-        connection: {
-          syncJob: { status: finished ? "succeeded" : "running" },
-        },
-      });
-    }
-    if (isFeed(url)) feedRequests++;
-    return Response.json(
-      finished
-        ? {
-            ...listing,
-            connections: [],
-            transactions: [...data.transactions, transaction("New expense")],
-          }
-        : listing,
+describe("Finance sync polling", () => {
+  it("clears what is shown when sync polling finds access gone", async () => {
+    using polls = holdTimers(syncPollMs);
+    respond((url) =>
+      url.pathname.endsWith("/sync-status")
+        ? Response.json({ error: "Finance access required." }, { status: 403 })
+        : Response.json({
+            ...data,
+            connections: [
+              {
+                id: "connection-1",
+                institutionId: null,
+                institutionName: "Bank",
+                accountCount: 1,
+                createdAt: "2026-01-01",
+                errorCode: null,
+                lastSyncedAt: null,
+                status: "active",
+                dailySync: true,
+                syncStatus: "running",
+              },
+            ],
+          }),
     );
+    await mountFinance();
+    expect(rowNames()).toEqual(["Coffee", "Supplies"]);
+    await polls.fire();
+    expect(rowNames()).toEqual([]);
+    expect(finance.container.textContent).toContain("Finance access required.");
   });
-  await mountFinance();
-  expect(feedRequests).toBe(1);
-  await polls.fire();
-  expect(statusRequests).toBe(1);
-  expect(feedRequests).toBe(1);
-  expect(rowNames()).toEqual(["Coffee", "Supplies"]);
-  finished = true;
-  await polls.fire();
-  expect(feedRequests).toBe(2);
-  expect(rowNames()).toEqual(["Coffee", "Supplies", "New expense"]);
+
+  it("polls a running bank sync and catches up once it finishes", async () => {
+    using polls = holdTimers(syncPollMs);
+    let feedRequests = 0;
+    let statusRequests = 0;
+    let finished = false;
+    const listing: FinanceData = {
+      ...data,
+      connections: [
+        {
+          id: "connection-1",
+          institutionId: null,
+          institutionName: "Bank",
+          accountCount: 1,
+          createdAt: "2026-01-01",
+          errorCode: null,
+          lastSyncedAt: null,
+          status: "active",
+          dailySync: true,
+          syncStatus: "running",
+        },
+      ],
+    };
+    respond((url) => {
+      if (url.pathname.endsWith("/sync-status")) {
+        statusRequests++;
+        return Response.json({
+          connection: {
+            syncJob: { status: finished ? "succeeded" : "running" },
+          },
+        });
+      }
+      if (isFeed(url)) feedRequests++;
+      return Response.json(
+        finished
+          ? {
+              ...listing,
+              connections: [],
+              transactions: [...data.transactions, transaction("New expense")],
+            }
+          : listing,
+      );
+    });
+    await mountFinance();
+    expect(feedRequests).toBe(1);
+    await polls.fire();
+    expect(statusRequests).toBe(1);
+    expect(feedRequests).toBe(1);
+    expect(rowNames()).toEqual(["Coffee", "Supplies"]);
+    finished = true;
+    await polls.fire();
+    expect(feedRequests).toBe(2);
+    expect(rowNames()).toEqual(["Coffee", "Supplies", "New expense"]);
+  });
 });
