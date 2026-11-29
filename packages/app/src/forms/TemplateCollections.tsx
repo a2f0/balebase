@@ -247,13 +247,13 @@ function TemplateCard({
   );
 }
 
-function TemplateRow({
+export function TemplateRow({
   actions,
   target,
   template,
 }: {
-  actions: ReactNode;
-  target: MenuTarget | undefined;
+  actions?: ReactNode;
+  target?: MenuTarget | undefined;
   template: ListedTemplate;
 }) {
   return (
@@ -278,7 +278,7 @@ function TemplateRow({
 }
 
 /** A template's size and version, and how many forms it has when given. */
-export function TemplateStats({
+function TemplateStats({
   formCount,
   template,
 }: {

@@ -1,13 +1,16 @@
-import { errorMessage } from "@balebase/client-sdk";
-import { Button, Card, PageSection, Toast } from "@balebase/ui/react";
-import { useCallback, useEffect, useReducer, useRef } from "react";
 import { balebase } from "../balebase";
-import { ListRow } from "../shared/ListRow";
-import { countLabel, formatDate } from "../shared/labels";
-import { initialRestore, restoreTransition } from "../shared/restoreState";
-import { useLoad } from "../shared/useLoad";
+import { DeletedRecordsSection } from "../shared/DeletedRecordsSection";
 import { equipmentPath } from "../workspace/workspacePaths";
 import { equipmentName } from "./equipmentLabels";
+
+async function loadDeletedEquipment() {
+  const { canManage, equipment } = await balebase().api.equipment.listDeleted();
+  return { canManage, items: equipment };
+}
+
+async function restoreEquipment(id: string) {
+  return (await balebase().api.equipment.restore(id)).id;
+}
 
 /**
  * Deleted equipment, which keeps its assignee, email links, and history, and
@@ -18,91 +21,18 @@ export function DeletedEquipment({
 }: {
   onNavigate: (pathname: string) => void;
 }) {
-  const loaded = useLoad(
-    useCallback(() => balebase().api.equipment.listDeleted(), []),
-    "Could not load deleted equipment.",
-  );
-  const { reload } = loaded;
-  const [restore, dispatch] = useReducer(restoreTransition, initialRestore);
-  const requests = useRef(0);
-  // Entering `restored` opens the item. An unmounted section runs no
-  // effects, so a restore that finishes after the person left stays put.
-  useEffect(() => {
-    if (restore.status === "restored") onNavigate(equipmentPath(restore.id));
-  }, [restore, onNavigate]);
-  const listing = loaded.data;
-  // A failed load says so, with a retry, so deleted equipment stays within
-  // reach.
-  const failure = loaded.error && (
-    <>
-      <Toast tone="danger">{loaded.error}</Toast>
-      <Button icon="refresh" onClick={() => void reload()} size="sm">
-        Retry
-      </Button>
-    </>
-  );
-  if (!listing?.equipment.length)
-    return failure ? (
-      <PageSection title="Deleted equipment">{failure}</PageSection>
-    ) : null;
-
-  async function restoreItem(id: string) {
-    requests.current += 1;
-    const request = requests.current;
-    dispatch({ request, type: "restoreStarted" });
-    try {
-      const item = await balebase().api.equipment.restore(id);
-      dispatch({ id: item.id, request, type: "restoreSucceeded" });
-    } catch (cause) {
-      dispatch({
-        error: errorMessage(cause, "Could not restore the equipment."),
-        request,
-        type: "restoreFailed",
-      });
-    }
-  }
-
   return (
-    <PageSection
-      actions={
-        <span className="sectionCount">
-          {countLabel(listing.equipment.length, "item")}
-        </span>
-      }
+    <DeletedRecordsSection
+      countSingular="item"
       description="Restoring an item brings back its assignee and linked emails."
+      itemTitle={equipmentName}
+      load={loadDeletedEquipment}
+      loadError="Could not load deleted equipment."
+      onNavigate={onNavigate}
+      pathFor={equipmentPath}
+      restore={restoreEquipment}
+      restoreError="Could not restore the equipment."
       title="Deleted equipment"
-    >
-      {failure}
-      {restore.status === "failed" && (
-        <Toast tone="danger">{restore.error}</Toast>
-      )}
-      <Card flush>
-        <ul className="rowList">
-          {listing.equipment.map((item) => (
-            <ListRow
-              icon="trash"
-              items={
-                listing.canManage
-                  ? [
-                      {
-                        disabled:
-                          restore.status === "restoring" ||
-                          restore.status === "restored",
-                        icon: "restore",
-                        id: "restore",
-                        label: "Restore",
-                        onSelect: () => void restoreItem(item.id),
-                      },
-                    ]
-                  : []
-              }
-              key={item.id}
-              meta={`Deleted ${formatDate(item.deletedAt)}${item.deletedBy ? ` by ${item.deletedBy.name}` : ""}`}
-              title={equipmentName(item)}
-            />
-          ))}
-        </ul>
-      </Card>
-    </PageSection>
+    />
   );
 }
