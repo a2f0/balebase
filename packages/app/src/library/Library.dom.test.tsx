@@ -4,6 +4,9 @@ import { installDom } from "../testing/dom";
 import { Library } from "./Library";
 
 const {
+  button,
+  click,
+  fill,
   mount,
   respond,
   window: dom,
@@ -236,4 +239,128 @@ it("puts a folder's files, emails, and activity on separate tabs", async () => {
   });
   expect(visible()).toEqual([tabs[1]?.id]);
   expect(document.activeElement).toBe(tabs[1] ?? null);
+});
+
+it("creates, renames, and cancels folders with the folder name form", async () => {
+  const mutations: Array<{ body: unknown; method: string; path: string }> = [];
+  const folder = {
+    createdAt: "2026-10-01T09:00:00.000Z",
+    emailCount: 0,
+    fileCount: 0,
+    id: "folder-1",
+    name: "Tax returns",
+  };
+  respond(async (url, init) => {
+    if (init?.method && init.method !== "GET") {
+      mutations.push({
+        body: JSON.parse(String(init.body)),
+        method: init.method,
+        path: url.pathname,
+      });
+      return Response.json({ folder });
+    }
+    if (url.pathname === "/api/library/folders/folder-1")
+      return Response.json({ emails: [], folder });
+    if (url.pathname === "/api/library/folders")
+      return Response.json({ folders: [folder] });
+    return Response.json({ objects: [] });
+  });
+  const { container, render } = await mount(
+    <Library
+      onNavigate={() => undefined}
+      onResendVerification={async () => undefined}
+      pathname="/"
+      user={user}
+    />,
+  );
+  await settle();
+  await click(button("New folder", container));
+  const createSubmit = button("Create folder", container);
+  expect(createSubmit.disabled).toBeTrue();
+  await fill(
+    container.querySelector<HTMLInputElement>("input.input"),
+    "  Receipts  ",
+  );
+  expect(createSubmit.disabled).toBeFalse();
+  await click(createSubmit);
+  expect(mutations).toEqual([
+    {
+      body: { name: "Receipts" },
+      method: "POST",
+      path: "/api/library/folders",
+    },
+  ]);
+  expect(container.querySelector("form")).toBeNull();
+
+  await render(
+    <Library
+      onNavigate={() => undefined}
+      onResendVerification={async () => undefined}
+      pathname="/library/folder-1"
+      user={user}
+    />,
+  );
+  await settle();
+  await click(button("Rename", container));
+  const save = button("Save", container);
+  expect(save.disabled).toBeTrue();
+  await fill(
+    container.querySelector<HTMLInputElement>("input.input"),
+    "Tax 2026",
+  );
+  expect(save.disabled).toBeFalse();
+  await click(button("Cancel", container));
+  expect(container.querySelector("form")).toBeNull();
+
+  await click(button("Rename", container));
+  await fill(
+    container.querySelector<HTMLInputElement>("input.input"),
+    "  Tax 2026 ",
+  );
+  await click(button("Save", container));
+  expect(mutations).toHaveLength(2);
+  expect(mutations[1]).toEqual({
+    body: { name: "Tax 2026" },
+    method: "PATCH",
+    path: "/api/library/folders/folder-1",
+  });
+  expect(container.querySelector("form")).toBeNull();
+});
+
+it("shows the verification banner and resends verification email", async () => {
+  respond(async (url) =>
+    Response.json(
+      url.pathname === "/api/objects" ? { objects: [] } : { folders: [] },
+    ),
+  );
+  let resends = 0;
+  let shouldFail = false;
+  const { container } = await mount(
+    <Library
+      initialNotice="Welcome back."
+      onNavigate={() => undefined}
+      onResendVerification={async () => {
+        resends += 1;
+        if (shouldFail) throw new Error("network");
+      }}
+      pathname="/"
+      user={{ ...user, emailVerified: false }}
+    />,
+  );
+  await settle();
+  expect(container.textContent).toContain("Welcome back.");
+  expect(container.textContent).toContain("Verify your email");
+  expect(container.textContent).toContain("sam@example.com");
+
+  await click(button("Resend email", container));
+  expect(resends).toBe(1);
+  expect(container.textContent).not.toContain("Welcome back.");
+  expect(container.textContent).toContain(
+    "Verification email sent. Check your inbox.",
+  );
+
+  shouldFail = true;
+  await click(button("Resend email", container));
+  expect(resends).toBe(2);
+  expect(container.textContent).toContain("network");
 });
