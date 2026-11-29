@@ -545,8 +545,9 @@ span the whole application. The map is a starting point, not a coverage claim.
   uncertain; do not assume the original migration is the current model.
 - `packages/validators/src/activity.ts` and
   `packages/api-client/src/activity.ts`: typed request/response contracts.
-- `packages/app/src/activity/Activity.tsx`, `ActivityFeed.tsx`, and
-  `activitySource.ts`: workspace and record history readers and presentation.
+- `packages/app/src/activity/Activity.tsx`, `ActivityFeed.tsx`,
+  `ActivityDetails.tsx`, `activityPaths.ts`, and `activitySource.ts`: workspace
+  and record history readers and presentation.
 - `packages/api/src/organizations/organizationGroups.ts`: capability
   checks. Finance activity has stricter visibility than ordinary
   organization activity.
