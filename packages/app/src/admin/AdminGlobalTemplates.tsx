@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -16,12 +15,9 @@ import { useCallback, useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
 import { FormTemplateBuilder } from "../forms/FormTemplateBuilder";
-import {
-  TemplateStats,
-  templateStatusTone,
-} from "../forms/TemplateCollections";
+import { TemplateRow } from "../forms/TemplateCollections";
 import { AppButtonLink } from "../shared/AppLink";
-import { countLabel, formatDate, formatLabel } from "../shared/labels";
+import { countLabel, formatDate } from "../shared/labels";
 import { useAction } from "../shared/useAction";
 import { useLoad } from "../shared/useLoad";
 import {
@@ -129,25 +125,11 @@ function GlobalFormList({
           }
           title="Global templates"
         >
-          {templates?.length ? (
-            <Card className="formTemplateList" flush>
-              <ul className="rowList">
-                {templates.map((template) => (
-                  <GlobalFormRow
-                    key={template.id}
-                    onNavigate={onNavigate}
-                    template={template}
-                  />
-                ))}
-              </ul>
-            </Card>
-          ) : templates ? (
-            <EmptyState compact icon="template" title="No global templates">
-              Create a global template to share it with every organization.
-            </EmptyState>
-          ) : (
-            !error && <LoadingState label="Loading global templates…" />
-          )}
+          <GlobalTemplatesList
+            error={error}
+            onNavigate={onNavigate}
+            templates={templates}
+          />
         </PageSection>
         <DiscardedTemplates
           busy={busy}
@@ -251,46 +233,53 @@ function DiscardedTemplates({
   );
 }
 
+function GlobalTemplatesList({
+  error,
+  onNavigate,
+  templates,
+}: {
+  error: string | undefined;
+  onNavigate: (pathname: string) => void;
+  templates: FormTemplateSummary[] | undefined;
+}) {
+  if (templates?.length) {
+    return (
+      <Card className="formTemplateList" flush>
+        <ul className="rowList">
+          {templates.map((template) => (
+            <TemplateRow
+              actions={
+                <AppButtonLink
+                  href={globalTemplatesPath(template.id)}
+                  icon="edit"
+                  onNavigate={onNavigate}
+                  size="sm"
+                >
+                  Manage
+                </AppButtonLink>
+              }
+              key={template.id}
+              template={template}
+            />
+          ))}
+        </ul>
+      </Card>
+    );
+  }
+  if (templates) {
+    return (
+      <EmptyState compact icon="template" title="No global templates">
+        Create a global template to share it with every organization.
+      </EmptyState>
+    );
+  }
+  return !error ? <LoadingState label="Loading global templates…" /> : null;
+}
+
 /** When the purge job may delete a template discarded at `discardedAt`. */
 function purgeDate(discardedAt: string) {
   return (
     new Date(discardedAt).getTime() +
     discardedTemplateRetentionDays * 24 * 60 * 60 * 1000
-  );
-}
-
-function GlobalFormRow({
-  onNavigate,
-  template,
-}: {
-  onNavigate: (pathname: string) => void;
-  template: FormTemplateSummary;
-}) {
-  const href = globalTemplatesPath(template.id);
-  return (
-    <li className="row formTemplateRow">
-      <span className="rowMain">
-        <span className="rowTitle">{template.name}</span>
-        <span className="rowMeta">
-          {template.description || "A custom template."}
-        </span>
-      </span>
-      <span className="formTemplateRowStats">
-        <Badge dot tone={templateStatusTone(template.status)}>
-          {formatLabel(template.status)}
-        </Badge>
-        <TemplateStats formCount={template.formCount} template={template} />
-      </span>
-      <span className="rowActions formTemplateRowActions">
-        <AppButtonLink
-          href={href}
-          icon="edit"
-          onNavigate={onNavigate}
-          size="sm"
-        >
-          Manage
-        </AppButtonLink>
-      </span>
-    </li>
   );
 }

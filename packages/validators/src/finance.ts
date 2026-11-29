@@ -369,17 +369,21 @@ const CategorizationRuleSchema = z.object({
 });
 export type CategorizationRule = z.infer<typeof CategorizationRuleSchema>;
 
+const categorizationRuleFields = {
+  categoryId: RecordIdSchema,
+  matchType: z.enum(financeRuleMatchTypes),
+  // Matched literally, as rows show it, so it is neither trimmed nor folded.
+  payeeName: z
+    .string({ error: payeeNameRule })
+    .min(1, payeeNameRule)
+    .max(financeLimits.payeeName, payeeNameRule),
+};
+
 const CreateCategorizationRuleSchema = z.object(
   {
     /** Also fill the payee's existing uncategorized transactions. */
     applyToExisting: z.boolean(),
-    categoryId: RecordIdSchema,
-    matchType: z.enum(financeRuleMatchTypes),
-    // Matched literally, as rows show it, so it is neither trimmed nor folded.
-    payeeName: z
-      .string({ error: payeeNameRule })
-      .min(1, payeeNameRule)
-      .max(financeLimits.payeeName, payeeNameRule),
+    ...categorizationRuleFields,
   },
   {
     error:
@@ -388,17 +392,9 @@ const CreateCategorizationRuleSchema = z.object(
 );
 
 /** A rule's new match and category; editing categorizes nothing by itself. */
-const UpdateCategorizationRuleSchema = z.object(
-  {
-    categoryId: RecordIdSchema,
-    matchType: z.enum(financeRuleMatchTypes),
-    payeeName: z
-      .string({ error: payeeNameRule })
-      .min(1, payeeNameRule)
-      .max(financeLimits.payeeName, payeeNameRule),
-  },
-  { error: "A payee name, a match type, and a category are required." },
-);
+const UpdateCategorizationRuleSchema = z.object(categorizationRuleFields, {
+  error: "A payee name, a match type, and a category are required.",
+});
 
 /** How many existing transactions a rule categorized. */
 const RuleAppliedSchema = z.object({ applied: z.number() });
