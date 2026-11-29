@@ -562,7 +562,7 @@ API paths are relative to `packages/api/src`, which has a folder per feature.
 | Slice | Entry points and evidence |
 | --- | --- |
 | Access and organization lifecycle | `auth/auth.ts`, `auth/organizationActivity.ts`, `organizations/memberRemoval.ts`, `organizations/organizationMembers.ts`, `organizations/organizationGroups.ts`, `organizations/organizationSettings.ts`, `organizations/organizationDeletion.ts`, `organizations/organizationPurge.ts`, `auth/apiKeys.ts` |
-| Forms, issues, equipment | `forms/forms.ts`, `forms/formTemplates.ts`, `forms/formRunDiscard.ts`, `forms/formIssueImages.ts`, `forms/formIssueImageRemoval.ts`, `issues/issues.ts`, `equipment/equipment.ts` |
+| Forms, issues, equipment | `forms/forms.ts`, `forms/formTemplateRoutes.ts`, `forms/formTemplates.ts`, `forms/formRunDiscard.ts`, `forms/formIssueImages.ts`, `forms/formIssueImageRemoval.ts`, `issues/issues.ts`, `equipment/equipment.ts` |
 | Finance and billing | `finance/finance*.ts`, `finance/plaid*.ts`, `billing/billing*.ts` (checkout, subscriptions, seats, webhook, retention, deletion), scheduled jobs in `jobs/` |
 | Contracts and employee records | `contracts/contracts.ts`, `contracts/contractDraft.ts`, `contracts/contractWorkflow.ts`, `contracts/contractTemplates.ts`, `contracts/contractRecords.ts`, `employeeForms/employeeForms.ts`, `employeeForms/screening*.ts`, Checkr handlers in `employeeForms/checkr*.ts` |
 | Library, inbox, business records | file and folder routes in `library/`, `inbox/email.ts`, `businesses/businesses.ts`, attachment handlers |
