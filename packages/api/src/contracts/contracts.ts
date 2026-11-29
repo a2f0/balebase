@@ -196,12 +196,8 @@ contracts.get("/:id", async (context) => {
 });
 
 contracts.get("/:id/document", async (context) => {
-  const contract = await findContract(
-    context.env.DB,
-    context.get("organizationId"),
-    context.req.param("id"),
-  );
-  if (!contract) return contractNotFound(context);
+  const contract = await requireContract(context);
+  if (contract instanceof Response) return contract;
   return pdfResponse(
     context,
     contract.document_object_key,
@@ -210,12 +206,9 @@ contracts.get("/:id/document", async (context) => {
 });
 
 contracts.get("/:id/final", async (context) => {
-  const contract = await findContract(
-    context.env.DB,
-    context.get("organizationId"),
-    context.req.param("id"),
-  );
-  if (!contract?.final_object_key) return contractNotFound(context);
+  const contract = await requireContract(context);
+  if (contract instanceof Response) return contract;
+  if (!contract.final_object_key) return contractNotFound(context);
   return pdfResponse(
     context,
     contract.final_object_key,
@@ -225,13 +218,8 @@ contracts.get("/:id/final", async (context) => {
 
 // Replaces a draft's details, signers, and fields.
 contracts.put("/:id/draft", async (context) => {
-  const organizationId = context.get("organizationId");
-  const contract = await findContract(
-    context.env.DB,
-    organizationId,
-    context.req.param("id"),
-  );
-  if (!contract) return contractNotFound(context);
+  const contract = await requireContract(context);
+  if (contract instanceof Response) return contract;
   if (contract.status !== "draft") return notDraft(context);
   if (contract.authoring_json)
     return context.json(
@@ -259,12 +247,8 @@ contracts.put("/:id/draft", async (context) => {
 contracts.post("/:id/send", async (context) => {
   const organizationId = context.get("organizationId");
   const database = context.env.DB;
-  const contract = await findContract(
-    database,
-    organizationId,
-    context.req.param("id"),
-  );
-  if (!contract) return contractNotFound(context);
+  const contract = await requireContract(context);
+  if (contract instanceof Response) return contract;
   if (contract.status !== "draft") return notDraft(context);
   const query = readQuery(
     context,
@@ -357,12 +341,8 @@ contracts.post("/:id/send", async (context) => {
 // Emails everyone whose turn it is again.
 contracts.post("/:id/remind", async (context) => {
   const database = context.env.DB;
-  const contract = await findContract(
-    database,
-    context.get("organizationId"),
-    context.req.param("id"),
-  );
-  if (!contract) return contractNotFound(context);
+  const contract = await requireContract(context);
+  if (contract instanceof Response) return contract;
   if (contract.status !== "sent") {
     return context.json(
       { error: "Only contracts awaiting signatures can be reminded." },
@@ -411,12 +391,8 @@ contracts.post("/:id/remind", async (context) => {
 contracts.post("/:id/void", async (context) => {
   const database = context.env.DB;
   const organizationId = context.get("organizationId");
-  const contract = await findContract(
-    database,
-    organizationId,
-    context.req.param("id"),
-  );
-  if (!contract) return contractNotFound(context);
+  const contract = await requireContract(context);
+  if (contract instanceof Response) return contract;
   const input = await readBody(
     context,
     contractsRoutes.void,
@@ -496,12 +472,8 @@ contracts.post("/:id/void", async (context) => {
 contracts.delete("/:id", async (context) => {
   const database = context.env.DB;
   const organizationId = context.get("organizationId");
-  const contract = await findContract(
-    database,
-    organizationId,
-    context.req.param("id"),
-  );
-  if (!contract) return contractNotFound(context);
+  const contract = await requireContract(context);
+  if (contract instanceof Response) return contract;
   if (contract.status === "sent") {
     return context.json(
       { error: "Void this contract before deleting it." },
@@ -738,6 +710,15 @@ function toEvent(row: EventRow): ContractEvent {
     recipientId: row.recipient_id,
     type: row.type,
   };
+}
+
+async function requireContract(context: ContractContext) {
+  const contract = await findContract(
+    context.env.DB,
+    context.get("organizationId"),
+    context.req.param("id") ?? "",
+  );
+  return contract ?? contractNotFound(context);
 }
 
 function contractNotFound(context: ContractContext) {

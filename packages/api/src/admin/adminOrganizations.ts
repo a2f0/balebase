@@ -3,7 +3,7 @@ import {
   type AdminOrganizationRequirement,
   adminOrganizationsRoutes,
 } from "@balebase/validators/adminOrganizations";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import type { ApiEnv } from "../auth/apiEnv";
 import {
   deleteBilledOrganization,
@@ -211,17 +211,10 @@ adminOrganizations.delete("/:organizationId", async (context) => {
   if ("response" in result) return result.response;
   const { deletion } = result;
   if (!deletion) {
-    const organization = await context.env.DB.prepare(
-      "SELECT deletedAt FROM organization WHERE id = ?",
-    )
-      .bind(organizationId)
-      .first<{ deletedAt: string | null }>();
-    if (!organization) {
-      return context.json({ error: "Organization not found." }, 404);
-    }
-    return context.json(
-      { error: "Organization is already marked for deletion." },
-      409,
+    return missingOrConflict(
+      context,
+      organizationId,
+      "Organization is already marked for deletion.",
     );
   }
 
@@ -245,20 +238,29 @@ adminOrganizations.post("/:organizationId/restore", async (context) => {
     },
   );
   if (!restoration) {
-    const organization = await context.env.DB.prepare(
-      "SELECT deletedAt FROM organization WHERE id = ?",
-    )
-      .bind(organizationId)
-      .first<{ deletedAt: string | null }>();
-    if (!organization) {
-      return context.json({ error: "Organization not found." }, 404);
-    }
-    return context.json(
-      { error: "Organization is not marked for deletion." },
-      409,
+    return missingOrConflict(
+      context,
+      organizationId,
+      "Organization is not marked for deletion.",
     );
   }
   return respond(context, adminOrganizationsRoutes.restore, restoration);
 });
+
+async function missingOrConflict(
+  context: Context<ApiEnv>,
+  organizationId: string,
+  conflictMessage: string,
+) {
+  const organization = await context.env.DB.prepare(
+    "SELECT deletedAt FROM organization WHERE id = ?",
+  )
+    .bind(organizationId)
+    .first<{ deletedAt: string | null }>();
+  if (!organization) {
+    return context.json({ error: "Organization not found." }, 404);
+  }
+  return context.json({ error: conflictMessage }, 409);
+}
 
 export { adminOrganizations };

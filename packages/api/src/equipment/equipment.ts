@@ -12,7 +12,11 @@ import {
   listMemberDirectory,
   requireManager,
 } from "../organizations/organizationMembers";
-import { activityBatch, findActivity } from "../shared/activity";
+import {
+  activityBatch,
+  findActivity,
+  insertActivity,
+} from "../shared/activity";
 import { readBody, respond } from "../shared/respond";
 
 type EquipmentContext = Context<ApiEnv>;
@@ -158,12 +162,8 @@ equipment.get("/deleted", async (context) => {
 
 equipment.get("/:id", async (context) => {
   const organizationId = context.get("organizationId");
-  const item = await findEquipment(
-    context.env.DB,
-    organizationId,
-    context.req.param("id"),
-  );
-  if (!item) return equipmentNotFound(context);
+  const item = await requireEquipment(context);
+  if (item instanceof Response) return item;
   const [emails, members] = await Promise.all([
     listLinkedEmails(context.env.DB, organizationId, "equipment", item.id),
     listMemberDirectory(context.env.DB, organizationId),
@@ -179,12 +179,8 @@ equipment.get("/:id", async (context) => {
 
 equipment.get("/:id/activity", async (context) => {
   const organizationId = context.get("organizationId");
-  const item = await findEquipment(
-    context.env.DB,
-    organizationId,
-    context.req.param("id"),
-  );
-  if (!item) return equipmentNotFound(context);
+  const item = await requireEquipment(context);
+  if (item instanceof Response) return item;
   const page = await findActivity(
     context.env.DB,
     organizationId,
@@ -200,12 +196,8 @@ equipment.get("/:id/activity", async (context) => {
 // fields are kept; `assigneeId: null` unassigns.
 equipment.patch("/:id", requireManager(), async (context) => {
   const organizationId = context.get("organizationId");
-  const existing = await findEquipment(
-    context.env.DB,
-    organizationId,
-    context.req.param("id"),
-  );
-  if (!existing) return equipmentNotFound(context);
+  const existing = await requireEquipment(context);
+  if (existing instanceof Response) return existing;
   const input = await readBody(
     context,
     equipmentRoutes.update,
@@ -259,12 +251,8 @@ equipment.patch("/:id", requireManager(), async (context) => {
 // restore, and its links are hidden until then.
 equipment.delete("/:id", requireManager(), async (context) => {
   const organizationId = context.get("organizationId");
-  const item = await findEquipment(
-    context.env.DB,
-    organizationId,
-    context.req.param("id"),
-  );
-  if (!item) return equipmentNotFound(context);
+  const item = await requireEquipment(context);
+  if (item instanceof Response) return item;
   const userId = context.get("authSession").user.id;
   await activityBatch(context.env.DB, context.get("apiKey"), [
     snapshotEvent(context, "equipment.deleted", item.id),
@@ -314,11 +302,7 @@ function snapshotEvent(
       ? "item.deleted_at IS NULL"
       : "item.deleted_at IS NOT NULL";
   return context.env.DB.prepare(
-    `INSERT INTO activity_events (
-       organization_id, root_type, root_id, root_label, subject_type,
-       subject_id, action, actor_user_id, actor_name, actor_email,
-       occurred_at, details
-     )
+    `${insertActivity}
      SELECT item.organization_id, 'equipment', item.id,
             item.make || ' ' || item.model, 'equipment', item.id, ?,
             actor.id, actor.name, actor.email, ?,
@@ -340,6 +324,15 @@ function snapshotEvent(
     id,
     context.get("organizationId"),
   );
+}
+
+async function requireEquipment(context: EquipmentContext) {
+  const item = await findEquipment(
+    context.env.DB,
+    context.get("organizationId"),
+    context.req.param("id") ?? "",
+  );
+  return item ?? equipmentNotFound(context);
 }
 
 /** A live item: deleted items are found only through the deleted list. */

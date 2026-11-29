@@ -240,18 +240,11 @@ async function createTemplate(
 }
 
 contractTemplates.get("/:id", async (context) => {
-  const query = readQuery(
+  const version = await findRequestedVersion(
     context,
     contractTemplatesRoutes.get,
-    "Choose a template version.",
   );
-  if (query instanceof Response) return query;
-  const version = await findVersion(
-    context,
-    context.req.param("id"),
-    query.version ? Number(query.version) : undefined,
-  );
-  if (!version) return notFound(context);
+  if (version instanceof Response) return version;
   return respond(context, contractTemplatesRoutes.get, {
     template: toDetail(version),
   });
@@ -292,18 +285,11 @@ contractTemplates.get("/:id/activity", async (context) => {
 });
 
 contractTemplates.get("/:id/document", async (context) => {
-  const query = readQuery(
+  const version = await findRequestedVersion(
     context,
     contractTemplatesRoutes.document,
-    "Choose a template version.",
   );
-  if (query instanceof Response) return query;
-  const version = await findVersion(
-    context,
-    context.req.param("id"),
-    query.version ? Number(query.version) : undefined,
-  );
-  if (!version) return notFound(context);
+  if (version instanceof Response) return version;
   const download = await storedDownload(
     context.env.STORAGE,
     version.document_object_key,
@@ -317,6 +303,22 @@ contractTemplates.get("/:id/document", async (context) => {
     download ?? context.json({ error: "The document file is missing." }, 404)
   );
 });
+
+async function findRequestedVersion(
+  context: TemplateContext,
+  route:
+    | typeof contractTemplatesRoutes.get
+    | typeof contractTemplatesRoutes.document,
+) {
+  const query = readQuery(context, route, "Choose a template version.");
+  if (query instanceof Response) return query;
+  const version = await findVersion(
+    context,
+    context.req.param("id") ?? "",
+    query.version ? Number(query.version) : undefined,
+  );
+  return version ?? notFound(context);
+}
 
 // Saving always appends a version, and guards against overwriting a newer save.
 contractTemplates.post("/:id/versions", async (context) => {

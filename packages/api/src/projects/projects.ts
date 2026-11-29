@@ -11,6 +11,7 @@ import {
   activityBatch,
   activityStatement,
   findActivity,
+  insertActivity,
 } from "../shared/activity";
 import { readBody, respond } from "../shared/respond";
 import {
@@ -134,13 +135,8 @@ projects.get("/:id", async (context) => {
 
 projects.get("/:id/activity", async (context) => {
   const organizationId = context.get("organizationId");
-  const project = await findProjectRow(
-    context.env.DB,
-    organizationId,
-    context.req.param("id"),
-    userId(context),
-  );
-  if (!project) return projectNotFound(context);
+  const project = await requireProject(context);
+  if (project instanceof Response) return project;
   const page = await findActivity(
     context.env.DB,
     organizationId,
@@ -158,13 +154,8 @@ projects.get("/:id/activity", async (context) => {
 projects.patch("/:id", requireManager(), async (context) => {
   const organizationId = context.get("organizationId");
   const database = context.env.DB;
-  const existing = await findProjectRow(
-    database,
-    organizationId,
-    context.req.param("id"),
-    userId(context),
-  );
-  if (!existing) return projectNotFound(context);
+  const existing = await requireProject(context);
+  if (existing instanceof Response) return existing;
   const input = await readBody(context, projectsRoutes.update, invalidProject);
   if (input instanceof Response) return input;
   if (input.expectedRevision !== existing.revision)
@@ -214,13 +205,8 @@ projects.patch("/:id", requireManager(), async (context) => {
 projects.delete("/:id", requireManager(), async (context) => {
   const organizationId = context.get("organizationId");
   const database = context.env.DB;
-  const existing = await findProjectRow(
-    database,
-    organizationId,
-    context.req.param("id"),
-    userId(context),
-  );
-  if (!existing) return projectNotFound(context);
+  const existing = await requireProject(context);
+  if (existing instanceof Response) return existing;
   const now = new Date().toISOString();
   const live = {
     bindings: [existing.id, organizationId],
@@ -280,13 +266,8 @@ projects.post("/:id/restore", requireManager(), async (context) => {
 projects.put("/:id/members/:userId", requireManager(), async (context) => {
   const organizationId = context.get("organizationId");
   const database = context.env.DB;
-  const project = await findProjectRow(
-    database,
-    organizationId,
-    context.req.param("id"),
-    userId(context),
-  );
-  if (!project) return projectNotFound(context);
+  const project = await requireProject(context);
+  if (project instanceof Response) return project;
   const memberId = context.req.param("userId");
   const person = (await listMemberDirectory(database, organizationId)).find(
     (entry) => entry.id === memberId,
@@ -340,13 +321,8 @@ projects.put("/:id/members/:userId", requireManager(), async (context) => {
 projects.delete("/:id/members/:userId", requireManager(), async (context) => {
   const organizationId = context.get("organizationId");
   const database = context.env.DB;
-  const project = await findProjectRow(
-    database,
-    organizationId,
-    context.req.param("id"),
-    userId(context),
-  );
-  if (!project) return projectNotFound(context);
+  const project = await requireProject(context);
+  if (project instanceof Response) return project;
   const memberId = context.req.param("userId");
   const person = await database
     .prepare("SELECT id, name, email FROM user WHERE id = ?")
@@ -387,13 +363,8 @@ projects.put(
   async (context) => {
     const organizationId = context.get("organizationId");
     const database = context.env.DB;
-    const project = await findProjectRow(
-      database,
-      organizationId,
-      context.req.param("id"),
-      userId(context),
-    );
-    if (!project) return projectNotFound(context);
+    const project = await requireProject(context);
+    if (project instanceof Response) return project;
     const template = await findAvailableTemplate(
       database,
       organizationId,
@@ -457,13 +428,8 @@ projects.delete(
   async (context) => {
     const organizationId = context.get("organizationId");
     const database = context.env.DB;
-    const project = await findProjectRow(
-      database,
-      organizationId,
-      context.req.param("id"),
-      userId(context),
-    );
-    if (!project) return projectNotFound(context);
+    const project = await requireProject(context);
+    if (project instanceof Response) return project;
     const templateId = context.req.param("templateId");
     // Named as the organization last saw it: an unpublished global template's
     // later drafts stay private to root admins.
@@ -556,11 +522,7 @@ function projectEvent(
     ? "?"
     : "json_object('name', project.name, 'description', project.description)";
   return context.env.DB.prepare(
-    `INSERT INTO activity_events (
-       organization_id, root_type, root_id, root_label, subject_type,
-       subject_id, action, actor_user_id, actor_name, actor_email,
-       occurred_at, details
-     )
+    `${insertActivity}
      SELECT project.organization_id, 'project', project.id, project.name, ?, ?,
             ?, actor.id, actor.name, actor.email, ?, ${details}
      FROM projects AS project
@@ -577,6 +539,16 @@ function projectEvent(
     context.get("organizationId"),
     ...condition.bindings,
   );
+}
+
+async function requireProject(context: ProjectContext) {
+  const project = await findProjectRow(
+    context.env.DB,
+    context.get("organizationId"),
+    context.req.param("id") ?? "",
+    userId(context),
+  );
+  return project ?? projectNotFound(context);
 }
 
 function memberDetails(person: { email: string; id: string; name: string }) {

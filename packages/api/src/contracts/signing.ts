@@ -136,11 +136,9 @@ signing.get("/:token/final", async (context) => {
 });
 
 signing.post("/:token/sign", async (context) => {
-  const signer = await findSigner(context, context.req.param("token"));
-  if (!signer) return linkNotFound(context);
+  const signer = await requireSignableSigner(context);
+  if (signer instanceof Response) return signer;
   const { contract, recipient } = signer;
-  if (!signable(contract, recipient))
-    return cannotSign(context, contract, recipient);
   const body = await readBody(
     context,
     signingRoutes.sign,
@@ -216,11 +214,9 @@ signing.post("/:token/sign", async (context) => {
 });
 
 signing.post("/:token/decline", async (context) => {
-  const signer = await findSigner(context, context.req.param("token"));
-  if (!signer) return linkNotFound(context);
+  const signer = await requireSignableSigner(context);
+  if (signer instanceof Response) return signer;
   const { contract, recipient } = signer;
-  if (!signable(contract, recipient))
-    return cannotSign(context, contract, recipient);
   const body = await readBody(
     context,
     signingRoutes.decline,
@@ -358,6 +354,15 @@ async function findSigner(context: SigningContext, token: string) {
     recipient.contract_id,
   );
   return contract ? { contract, recipient } : null;
+}
+
+async function requireSignableSigner(context: SigningContext) {
+  const signer = await findSigner(context, context.req.param("token") ?? "");
+  if (!signer) return linkNotFound(context);
+  if (!signable(signer.contract, signer.recipient)) {
+    return cannotSign(context, signer.contract, signer.recipient);
+  }
+  return signer;
 }
 
 function signable(contract: ContractRow, recipient: RecipientRow) {

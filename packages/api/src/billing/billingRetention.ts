@@ -41,6 +41,18 @@ const expiredForms = `SELECT form.id, form.organization_id,
         datetime(?)
     AND COALESCE(billing.stripe_status, '') NOT IN ${paidStatusList}`;
 
+function daysAgoIso(days: number) {
+  return new Date(Date.now() - days * dayMilliseconds).toISOString();
+}
+
+function requireProPriceId(environment: Pick<Bindings, "STRIPE_PRO_PRICE_ID">) {
+  if (!environment.STRIPE_PRO_PRICE_ID) {
+    throw new Error(
+      "Stripe Pro price configuration is required for retention cleanup.",
+    );
+  }
+}
+
 /**
  * Permanently remove form history outside a free organization's window.
  * Organizations whose paid plan ended after `paidEndedAfter` are still in
@@ -54,19 +66,10 @@ export async function purgeExpiredFreeFormRuns(
     "DB" | "STRIPE_PRO_PRICE_ID" | "STRIPE_SECRET_KEY"
   >,
   runId: string,
-  retainedAfter = new Date(
-    Date.now() - freeRetentionDays * dayMilliseconds,
-  ).toISOString(),
-  paidEndedAfter = new Date(
-    Date.now() - lapsedRetentionGraceDays * dayMilliseconds,
-  ).toISOString(),
+  retainedAfter = daysAgoIso(freeRetentionDays),
+  paidEndedAfter = daysAgoIso(lapsedRetentionGraceDays),
 ) {
-  const proPriceId = environment.STRIPE_PRO_PRICE_ID;
-  if (!proPriceId) {
-    throw new Error(
-      "Stripe Pro price configuration is required for retention cleanup.",
-    );
-  }
+  requireProPriceId(environment);
   await reconcilePendingCheckoutEntitlements(environment);
   let deleted = 0;
   for (let batch = 0; batch < retentionBatchesPerInvocation; batch += 1) {
@@ -89,18 +92,10 @@ export async function purgeExpiredFreeFormRuns(
  */
 export async function previewExpiredFreeFormRunPurge(
   environment: Pick<Bindings, "DB" | "STRIPE_PRO_PRICE_ID">,
-  retainedAfter = new Date(
-    Date.now() - freeRetentionDays * dayMilliseconds,
-  ).toISOString(),
-  paidEndedAfter = new Date(
-    Date.now() - lapsedRetentionGraceDays * dayMilliseconds,
-  ).toISOString(),
+  retainedAfter = daysAgoIso(freeRetentionDays),
+  paidEndedAfter = daysAgoIso(lapsedRetentionGraceDays),
 ) {
-  if (!environment.STRIPE_PRO_PRICE_ID) {
-    throw new Error(
-      "Stripe Pro price configuration is required for retention cleanup.",
-    );
-  }
+  requireProPriceId(environment);
   const row = await environment.DB.prepare(
     `SELECT count(*) AS eligible,
             count(DISTINCT expired.organization_id) AS organizations

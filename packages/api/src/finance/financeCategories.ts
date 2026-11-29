@@ -3,7 +3,11 @@ import {
   financeRoutes,
 } from "@balebase/validators/finance";
 import { financeLimits } from "@balebase/validators/rules";
-import { activityBatch, requestActor } from "../shared/activity";
+import {
+  activityBatch,
+  insertActivity,
+  requestActor,
+} from "../shared/activity";
 import { readBody, respond } from "../shared/respond";
 import type { FinanceContext } from "./financeContext";
 import { deleteCategoryRulesStatements } from "./financeRules";
@@ -338,11 +342,7 @@ function defaultsAddedEvent(
     WHERE organization_id = ? AND id IN (${ids.map(() => "?").join(", ")})`;
   return database
     .prepare(
-      `INSERT INTO activity_events (
-         organization_id, root_type, root_id, root_label, subject_type,
-         subject_id, action, actor_user_id, actor_name, actor_email,
-         occurred_at, details
-       )
+      `${insertActivity}
        SELECT ?, 'finance_category', ?, 'Expense categories',
               'finance_category', ?, 'finance.categories_defaults_added',
               actor.id, actor.name, actor.email, ?,
@@ -386,11 +386,7 @@ function categoryEvent(
 ) {
   return database
     .prepare(
-      `INSERT INTO activity_events (
-         organization_id, root_type, root_id, root_label, subject_type,
-         subject_id, action, actor_user_id, actor_name, actor_email,
-         occurred_at, details
-       )
+      `${insertActivity}
        SELECT category.organization_id, 'finance_category', category.id,
               COALESCE(?, category.name), 'finance_category', category.id, ?,
               actor.id, actor.name, actor.email, ?, ${input.details}

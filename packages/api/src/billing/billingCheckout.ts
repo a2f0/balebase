@@ -1,4 +1,8 @@
-import { type ActivityActor, activityBatch } from "../shared/activity";
+import {
+  type ActivityActor,
+  activityBatch,
+  insertActivity,
+} from "../shared/activity";
 import type { Bindings } from "../types";
 import { paidStatusList } from "./billingEntitlements";
 import {
@@ -166,11 +170,7 @@ export async function storePendingCheckout(
       ),
     database
       .prepare(
-        `INSERT INTO activity_events (
-           organization_id, root_type, root_id, root_label, subject_type,
-           subject_id, action, actor_user_id, actor_name, actor_email,
-           occurred_at, details
-         )
+        `${insertActivity}
          SELECT organization.id, 'organization_billing', organization.id,
                 organization.name, 'billing_checkout', ?,
                 'billing.checkout_started', actor.id, actor.name, actor.email,

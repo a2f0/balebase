@@ -5,7 +5,10 @@ import type {
 } from "@balebase/validators/activity";
 import type { Context } from "hono";
 import type { ApiEnv, ApiKeyChannel, ApiKeyPrincipal } from "../auth/apiEnv";
+import { insertActivity } from "./activitySql";
 import { cursorPage } from "./cursorPagination";
+
+export { insertActivity };
 
 export interface ActivityRow {
   action: string;
@@ -226,16 +229,6 @@ export async function activityBatch(
   return results.slice(1, -1);
 }
 
-/**
- * The head of an `INSERT ... SELECT` that snapshots an event from the stored
- * rows it describes. Select the columns in this order, joining the actor as
- * `user AS actor`.
- */
-export const insertActivity = `INSERT INTO activity_events (
-  organization_id, root_type, root_id, root_label, subject_type, subject_id,
-  action, actor_user_id, actor_name, actor_email, occurred_at, details
-)`;
-
 /** Include this statement in the same batch as the corresponding mutation. */
 export function activityStatement(
   database: D1Database,
@@ -252,10 +245,7 @@ export function activityStatement(
 ) {
   return database
     .prepare(
-      `INSERT INTO activity_events (
-         organization_id, root_type, root_id, root_label, subject_type, subject_id,
-         action, actor_user_id, actor_name, actor_email, occurred_at, details
-       )
+      `${insertActivity}
        SELECT ?, ?, ?, ?, ?, ?, ?, actor.id, actor.name, actor.email, ?, ?
        FROM user AS actor WHERE actor.id = ? AND (${condition.sql})`,
     )
@@ -306,11 +296,7 @@ export function rowActivityStatement(
          SELECT id AS acting_id, name AS acting_name, email AS acting_email
          FROM user WHERE id = ?
        )
-       INSERT INTO activity_events (
-         organization_id, root_type, root_id, root_label, subject_type,
-         subject_id, action, actor_user_id, actor_name, actor_email,
-         occurred_at, details
-       )
+       ${insertActivity}
        SELECT ${table}.organization_id, ?, ${table}.id, ${input.label}, ?,
               ${table}.id, ?, acting_id, acting_name, acting_email, ?,
               ${input.details.sql}
