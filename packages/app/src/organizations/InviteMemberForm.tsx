@@ -2,12 +2,12 @@ import { Button, Card, Field, Select, Toast } from "@balebase/ui/react";
 import { type FormEvent, type Ref, useEffect, useRef, useState } from "react";
 import { balebase } from "../balebase";
 import { ErrorToast } from "../billing/ErrorToast";
-import { RequirementDraftEditor } from "../employeeForms/EmployeeForms";
 import {
   inviteWithRequirements,
   RequirementAssignmentError,
   type RequirementDraft,
 } from "../employeeForms/employeeOnboarding";
+import { RequirementDraftEditor } from "../employeeForms/RequirementDraftEditor";
 import { useAction } from "../shared/useAction";
 import {
   assignableOrganizationRoles,

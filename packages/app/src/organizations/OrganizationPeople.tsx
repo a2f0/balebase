@@ -10,11 +10,11 @@ import {
   useState,
 } from "react";
 import { balebase } from "../balebase";
+import { EmployeeForms } from "../employeeForms/EmployeeForms";
 import {
-  EmployeeForms,
   inRequirementScope,
   type RequirementScope,
-} from "../employeeForms/EmployeeForms";
+} from "../employeeForms/useManagedRequirements";
 import { AppButtonLink } from "../shared/AppLink";
 import { useFocusWhenFolded } from "../shared/useFocusWhenFolded";
 import { myDocumentsPath } from "../workspace/workspacePaths";
