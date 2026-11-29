@@ -1,10 +1,4 @@
-import {
-  type CacheScope,
-  type CategoryChange,
-  categoryYearCounts,
-  errorMessage,
-  refused,
-} from "@balebase/client-sdk";
+import { type CacheScope, refused } from "@balebase/client-sdk";
 import { productName } from "@balebase/ui/brand";
 import {
   Banner,
@@ -17,19 +11,11 @@ import {
 } from "@balebase/ui/react";
 import type {
   FinanceConnection,
-  FinanceData,
   FinanceTransaction,
   FinanceTransactionAnnotation,
 } from "@balebase/validators/finance";
-import { type FinancePeriod, financeLimits } from "@balebase/validators/rules";
-import {
-  type Dispatch,
-  type SetStateAction,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import type { FinancePeriod } from "@balebase/validators/rules";
+import { useCallback, useRef, useState } from "react";
 import { balebase } from "../balebase";
 import { AppLink } from "../shared/AppLink";
 import { websiteUrl } from "../shared/config";
@@ -52,6 +38,10 @@ import { FinanceReports } from "./FinanceReports";
 import { FinanceRules } from "./FinanceRules";
 import { FinanceTransactionHistory } from "./FinanceTransactionHistory";
 import {
+  categorizeTransaction,
+  categorizeTransactions,
+} from "./financeCategorize";
+import {
   confirmDataDeletion,
   confirmDisconnect,
   syncNotice,
@@ -63,25 +53,11 @@ import {
   toggleFinanceAccount,
 } from "./financeTransactions";
 import {
-  reportLoginRepair,
-  retryPendingLoginRepairs,
-} from "./loginRepairReports";
-import {
-  linkDiagnostics,
-  linkErrorMessage,
-  type PlaidLinkSession,
-} from "./plaidLinkDiagnostics";
-import {
   type FinanceListingState,
   initialFilters,
   useFinanceData,
 } from "./useFinanceData";
-
-const linkTokenStorageKey = "balebase.plaid.linkToken";
-/** Set while Link runs in update mode, so an OAuth return repairs that
- * connection instead of exchanging a token for a new one. It names the link
- * token it belongs to, so a flow started in another tab never adopts it. */
-const updateConnectionStorageKey = "balebase.plaid.updateConnection";
+import { usePlaidConnect } from "./usePlaidConnect";
 
 export function Finance({
   onNavigate,
@@ -163,160 +139,6 @@ export function Finance({
       page={page}
     />
   );
-}
-
-/**
- * Assigns a transaction's single expense category right away, updating the
- * list and category counts optimistically and restoring them on failure.
- */
-function categorizeTransaction(
-  setData: Dispatch<SetStateAction<FinanceData | undefined>>,
-  setError: (message: string | undefined) => void,
-  setSaving: (saving: boolean) => void,
-  refresh: () => Promise<void>,
-  onRefused: (cause: unknown) => Promise<void>,
-) {
-  return async (transaction: FinanceTransaction, categoryId: string | null) => {
-    const previous = transaction.expenseCategoryId;
-    if (previous === categoryId) return;
-    const change = [{ from: previous, id: transaction.id, to: categoryId }];
-    setError(undefined);
-    setData((current) => withCategories(current, change));
-    setSaving(true);
-    try {
-      await balebase().api.finance.setTransactionCategory(
-        transaction.id,
-        categoryId,
-      );
-      // Saved transactions catch up, so the change outlasts going offline.
-      await refresh();
-    } catch (cause) {
-      setData((current) => withCategories(current, reversed(change)));
-      setError(errorMessage(cause, "Could not update finances."));
-      if (refused(cause)) await onRefused(cause);
-    } finally {
-      setSaving(false);
-    }
-  };
-}
-
-/**
- * Gives the selected transactions one category, optimistically, saving them
- * a request's worth at a time. A failed request restores its rows and the
- * ones not yet sent; rows already saved keep their new category.
- */
-function categorizeTransactions(
-  setData: Dispatch<SetStateAction<FinanceData | undefined>>,
-  setError: (message: string | undefined) => void,
-  setSaving: (saving: boolean) => void,
-  refresh: () => Promise<void>,
-  onRefused: (cause: unknown) => Promise<void>,
-) {
-  return async (
-    transactions: FinanceTransaction[],
-    categoryId: string | null,
-  ) => {
-    setSaving(true);
-    try {
-      return await saveCategories(
-        setData,
-        setError,
-        transactions,
-        categoryId,
-        onRefused,
-      );
-    } finally {
-      // A load during the save (a filter change, sync polling) replaced the
-      // optimistic rows, and a rollback may have landed on it; the server's
-      // rows and counts settle both.
-      await refresh();
-      setSaving(false);
-    }
-  };
-}
-
-async function saveCategories(
-  setData: Dispatch<SetStateAction<FinanceData | undefined>>,
-  setError: (message: string | undefined) => void,
-  transactions: FinanceTransaction[],
-  categoryId: string | null,
-  onRefused: (cause: unknown) => Promise<void>,
-) {
-  const changes = transactions
-    .filter(({ expenseCategoryId }) => expenseCategoryId !== categoryId)
-    .map(({ expenseCategoryId, id }) => ({
-      from: expenseCategoryId,
-      id,
-      to: categoryId,
-    }));
-  setError(undefined);
-  setData((current) => withCategories(current, changes));
-  for (
-    let start = 0;
-    start < changes.length;
-    start += financeLimits.bulkCategorize
-  ) {
-    const batch = changes.slice(start, start + financeLimits.bulkCategorize);
-    try {
-      await balebase().api.finance.setTransactionsCategory(
-        batch.map(({ id }) => id),
-        categoryId,
-      );
-    } catch (cause) {
-      const unsaved = reversed(changes.slice(start));
-      setData((current) => withCategories(current, unsaved));
-      setError(errorMessage(cause, "Could not update finances."));
-      if (refused(cause)) await onRefused(cause);
-      return false;
-    }
-  }
-  return true;
-}
-
-function reversed(changes: CategoryChange[]): CategoryChange[] {
-  return changes.map(({ from, id, to }) => ({ from: to, id, to: from }));
-}
-
-function withCategories(
-  data: FinanceData | undefined,
-  changes: CategoryChange[],
-): FinanceData | undefined {
-  if (!data || !changes.length) return data;
-  const byId = new Map(changes.map((change) => [change.id, change]));
-  const moved = new Map(
-    data.transactions
-      .filter((transaction) => byId.has(transaction.id))
-      .map((transaction) => [transaction.id, transaction]),
-  );
-  const counts = new Map<string | null, number>();
-  for (const { from, to } of changes) {
-    counts.set(to, (counts.get(to) ?? 0) + 1);
-    counts.set(from, (counts.get(from) ?? 0) - 1);
-  }
-  return {
-    ...data,
-    categories: data.categories.map((category) => {
-      const change = counts.get(category.id) ?? 0;
-      return change
-        ? {
-            ...category,
-            transactionCount: category.transactionCount + change,
-            transactionCountsByYear: categoryYearCounts(
-              category.id,
-              category.transactionCountsByYear,
-              changes,
-              moved,
-            ),
-          }
-        : category;
-    }),
-    transactions: data.transactions.map((transaction) => {
-      const change = byId.get(transaction.id);
-      return change
-        ? { ...transaction, expenseCategoryId: change.to }
-        : transaction;
-    }),
-  };
 }
 
 function financeActions(
@@ -685,231 +507,4 @@ function FinanceSetupNotice() {
       </Banner>
     </div>
   );
-}
-
-function usePlaidConnect(
-  load: () => Promise<void>,
-  onRefused: (cause: unknown) => Promise<void>,
-  setError: (message: string | undefined) => void,
-  setNotice: (message: string | undefined) => void,
-) {
-  const [busy, setBusy] = useState(false);
-  const resumedOAuth = useRef(false);
-  const complete = useCallback(
-    async (
-      publicToken: string,
-      metadata: PlaidLinkMetadata,
-      repairing: string | undefined,
-      linkToken: string,
-    ) => {
-      setBusy(true);
-      setError(undefined);
-      try {
-        // Update mode keeps the Item and its access token, so there is no
-        // public token to exchange; the repair is recorded, then a sync
-        // confirms the repaired login.
-        const connectionId =
-          repairing ??
-          (
-            await balebase().api.finance.exchangePlaidPublicToken(publicToken, {
-              id: metadata.institution?.institution_id ?? null,
-              name: metadata.institution?.name ?? null,
-            })
-          ).connectionId;
-        // The Link session's token shows this report follows the update
-        // session the API opened; it is accepted once. It is kept to retry
-        // before the OAuth state goes, so a failure cannot lose it.
-        const recorded = repairing
-          ? await reportLoginRepair(repairing, linkToken)
-          : true;
-        clearOAuthState();
-        const result = await balebase().api.finance.startSync(connectionId);
-        await load();
-        setNotice(syncNotice(result));
-        if (!recorded)
-          setError(
-            "The login was repaired, but its history could not be saved yet. It will be retried.",
-          );
-      } catch (cause) {
-        setError(errorMessage(cause, "Could not update finances."));
-        await (refused(cause) ? onRefused(cause) : load());
-      } finally {
-        setBusy(false);
-      }
-    },
-    [load, onRefused, setError, setNotice],
-  );
-  useOAuthResume(complete, resumedOAuth, setBusy, setError);
-  useEffect(() => {
-    void retryPendingLoginRepairs();
-  }, []);
-
-  const start = async (
-    linkToken: () => Promise<{ linkToken: string }>,
-    connectionId: string | undefined,
-  ) => {
-    setBusy(true);
-    setError(undefined);
-    setNotice(undefined);
-    try {
-      const result = await linkToken();
-      localStorage.setItem(linkTokenStorageKey, result.linkToken);
-      if (connectionId)
-        localStorage.setItem(
-          updateConnectionStorageKey,
-          JSON.stringify({ connectionId, linkToken: result.linkToken }),
-        );
-      // This session's repair target is bound here, not read back from
-      // storage another tab can overwrite.
-      await launchPlaid(
-        result.linkToken,
-        undefined,
-        { connectionId, oauthResume: false },
-        (publicToken, metadata) =>
-          complete(publicToken, metadata, connectionId, result.linkToken),
-        (message) => {
-          setError(message);
-          setBusy(false);
-        },
-      );
-    } catch (cause) {
-      setError(errorMessage(cause, "Could not update finances."));
-      setBusy(false);
-      if (refused(cause)) await onRefused(cause);
-    }
-  };
-  return {
-    busy,
-    connect: () =>
-      start(() => balebase().api.finance.createPlaidLinkToken(), undefined),
-    repair: (connection: FinanceConnection) =>
-      start(
-        () => balebase().api.finance.createPlaidUpdateLinkToken(connection.id),
-        connection.id,
-      ),
-  };
-}
-
-function useOAuthResume(
-  complete: (
-    token: string,
-    metadata: PlaidLinkMetadata,
-    repairing: string | undefined,
-    linkToken: string,
-  ) => Promise<void>,
-  resumed: { current: boolean },
-  setBusy: Dispatch<SetStateAction<boolean>>,
-  setError: (message: string | undefined) => void,
-) {
-  useEffect(() => {
-    if (!hasOAuthState() || resumed.current) return;
-    resumed.current = true;
-    const token = localStorage.getItem(linkTokenStorageKey);
-    if (!token) {
-      setError("The bank connection expired. Please start again.");
-      clearOAuthState();
-      return;
-    }
-    const repairing = updateConnectionFor(token);
-    setBusy(true);
-    void launchPlaid(
-      token,
-      window.location.href,
-      { connectionId: repairing, oauthResume: true },
-      (publicToken, metadata) =>
-        complete(publicToken, metadata, repairing, token),
-      (message) => {
-        setError(message);
-        setBusy(false);
-      },
-    );
-  }, [complete, resumed, setBusy, setError]);
-}
-
-/** The connection an update-mode Link session repairs, if `token` started one. */
-function updateConnectionFor(token: string) {
-  try {
-    const stored: unknown = JSON.parse(
-      localStorage.getItem(updateConnectionStorageKey) ?? "null",
-    );
-    if (
-      stored &&
-      typeof stored === "object" &&
-      "linkToken" in stored &&
-      "connectionId" in stored &&
-      stored.linkToken === token &&
-      typeof stored.connectionId === "string"
-    )
-      return stored.connectionId;
-  } catch {
-    // A malformed marker cannot name a connection; treat it as a new one.
-  }
-  return undefined;
-}
-
-let plaidScript: Promise<boolean> | undefined;
-
-/**
- * Loads Plaid Link on first use rather than on every page, so its script
- * never runs on pages that carry secrets in the URL, such as signing links.
- */
-function loadPlaid() {
-  plaidScript ??= new Promise<boolean>((resolve) => {
-    if (window.Plaid) return resolve(true);
-    const script = document.createElement("script");
-    script.async = true;
-    script.src = "https://cdn.plaid.com/link/v2/stable/link-initialize.js";
-    script.onload = () => resolve(Boolean(window.Plaid));
-    script.onerror = () => {
-      plaidScript = undefined;
-      script.remove();
-      resolve(false);
-    };
-    document.head.append(script);
-  });
-  return plaidScript;
-}
-
-async function launchPlaid(
-  token: string,
-  receivedRedirectUri: string | undefined,
-  session: PlaidLinkSession,
-  onSuccess: (token: string, metadata: PlaidLinkMetadata) => Promise<void>,
-  onExit: (message: string | undefined) => void,
-) {
-  if (!(await loadPlaid()) || !window.Plaid) {
-    onExit("Plaid Link could not load. Check your connection and try again.");
-    return;
-  }
-  let handler: PlaidLinkHandler | undefined;
-  const diagnostics = linkDiagnostics(session);
-  const configuration = {
-    onEvent: diagnostics.onEvent,
-    onExit: (error: PlaidLinkError | null, metadata: PlaidLinkExitMetadata) => {
-      handler?.destroy();
-      clearOAuthState();
-      diagnostics.report("exit", error, metadata ?? {});
-      onExit(linkErrorMessage(error, metadata ?? {}));
-    },
-    onSuccess: (publicToken: string, metadata: PlaidLinkMetadata) => {
-      handler?.destroy();
-      diagnostics.report("success", null, metadata);
-      void onSuccess(publicToken, metadata);
-    },
-    token,
-    ...(receivedRedirectUri ? { receivedRedirectUri } : {}),
-  };
-  handler = window.Plaid.create(configuration);
-  handler.open();
-}
-
-function hasOAuthState() {
-  return new URLSearchParams(window.location.search).has("oauth_state_id");
-}
-
-function clearOAuthState() {
-  localStorage.removeItem(linkTokenStorageKey);
-  localStorage.removeItem(updateConnectionStorageKey);
-  if (hasOAuthState())
-    window.history.replaceState(window.history.state, "", "/finance");
 }
