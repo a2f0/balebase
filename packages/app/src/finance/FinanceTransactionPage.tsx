@@ -20,7 +20,7 @@ import { balebase } from "../balebase";
 import { IssueList } from "../issues/IssueList";
 import { useAction } from "../shared/useAction";
 import { transactionIssuePath } from "../workspace/workspacePaths";
-import { FinanceTransactionRow } from "./FinanceTransactionHistory";
+import { FinanceTransactionRow } from "./FinanceTransactionRow";
 import { FinanceTransactionSourceData } from "./FinanceTransactionSourceData";
 import { useGuardedLoad } from "./useCacheScope";
 

@@ -6,7 +6,7 @@ import {
   chromeLaunchOptions,
   closeChrome,
 } from "../../../scripts/testing/chrome";
-import { FinanceTransactionRow } from "../src/finance/FinanceTransactionHistory";
+import { FinanceTransactionRow } from "../src/finance/FinanceTransactionRow";
 import { stylesheets } from "./stylesheets";
 
 const transaction: FinanceTransaction = {
