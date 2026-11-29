@@ -1,4 +1,5 @@
 import type { OrganizationCapability } from "@balebase/validators/organizationGroups";
+import { insertActivity } from "../shared/activitySql";
 
 /**
  * Group history. Each statement belongs in the batch that changes the group,
@@ -50,10 +51,7 @@ function insertGroupEvent(
   const join = parts.join ?? nothing;
   return database
     .prepare(
-      `INSERT INTO activity_events (
-         organization_id, root_type, root_id, root_label, subject_type, subject_id,
-         action, actor_user_id, actor_name, actor_email, occurred_at, details
-       )
+      `${insertActivity}
        SELECT "team"."organizationId", 'organization_group', "team"."id",
               ${parts.label.sql}, 'organization_group', "team"."id", ?,
               actor.id, actor.name, actor.email, ?, ${parts.details.sql}

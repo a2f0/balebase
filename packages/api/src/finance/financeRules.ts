@@ -2,7 +2,11 @@ import { financeRoutes } from "@balebase/validators/finance";
 import { financeLimits } from "@balebase/validators/rules";
 import { Hono } from "hono";
 import type { ApiEnv } from "../auth/apiEnv";
-import { activityBatch, requestActor } from "../shared/activity";
+import {
+  activityBatch,
+  insertActivity,
+  requestActor,
+} from "../shared/activity";
 import { readBody, respond } from "../shared/respond";
 import {
   type ActivityCausation,
@@ -300,11 +304,7 @@ function ruleEvent(
 ) {
   return database
     .prepare(
-      `INSERT INTO activity_events (
-         organization_id, root_type, root_id, root_label, subject_type,
-         subject_id, action, actor_user_id, actor_name, actor_email,
-         occurred_at, details
-       )
+      `${insertActivity}
        SELECT rule.organization_id, 'finance_category', category.id,
               category.name, 'finance_categorization_rule', rule.id, ?,
               actor.id, actor.name, actor.email, ?, ${input.details}
@@ -332,11 +332,7 @@ export function deleteCategoryRulesStatements(
   return [
     database
       .prepare(
-        `INSERT INTO activity_events (
-           organization_id, root_type, root_id, root_label, subject_type,
-           subject_id, action, actor_user_id, actor_name, actor_email,
-           occurred_at, details
-         )
+        `${insertActivity}
          SELECT rule.organization_id, 'finance_category', category.id,
                 category.name, 'finance_categorization_rule', rule.id,
                 'finance.categorization_rule_deleted', actor.id, actor.name,

@@ -18,6 +18,21 @@ type EmailLinkTargetType = InboundEmailLinkTarget["targetType"];
 export const emailLabel = `COALESCE(
   NULLIF(substr(trim(inbound_emails.subject), 1, 120), ''), '(No subject)')`;
 
+/** The linked target's display label, using the joins in `linkTargetJoins`. */
+export const linkTargetLabel = `CASE link.target_type
+  WHEN 'library_folder' THEN folder.name
+  WHEN 'equipment' THEN item.make || ' ' || item.model
+  ELSE COALESCE(txn.merchant_name, txn.name)
+END`;
+
+/** Joins each email link target table onto `inbound_email_links AS link`. */
+export const linkTargetJoins = `LEFT JOIN library_folders AS folder
+  ON link.target_type = 'library_folder' AND folder.id = link.target_id
+LEFT JOIN equipment AS item
+  ON link.target_type = 'equipment' AND item.id = link.target_id
+LEFT JOIN plaid_transactions AS txn
+  ON link.target_type = 'finance_transaction' AND txn.id = link.target_id`;
+
 /**
  * Snapshots link events from the stored links, emails, and targets that
  * `where` selects. Links are recorded on the record the email is linked to,
@@ -28,11 +43,7 @@ export const emailLabel = `COALESCE(
 function linkEventSql(where: string, extraDetails = "") {
   return `${insertActivity}
   SELECT link.organization_id, link.target_type, link.target_id,
-         CASE link.target_type
-           WHEN 'library_folder' THEN folder.name
-           WHEN 'equipment' THEN item.make || ' ' || item.model
-           ELSE COALESCE(txn.merchant_name, txn.name)
-         END,
+         ${linkTargetLabel},
          'inbound_email', inbound_emails.id, ?, actor.id, actor.name,
          actor.email, ?,
          json_object('subject', ${emailLabel},
@@ -40,12 +51,7 @@ function linkEventSql(where: string, extraDetails = "") {
   FROM inbound_email_links AS link
   JOIN inbound_emails ON inbound_emails.id = link.email_id
   JOIN user AS actor ON actor.id = ?
-  LEFT JOIN library_folders AS folder
-    ON link.target_type = 'library_folder' AND folder.id = link.target_id
-  LEFT JOIN equipment AS item
-    ON link.target_type = 'equipment' AND item.id = link.target_id
-  LEFT JOIN plaid_transactions AS txn
-    ON link.target_type = 'finance_transaction' AND txn.id = link.target_id
+  ${linkTargetJoins}
   WHERE ${where}`;
 }
 

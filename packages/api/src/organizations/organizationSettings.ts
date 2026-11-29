@@ -163,11 +163,7 @@ organizationSettings.patch(
     const [, updated] = await activityBatch(database, actor.apiKey, [
       database
         .prepare(
-          `INSERT INTO activity_events (
-             organization_id, root_type, root_id, root_label, subject_type,
-             subject_id, action, actor_user_id, actor_name, actor_email,
-             occurred_at, details
-           )
+          `${insertActivity}
            SELECT member.organizationId, 'organization_member', member.id,
                   affected.name, 'organization_member', member.id,
                   'organization.member_two_factor_requirement_changed',

@@ -1,5 +1,5 @@
 import { adminFormTemplatesRoutes } from "@balebase/validators/adminFormTemplates";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import type { ApiEnv } from "../auth/apiEnv";
 import {
   createTemplate,
@@ -189,17 +189,10 @@ adminFormTemplates.delete("/:id", async (context) => {
     "The current template version is required.",
   );
   if (body instanceof Response) return body;
-  const saved = await saveTemplateVersion(
-    context.env.DB,
-    null,
+  const saved = await saveGlobalTemplateStatus(
+    context,
     current,
-    requestActor(context),
-    {
-      definition: storedDefinition(current.definition),
-      description: current.description,
-      expectedCurrentVersion: body.expectedCurrentVersion,
-      name: current.name,
-    },
+    body.expectedCurrentVersion,
     "discarded",
   );
   return saved === "stale"
@@ -227,17 +220,10 @@ adminFormTemplates.post("/:id/restore", async (context) => {
   const { current, restoredStatus } = discarded;
   let saved: Awaited<ReturnType<typeof saveTemplateVersion>>;
   try {
-    saved = await saveTemplateVersion(
-      context.env.DB,
-      null,
+    saved = await saveGlobalTemplateStatus(
+      context,
       current,
-      requestActor(context),
-      {
-        definition: storedDefinition(current.definition),
-        description: current.description,
-        expectedCurrentVersion: body.expectedCurrentVersion,
-        name: current.name,
-      },
+      body.expectedCurrentVersion,
       restoredStatus,
     );
   } catch (cause) {
@@ -255,5 +241,26 @@ adminFormTemplates.post("/:id/restore", async (context) => {
         template: toTemplate(saved),
       });
 });
+
+function saveGlobalTemplateStatus(
+  context: Context<ApiEnv>,
+  current: TemplateRow,
+  expectedCurrentVersion: number,
+  nextStatus: Parameters<typeof saveTemplateVersion>[5],
+) {
+  return saveTemplateVersion(
+    context.env.DB,
+    null,
+    current,
+    requestActor(context),
+    {
+      definition: storedDefinition(current.definition),
+      description: current.description,
+      expectedCurrentVersion,
+      name: current.name,
+    },
+    nextStatus,
+  );
+}
 
 export { adminFormTemplates };

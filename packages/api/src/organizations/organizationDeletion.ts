@@ -4,7 +4,7 @@ import {
   cancelOrganizationSubscription,
   recoverCheckoutAfterFailedDeletion,
 } from "../billing/billingDeletion";
-import { activityBatch } from "../shared/activity";
+import { activityBatch, insertActivity } from "../shared/activity";
 
 interface OrganizationDeletion {
   deletedAt: string;
@@ -38,11 +38,7 @@ function lifecycleEvent(
 ) {
   return database
     .prepare(
-      `INSERT INTO activity_events (
-         organization_id, root_type, root_id, root_label, subject_type,
-         subject_id, action, actor_user_id, actor_name, actor_email,
-         occurred_at, details
-       )
+      `${insertActivity}
        SELECT organization.id, 'organization', organization.id,
               organization.name, 'organization', organization.id, ?,
               actor.id, actor.name, actor.email, ?, ${details.sql}

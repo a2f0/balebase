@@ -34,6 +34,21 @@ const emailStatus = `CASE
   WHEN inbound_emails.archived_at IS NOT NULL THEN 'archived'
   ELSE 'inbox' END`;
 
+const emailSummarySelect = `SELECT email.id, email.envelope_from, email.envelope_to, email.subject,
+       email.raw_object_key, email.raw_size, email.received_at,
+       email.archived_at, email.deleted_at, email.deleted_by_user_id,
+       (SELECT COUNT(*) FROM inbound_email_links AS link
+        WHERE link.email_id = email.id
+          AND link.organization_id = email.organization_id
+          AND ${shownLink}) AS link_count,
+       deleted_by.name AS deleted_by_name,
+       deleted_by.email AS deleted_by_email,
+       COUNT(attachment.id) AS attachment_count
+FROM inbound_emails AS email
+LEFT JOIN inbound_email_attachments AS attachment
+  ON attachment.email_id = email.id
+LEFT JOIN "user" AS deleted_by ON deleted_by.id = email.deleted_by_user_id`;
+
 interface InboundEmailRow {
   archived_at: string | null;
   attachment_count: number;
@@ -82,20 +97,7 @@ inbox.get("/", async (context) => {
   const ordering =
     folder === "trash" ? "email.deleted_at" : "email.received_at";
   const result = await context.env.DB.prepare(
-    `SELECT email.id, email.envelope_from, email.envelope_to, email.subject,
-            email.raw_object_key, email.raw_size, email.received_at,
-            email.archived_at, email.deleted_at, email.deleted_by_user_id,
-            (SELECT COUNT(*) FROM inbound_email_links AS link
-             WHERE link.email_id = email.id
-               AND link.organization_id = email.organization_id
-               AND ${shownLink}) AS link_count,
-            deleted_by.name AS deleted_by_name,
-            deleted_by.email AS deleted_by_email,
-            COUNT(attachment.id) AS attachment_count
-     FROM inbound_emails AS email
-     LEFT JOIN inbound_email_attachments AS attachment
-       ON attachment.email_id = email.id
-     LEFT JOIN "user" AS deleted_by ON deleted_by.id = email.deleted_by_user_id
+    `${emailSummarySelect}
      WHERE email.organization_id = ? AND email.mailbox_id IS ? AND ${folderFilter}
      GROUP BY email.id
      ORDER BY ${ordering} DESC, email.id DESC
@@ -342,21 +344,7 @@ async function findEmail(
 ) {
   return database
     .prepare(
-      `SELECT email.id, email.envelope_from, email.envelope_to, email.subject,
-              email.raw_object_key, email.raw_size, email.received_at,
-              email.archived_at, email.deleted_at, email.deleted_by_user_id,
-              (SELECT COUNT(*) FROM inbound_email_links AS link
-               WHERE link.email_id = email.id
-                 AND link.organization_id = email.organization_id
-                 AND ${shownLink}) AS link_count,
-              deleted_by.name AS deleted_by_name,
-              deleted_by.email AS deleted_by_email,
-              COUNT(attachment.id) AS attachment_count
-       FROM inbound_emails AS email
-       LEFT JOIN inbound_email_attachments AS attachment
-         ON attachment.email_id = email.id
-       LEFT JOIN "user" AS deleted_by
-         ON deleted_by.id = email.deleted_by_user_id
+      `${emailSummarySelect}
        WHERE email.id = ? AND email.organization_id = ?
          AND ${emailFolderFilter(folder)}
        GROUP BY email.id`,

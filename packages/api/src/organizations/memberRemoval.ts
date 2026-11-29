@@ -9,6 +9,8 @@
  * auth.ts imports it.
  */
 
+import { insertActivity } from "../shared/activitySql";
+
 export type MemberRemovalReason = "member_left" | "member_removed";
 
 interface MemberRemoval {
@@ -55,11 +57,6 @@ function removalAllowed(removal: MemberRemoval) {
   };
 }
 
-const insertEvent = `INSERT INTO activity_events (
-  organization_id, root_type, root_id, root_label, subject_type, subject_id,
-  action, actor_user_id, actor_name, actor_email, occurred_at, details
-)`;
-
 /** The person's unrevoked, unexpired API keys in the organization. */
 const liveKeys = `organization_id = member.organizationId
   AND created_by = member.userId AND revoked_at IS NULL
@@ -74,7 +71,7 @@ function membershipEvent(
   const allowed = removalAllowed(removal);
   return database
     .prepare(
-      `${insertEvent}
+      `${insertActivity}
        SELECT member.organizationId, 'organization_member', member.id,
               person.name, 'organization_member', member.id, ?,
               actor.id, actor.name, actor.email, ?,
@@ -115,7 +112,7 @@ function groupEvents(
   const allowed = removalAllowed(removal);
   return database
     .prepare(
-      `${insertEvent}
+      `${insertActivity}
        SELECT "team"."organizationId", 'organization_group', "team"."id",
               "team"."name", 'organization_group', "team"."id",
               'organization.group_updated', actor.id, actor.name, actor.email,
@@ -165,7 +162,7 @@ function equipmentEvents(
   const allowed = removalAllowed(removal);
   return database
     .prepare(
-      `${insertEvent}
+      `${insertActivity}
        SELECT equipment.organization_id, 'equipment', equipment.id,
               equipment.make || ' ' || equipment.model, 'equipment',
               equipment.id, 'equipment.assigned',

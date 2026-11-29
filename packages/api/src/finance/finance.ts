@@ -12,6 +12,7 @@ import {
   activityBatch,
   activityStatement,
   findActivity,
+  insertActivity,
   requestActor,
 } from "../shared/activity";
 import { cursorPage, encodeCursor } from "../shared/cursorPagination";
@@ -543,11 +544,7 @@ function connectionDataDeletedEvent(
 ) {
   return database
     .prepare(
-      `INSERT INTO activity_events (
-         organization_id, root_type, root_id, root_label, subject_type,
-         subject_id, action, actor_user_id, actor_name, actor_email,
-         occurred_at, details
-       )
+      `${insertActivity}
        SELECT item.organization_id, 'finance_connection', item.id,
               COALESCE(item.institution_name, 'Bank connection'),
               'finance_connection', item.id, 'finance.connection_data_deleted',

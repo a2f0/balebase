@@ -113,18 +113,9 @@ employeeFormScreening.post(
 // The person's own screening form: the disclosures to read, the work
 // location, and, while Checkr is in staging, its mocked test candidates.
 employeeFormScreening.get("/:id/checkr/form", async (context) => {
-  if (!signedInAsSelf(context)) return signInRequired(context);
-  const subject = await findScreeningSubject(context);
-  if (!subject) {
-    return context.json({ error: "Screening requirement not found." }, 404);
-  }
-  const packageSlug = checkrPackage(context.env);
-  if (!checkrConfigured(context.env, subject.kind) || !packageSlug) {
-    return context.json(
-      { error: "Checkr is not configured for this screening." },
-      503,
-    );
-  }
+  const resolved = await resolveSelfScreening(context);
+  if (resolved instanceof Response) return resolved;
+  const { packageSlug, subject } = resolved;
   if (!awaitingSubmission(subject)) {
     return context.json(
       { error: "This background check is not waiting for your details." },
@@ -160,20 +151,9 @@ employeeFormScreening.get("/:id/checkr/form", async (context) => {
 });
 
 employeeFormScreening.post("/:id/checkr/submit", async (context) => {
-  // Only the person may sign for themselves: not an API key acting as its
-  // creator, nor an admin impersonating them.
-  if (!signedInAsSelf(context)) return signInRequired(context);
-  const subject = await findScreeningSubject(context);
-  if (!subject) {
-    return context.json({ error: "Screening requirement not found." }, 404);
-  }
-  const packageSlug = checkrPackage(context.env);
-  if (!checkrConfigured(context.env, subject.kind) || !packageSlug) {
-    return context.json(
-      { error: "Checkr is not configured for this screening." },
-      503,
-    );
-  }
+  const resolved = await resolveSelfScreening(context);
+  if (resolved instanceof Response) return resolved;
+  const { packageSlug, subject } = resolved;
   if (!awaitingSubmission(subject) || !subject.checkr_work_state) {
     return context.json(
       { error: "This background check is not waiting for your details." },
@@ -304,6 +284,27 @@ interface ScreeningSubjectRow {
   status: string;
   title: string;
   user_id: string;
+}
+
+/**
+ * Resolves the signed-in person's own screening requirement and configured
+ * Checkr package. Only the person may view or sign for themselves: not an API
+ * key acting as its creator, nor an admin impersonating them.
+ */
+async function resolveSelfScreening(context: Context<ApiEnv>) {
+  if (!signedInAsSelf(context)) return signInRequired(context);
+  const subject = await findScreeningSubject(context);
+  if (!subject) {
+    return context.json({ error: "Screening requirement not found." }, 404);
+  }
+  const packageSlug = checkrPackage(context.env);
+  if (!checkrConfigured(context.env, subject.kind) || !packageSlug) {
+    return context.json(
+      { error: "Checkr is not configured for this screening." },
+      503,
+    );
+  }
+  return { packageSlug, subject };
 }
 
 /** The requirement when it belongs to the signed-in person, not a manager. */
