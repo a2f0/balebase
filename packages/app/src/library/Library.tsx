@@ -1,14 +1,8 @@
 import {
-  Banner,
   Button,
-  Card,
-  ContextMenu,
   confirmDialog,
   EmptyState,
-  Field,
-  Icon,
   LoadingState,
-  MenuButton,
   Page,
   PageBody,
   PageHeader,
@@ -22,30 +16,22 @@ import type {
   LibraryFolderDetail,
 } from "@balebase/validators/libraryFolders";
 import type { StoredObject } from "@balebase/validators/objects";
-import { libraryFolderNameMaxLength } from "@balebase/validators/rules";
-import {
-  type FormEvent,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
 import { LinkedEmailList } from "../inbox/LinkedEmailList";
-import { ApiDownload } from "../shared/ApiDownload";
-import { AppButtonLink, AppLink } from "../shared/AppLink";
-import { countLabel, formatBytes, formatShortDate } from "../shared/labels";
+import { countLabel } from "../shared/labels";
 import { useAction } from "../shared/useAction";
 import { useLoad } from "../shared/useLoad";
 import type { WorkspaceUser } from "../workspace/WorkspaceShell";
 import {
   libraryFileIdForPath,
-  libraryFilePath,
   libraryFolderIdForPath,
   libraryPath,
 } from "../workspace/workspacePaths";
+import { type FolderForm, FolderNameForm } from "./FolderNameForm";
+import { FileGrid, FolderGrid, LibraryEmptyState } from "./LibraryCards";
+import { VerificationStatus } from "./VerificationStatus";
 
 interface LibraryProps {
   initialNotice?: string | undefined;
@@ -54,8 +40,6 @@ interface LibraryProps {
   pathname: string;
   user: WorkspaceUser;
 }
-
-type FolderForm = "create" | "rename";
 
 /** The library, one folder in it, or one file's history. */
 export function Library(props: LibraryProps) {
@@ -549,313 +533,6 @@ function FolderContent({
       )}
     </>
   );
-}
-
-function FolderGrid({
-  folders,
-  onNavigate,
-}: {
-  folders: LibraryFolder[];
-  onNavigate: (pathname: string) => void;
-}) {
-  return (
-    <div className="gridAuto folderGrid">
-      {folders.map((folder) => {
-        const path = libraryPath(folder.id);
-        return (
-          <AppLink
-            className="card cardInteractive folderCard"
-            href={path}
-            key={folder.id}
-            onNavigate={onNavigate}
-          >
-            <span className="iconTile">
-              <Icon name="folder" size={20} />
-            </span>
-            <span className="folderCardText">
-              <strong className="truncate">{folder.name}</strong>
-              <span>
-                {countLabel(folder.fileCount, "file")}
-                {folder.emailCount > 0 &&
-                  ` · ${countLabel(folder.emailCount, "email")}`}
-              </span>
-            </span>
-          </AppLink>
-        );
-      })}
-    </div>
-  );
-}
-
-interface Destination {
-  id: string | null;
-  name: string;
-}
-
-function FileGrid({
-  busy,
-  destinations,
-  objects,
-  onMove,
-  onNavigate,
-  onRemove,
-}: {
-  busy: boolean;
-  destinations: Destination[];
-  objects: StoredObject[];
-  onMove: (object: StoredObject, destination: string | null) => void;
-  onNavigate: (pathname: string) => void;
-  onRemove: (object: StoredObject) => void;
-}) {
-  return (
-    <div className="gridAuto fileGrid">
-      {objects.map((object) => (
-        <FileCard
-          busy={busy}
-          destinations={destinations}
-          key={object.id}
-          object={object}
-          onNavigate={onNavigate}
-          onMove={(destination) => onMove(object, destination)}
-          onRemove={() => onRemove(object)}
-        />
-      ))}
-    </div>
-  );
-}
-
-function FileCard({
-  busy,
-  destinations,
-  object,
-  onMove,
-  onNavigate,
-  onRemove,
-}: {
-  busy: boolean;
-  destinations: Destination[];
-  object: StoredObject;
-  onMove: (destination: string | null) => void;
-  onNavigate: (pathname: string) => void;
-  onRemove: () => void;
-}) {
-  const moveItems = destinations.map((destination) => ({
-    disabled: busy,
-    icon: destination.id ? ("folder" as const) : ("library" as const),
-    id: `move-${destination.id ?? "root"}`,
-    label: `Move to ${destination.name}`,
-    onSelect: () => onMove(destination.id),
-  }));
-  return (
-    <ContextMenu
-      items={[
-        ...moveItems,
-        {
-          icon: "list",
-          id: "history",
-          label: "View history",
-          onSelect: () => onNavigate(libraryFilePath(object.id)),
-        },
-        {
-          disabled: busy,
-          icon: "trash",
-          id: "delete",
-          label: "Delete",
-          onSelect: onRemove,
-        },
-      ]}
-      label={`Actions for ${object.filename}`}
-    >
-      {(card) => (
-        <article className="card cardInteractive fileCard" {...card}>
-          <ApiDownload
-            plain
-            filename={object.filename}
-            className="fileCardLink"
-            href={balebase().api.objects.downloadUrl(object.id)}
-          >
-            <div className="filePreview">
-              <Icon name="document" size={28} strokeWidth={1.5} />
-              <span className="filePreviewExtension">
-                {extensionFor(object.filename)}
-              </span>
-            </div>
-            <div className="fileMeta">
-              <strong className="truncate">{object.filename}</strong>
-              <span>
-                {formatBytes(object.size)} · {formatShortDate(object.createdAt)}
-              </span>
-            </div>
-          </ApiDownload>
-          <div className="fileActions">
-            {moveItems.length > 0 && (
-              <ContextMenu
-                disabled={busy}
-                items={moveItems}
-                label={`Move ${object.filename}`}
-              >
-                {(_, menuButton) => (
-                  <MenuButton
-                    {...menuButton}
-                    disabled={busy}
-                    icon="move"
-                    label={`Move ${object.filename}`}
-                    variant="secondary"
-                  />
-                )}
-              </ContextMenu>
-            )}
-            <AppButtonLink
-              aria-label={`History of ${object.filename}`}
-              href={libraryFilePath(object.id)}
-              icon="list"
-              iconOnly
-              onNavigate={onNavigate}
-              size="sm"
-            />
-            <Button
-              aria-label={`Delete ${object.filename}`}
-              disabled={busy}
-              icon="trash"
-              iconOnly
-              onClick={onRemove}
-              size="sm"
-            />
-          </div>
-        </article>
-      )}
-    </ContextMenu>
-  );
-}
-
-function FolderNameForm({
-  busy,
-  initialName = "",
-  mode,
-  onCancel,
-  onSave,
-}: {
-  busy: boolean;
-  initialName?: string | undefined;
-  mode: FolderForm;
-  onCancel: () => void;
-  onSave: (name: string) => Promise<void>;
-}) {
-  const [name, setName] = useState(initialName);
-  const input = useRef<HTMLInputElement>(null);
-  const trimmed = name.trim();
-  useEffect(() => input.current?.select(), []);
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void onSave(trimmed);
-  }
-  return (
-    <Card
-      footer={
-        <div className="cluster">
-          <Button onClick={onCancel} variant="ghost">
-            Cancel
-          </Button>
-          <Button
-            busy={busy}
-            disabled={!trimmed || trimmed === initialName}
-            icon={mode === "create" ? "folderAdd" : undefined}
-            type="submit"
-            variant="primary"
-          >
-            {mode === "create" ? "Create folder" : "Save"}
-          </Button>
-        </div>
-      }
-      onSubmit={submit}
-      title={mode === "create" ? "New folder" : "Rename folder"}
-    >
-      <Field label="Folder name">
-        <input
-          className="input"
-          maxLength={libraryFolderNameMaxLength}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Tax returns"
-          ref={input}
-          required
-          value={name}
-        />
-      </Field>
-    </Card>
-  );
-}
-
-interface VerificationStatusProps {
-  email: string;
-  emailVerified: boolean;
-  initialNotice?: string | undefined;
-  onResend: () => Promise<void>;
-}
-
-function VerificationStatus({
-  email,
-  emailVerified,
-  initialNotice,
-  onResend,
-}: VerificationStatusProps) {
-  const { busy, error, notice, run } = useAction(
-    "Could not send the verification email.",
-  );
-  const [openingNotice, setOpeningNotice] = useState(initialNotice);
-
-  async function resend() {
-    setOpeningNotice(undefined);
-    await run(onResend, "Verification email sent. Check your inbox.");
-  }
-
-  const shown = notice ?? openingNotice;
-  if (!shown && emailVerified) return null;
-  return (
-    <>
-      {error && <Toast tone="danger">{error}</Toast>}
-      {shown && <Toast tone="success">{shown}</Toast>}
-      {!emailVerified && (
-        <Banner
-          actions={
-            <Button busy={busy} onClick={() => void resend()} size="sm">
-              {busy ? "Sending…" : "Resend email"}
-            </Button>
-          }
-          announce={false}
-          icon="mail"
-          title="Verify your email"
-          tone="warning"
-        >
-          <p>
-            You can use Balebase now, but confirming {email} helps secure your
-            account.
-          </p>
-        </Banner>
-      )}
-    </>
-  );
-}
-
-function LibraryEmptyState({ onUpload }: { onUpload: () => void }) {
-  return (
-    <EmptyState
-      actions={
-        <Button icon="upload" onClick={onUpload} variant="primary">
-          Choose a file
-        </Button>
-      }
-      icon="library"
-      title="A quiet place for important things"
-    >
-      Upload your first file, or create a folder to keep related documents
-      together.
-    </EmptyState>
-  );
-}
-
-function extensionFor(filename: string) {
-  const extension = filename.split(".").pop();
-  return extension && extension !== filename ? extension.slice(0, 4) : "file";
 }
 
 function confirmFolderDeletion({ emailCount, fileCount, name }: LibraryFolder) {
