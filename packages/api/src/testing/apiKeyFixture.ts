@@ -56,14 +56,24 @@ async function seedOwnerSession(
   const auth = createAuth(bindings, (promise) => pending.push(promise));
   const email = "owner@example.com";
   const password = "correct horse battery staple";
-  await post(auth, "/sign-up/email", {
+  const signUp = await post(auth, "/sign-up/email", {
     email,
     name: "Owner Person",
     password,
     termsAccepted: true,
   });
+  if (signUp.status !== 200) {
+    throw new Error(
+      `Sign-up failed with status ${signUp.status}: ${await signUp.text()}`,
+    );
+  }
   await Promise.all(pending);
   const signIn = await post(auth, "/sign-in/email", { email, password });
+  if (signIn.status !== 200) {
+    throw new Error(
+      `Sign-in failed with status ${signIn.status}: ${await signIn.text()}`,
+    );
+  }
   const cookie = signIn.headers.get("set-cookie") ?? "";
   const { organizationId, userId } = database
     .query(

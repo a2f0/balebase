@@ -65,14 +65,18 @@ export async function signUpPerson(
     termsAccepted: true,
   });
   if (signUp.status !== 200) {
-    throw new Error(`Sign-up failed with status ${signUp.status}.`);
+    throw new Error(
+      `Sign-up failed with status ${signUp.status}: ${await signUp.text()}`,
+    );
   }
   const signIn = await post(fixture.auth, "/sign-in/email", {
     email: userEmail,
     password: originalPassword,
   });
   if (signIn.status !== 200) {
-    throw new Error(`Sign-in failed with status ${signIn.status}.`);
+    throw new Error(
+      `Sign-in failed with status ${signIn.status}: ${await signIn.text()}`,
+    );
   }
   const cookies = new CookieJar();
   cookies.absorb(signIn);
