@@ -2,12 +2,11 @@ import { describe, expect, it } from "bun:test";
 import { app } from "../app";
 import { findActivity } from "../shared/activity";
 import {
-  CookieJar,
   createFixture,
   email,
   executionContext,
-  originalPassword,
   post,
+  signUpPerson,
 } from "../testing/authFixture";
 import { insertBilling } from "../testing/seed";
 import { removeMemberWithActivity } from "./memberRemoval";
@@ -530,33 +529,8 @@ describe("organization update activity", () => {
 async function createMembershipFixture() {
   const fixture = await createFixture();
   const { auth, bindings, database } = fixture;
-  async function person(userEmail: string, name: string) {
-    // Each test signs up several people from one address.
-    database.exec("DELETE FROM rateLimit");
-    expect(
-      (
-        await post(auth, "/sign-up/email", {
-          email: userEmail,
-          name,
-          password: originalPassword,
-          termsAccepted: true,
-        })
-      ).status,
-    ).toBe(200);
-    const signIn = await post(auth, "/sign-in/email", {
-      email: userEmail,
-      password: originalPassword,
-    });
-    expect(signIn.status).toBe(200);
-    const cookies = new CookieJar();
-    cookies.absorb(signIn);
-    const user = database
-      .query(
-        "SELECT id, defaultOrganizationId AS organizationId FROM user WHERE email = ?",
-      )
-      .get(userEmail) as { id: string; organizationId: string };
-    return { ...user, cookie: cookies.header() };
-  }
+  const person = (userEmail: string, name: string) =>
+    signUpPerson(fixture, userEmail, name);
   const owner = await person(email, "Alice");
   const bob = await person("bob@example.com", "Bob");
   const carol = await person("carol@example.com", "Carol");
