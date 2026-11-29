@@ -1,3 +1,4 @@
+import { productName } from "@balebase/ui/brand";
 import { Banner, Button, Toast } from "@balebase/ui/react";
 import { useState } from "react";
 import { useAction } from "../shared/useAction";
@@ -44,8 +45,8 @@ export function VerificationStatus({
           tone="warning"
         >
           <p>
-            You can use Balebase now, but confirming {email} helps secure your
-            account.
+            You can use {productName} now, but confirming {email} helps secure
+            your account.
           </p>
         </Banner>
       )}

@@ -318,11 +318,13 @@ it("creates, renames, and cancels folders with the folder name form", async () =
     "  Tax 2026 ",
   );
   await click(button("Save", container));
+  expect(mutations).toHaveLength(2);
   expect(mutations[1]).toEqual({
     body: { name: "Tax 2026" },
     method: "PATCH",
     path: "/api/library/folders/folder-1",
   });
+  expect(container.querySelector("form")).toBeNull();
 });
 
 it("shows the verification banner and resends verification email", async () => {
@@ -332,12 +334,14 @@ it("shows the verification banner and resends verification email", async () => {
     ),
   );
   let resends = 0;
+  let shouldFail = false;
   const { container } = await mount(
     <Library
       initialNotice="Welcome back."
       onNavigate={() => undefined}
       onResendVerification={async () => {
         resends += 1;
+        if (shouldFail) throw new Error("network");
       }}
       pathname="/"
       user={{ ...user, emailVerified: false }}
@@ -350,7 +354,13 @@ it("shows the verification banner and resends verification email", async () => {
 
   await click(button("Resend email", container));
   expect(resends).toBe(1);
+  expect(container.textContent).not.toContain("Welcome back.");
   expect(container.textContent).toContain(
     "Verification email sent. Check your inbox.",
   );
+
+  shouldFail = true;
+  await click(button("Resend email", container));
+  expect(resends).toBe(2);
+  expect(container.textContent).toContain("network");
 });
