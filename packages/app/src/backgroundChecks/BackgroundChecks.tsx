@@ -20,9 +20,9 @@ import {
 } from "@balebase/validators/employeeForms";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { balebase } from "../balebase";
-import { useManagedRequirements } from "../employeeForms/EmployeeForms";
 import { RequirementSections } from "../employeeForms/OrganizationRequirementPage";
 import { requirementBadge } from "../employeeForms/requirementStatus";
+import { useManagedRequirements } from "../employeeForms/useManagedRequirements";
 import { usePaidFeaturesEnabled } from "../organizations/PaidFeatures";
 import { AppButtonLink } from "../shared/AppLink";
 import { ListRow } from "../shared/ListRow";

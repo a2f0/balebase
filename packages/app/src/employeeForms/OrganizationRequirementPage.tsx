@@ -18,17 +18,14 @@ import {
   myDocumentsPath,
   organizationPeoplePath,
 } from "../workspace/workspacePaths";
-import {
-  CheckrResult,
-  RequirementActions,
-  useManagedRequirements,
-} from "./EmployeeForms";
 import { requirementKinds } from "./myRequirementParts";
+import { CheckrResult, RequirementActions } from "./RequirementActions";
 import {
   isClosedReportStatus,
   managerNextStep,
   requirementBadge,
 } from "./requirementStatus";
+import { useManagedRequirements } from "./useManagedRequirements";
 
 /**
  * A manager's page for one requested form or check: who it's for, where it

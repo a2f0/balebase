@@ -4,7 +4,8 @@ import { act } from "react";
 import { BackgroundChecksAccessContext } from "../backgroundChecks/BackgroundChecksAccess";
 import { PaidFeaturesContext } from "../organizations/PaidFeatures";
 import { installDom } from "../testing/dom";
-import { EmployeeForms, RequirementDraftEditor } from "./EmployeeForms";
+import { EmployeeForms } from "./EmployeeForms";
+import { RequirementDraftEditor } from "./RequirementDraftEditor";
 
 const { button, fill, mount, respond } = installDom({
   url: "http://localhost:5173/organization/people",
