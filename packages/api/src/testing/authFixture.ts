@@ -50,6 +50,44 @@ export async function createFixture() {
   return { auth, bindings, database, messages, pending };
 }
 
+/** Signs up and signs in a person in the test fixture, returning their cookie. */
+export async function signUpPerson(
+  fixture: Pick<Awaited<ReturnType<typeof createFixture>>, "auth" | "database">,
+  userEmail: string,
+  name: string,
+) {
+  // Each test signs up several people from one address.
+  fixture.database.exec("DELETE FROM rateLimit");
+  const signUp = await post(fixture.auth, "/sign-up/email", {
+    email: userEmail,
+    name,
+    password: originalPassword,
+    termsAccepted: true,
+  });
+  if (signUp.status !== 200) {
+    throw new Error(
+      `Sign-up failed with status ${signUp.status}: ${await signUp.text()}`,
+    );
+  }
+  const signIn = await post(fixture.auth, "/sign-in/email", {
+    email: userEmail,
+    password: originalPassword,
+  });
+  if (signIn.status !== 200) {
+    throw new Error(
+      `Sign-in failed with status ${signIn.status}: ${await signIn.text()}`,
+    );
+  }
+  const cookies = new CookieJar();
+  cookies.absorb(signIn);
+  const user = fixture.database
+    .query(
+      "SELECT id, defaultOrganizationId AS organizationId FROM user WHERE email = ?",
+    )
+    .get(userEmail) as { id: string; organizationId: string };
+  return { ...user, cookie: cookies.header() };
+}
+
 export function post(
   auth: ReturnType<typeof createAuth>,
   path: string,

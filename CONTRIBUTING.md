@@ -137,7 +137,7 @@ it.
   `descriptions` (a dotted name such as `recipients.email` reaches inside
   one), `omit` for optional fields it leaves out, and `require` for optional
   fields it must insist on, such as `expectedCurrentVersion`.
-- The MCP catalog tests in `auth/apiKeys.test.ts` fail when a tool's route is
+- The MCP catalog tests in `mcp/mcp.test.ts` fail when a tool's route is
   not served or its arguments drift from the route's.
 - Issues are created in `issues/issues.ts` (general) and `forms/forms.ts`
   (form-specific) and replayed by `offline/offlineRecords.ts`; they share the
