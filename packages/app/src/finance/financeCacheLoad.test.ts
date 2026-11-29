@@ -7,34 +7,16 @@ import {
 } from "@balebase/client-sdk";
 import type {
   FinanceData,
-  FinanceTransaction,
   FinanceTransactionChanges,
 } from "@balebase/validators/finance";
 import { balebase } from "../balebase";
 import { fallBack, loadFinance } from "./financeCacheLoad";
+import { financeTransaction } from "./financeFixture";
 
 const scope: CacheScope = { organizationId: "org", userId: "person" };
 
-function row(id: string): FinanceTransaction {
-  return {
-    accountId: "account",
-    accountName: "Checking",
-    amount: 1,
-    annotation: { labels: [], note: "", reviewed: false },
-    authorizedDate: null,
-    categoryDetailed: null,
-    categoryPrimary: null,
-    currencyCode: "USD",
-    expenseCategoryId: null,
-    id,
-    linkedEmails: [],
-    merchantName: null,
-    name: id,
-    paymentChannel: null,
-    pending: false,
-    transactionDate: "2026-01-01",
-  };
-}
+const row = (id: string) =>
+  financeTransaction(id, { accountId: "account", amount: 1 });
 
 const summary: FinanceData = {
   accounts: [],

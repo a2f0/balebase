@@ -1,29 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import type { FinanceTransaction } from "@balebase/validators/finance";
+import { financeTransaction as transaction } from "./financeFixture";
 import { groupByPayee } from "./payeeGroups";
-
-const transaction = (
-  id: string,
-  overrides: Partial<FinanceTransaction> = {},
-): FinanceTransaction => ({
-  accountId: "checking",
-  accountName: "Checking",
-  amount: 10,
-  annotation: { labels: [], note: "", reviewed: false },
-  authorizedDate: null,
-  categoryDetailed: null,
-  categoryPrimary: null,
-  currencyCode: "USD",
-  expenseCategoryId: null,
-  id,
-  linkedEmails: [],
-  merchantName: null,
-  name: id,
-  paymentChannel: null,
-  pending: false,
-  transactionDate: "2026-01-01",
-  ...overrides,
-});
 
 describe("payee groups", () => {
   it("groups by the name rows show, most transactions first, then by name", () => {
