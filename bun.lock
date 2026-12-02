@@ -59,7 +59,7 @@
     },
     "packages/app": {
       "name": "@balebase/app",
-      "version": "0.1.194",
+      "version": "0.1.195",
       "dependencies": {
         "@balebase/client-sdk": "workspace:*",
         "@balebase/ui": "workspace:*",
