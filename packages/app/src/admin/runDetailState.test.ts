@@ -92,9 +92,14 @@ describe("runDetailTransition", () => {
 
   it.each<[string, RunDetailState, RunDetailEvent]>([
     [
-      "a read for another request",
+      "a read for another request while loading",
       { status: "loading", request: 2 },
       { type: "read", request: 1, detail },
+    ],
+    [
+      "a read for another request once loaded",
+      { status: "loaded", request: 2, detail },
+      { type: "read", request: 1, detail: later },
     ],
     [
       "a failure for another request while loading",

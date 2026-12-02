@@ -1,10 +1,10 @@
 import { afterEach, expect, it, spyOn } from "bun:test";
 import { DialogHost } from "@balebase/ui/react";
 import type { JobDefinition, JobRun } from "@balebase/validators/adminJobs";
-import { act } from "react";
+import { act, StrictMode } from "react";
 import { holdTimers, installDom } from "../testing/dom";
 import { IntersectionObserverFixture } from "../testing/intersectionObserver";
-import { runPollMs } from "./AdminJobRun";
+import { AdminJobRun, runPollMs } from "./AdminJobRun";
 import { AdminJobs } from "./AdminJobs";
 import { historyPollMs } from "./useJobHistory";
 
@@ -204,6 +204,52 @@ it("clears a run's logs while another page of them opens", async () => {
   expect(container.textContent).toContain("Newest log.");
   expect(container.textContent).not.toContain("Older log.");
   expect(pages).toEqual([null, "cursor-1", null]);
+});
+
+it("keeps the replayed run read under StrictMode and drops the first", async () => {
+  const responses: ((response: Response) => void)[] = [];
+  const signals: (AbortSignal | null | undefined)[] = [];
+  respond(async (url, init) => {
+    if (url.pathname.endsWith("/runs/run-1")) {
+      signals.push(init?.signal);
+      return new Promise<Response>((resolve) => {
+        responses.push(resolve);
+      });
+    }
+    throw new Error(`Unexpected URL ${url}`);
+  });
+  const view = await mount(
+    <StrictMode>
+      <AdminJobRun runId="run-1" />
+    </StrictMode>,
+  );
+  container = view.container;
+  expect(signals).toHaveLength(2);
+  expect(signals[0]?.aborted).toBe(true);
+  expect(signals[1]?.aborted).toBe(false);
+  // Even if the first mount's read answers after abort, the panel ignores it.
+  await act(async () =>
+    responses[0]?.(
+      Response.json({
+        run: { ...queued, status: "succeeded", output: { stale: true } },
+        logs: [],
+        nextBefore: null,
+      }),
+    ),
+  );
+  expect(container.textContent).toContain("Loading job output…");
+  expect(container.textContent).not.toContain('"stale": true');
+  await act(async () =>
+    responses[1]?.(
+      Response.json({
+        run: { ...queued, status: "succeeded", output: { current: true } },
+        logs: [],
+        nextBefore: null,
+      }),
+    ),
+  );
+  expect(container.textContent).toContain('"current": true');
+  expect(container.textContent).not.toContain("Loading job output…");
 });
 
 async function render(pathname = "/root/jobs") {

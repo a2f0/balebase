@@ -75,6 +75,8 @@ async function pastPageTimeout<T>(load: () => Promise<T>) {
   let loading: Promise<T>;
   try {
     loading = load();
+    // Keep a rejection before the timer assertion from surfacing as unhandled.
+    void loading.catch(() => undefined);
     await Bun.sleep(0);
   } finally {
     spy.mockRestore();
