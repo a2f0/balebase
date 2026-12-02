@@ -151,7 +151,7 @@ ORDER BY id;
 - Run a read that only explains an item through `explainItem(read,
   fallback)`, never inside the item's own error handling.
 - Reasons and record types live in `packages/validators/src/jobItems.ts`,
-  each with the sentence a run's details show. Add a new one there, and to the
+  each with the wording a run's details show. Add a new one there, and to the
   tables on this page.
 - Context holds IDs, counts, and times only: never an error message, an
   email address, a token, or a provider payload.
