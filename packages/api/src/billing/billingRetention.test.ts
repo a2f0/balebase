@@ -9,6 +9,7 @@ import {
   subscriptionEvent,
 } from "../testing/billingFixture";
 import { type FetchCall, withFetch } from "../testing/http";
+import { testRun } from "../testing/jobRun";
 import { insertBilling } from "../testing/seed";
 import { purgeExpiredFreeFormRuns } from "./billingRetention";
 
@@ -35,7 +36,11 @@ describe("billing retention", () => {
     insertForm(fixture.database, "other-price-old", "org_user-3", "2026-06-01");
 
     expect(
-      await purgeExpiredFreeFormRuns(fixture.bindings, "run-1", "2026-07-27"),
+      await purgeExpiredFreeFormRuns(
+        fixture.bindings,
+        testRun("run-1"),
+        "2026-07-27",
+      ),
     ).toBe(1);
     expect(
       fixture.database.query("SELECT id FROM forms ORDER BY id").all(),
@@ -64,7 +69,11 @@ describe("billing retention", () => {
     const summary = await fixture.request("/", undefined);
     expect(await summary.json()).toMatchObject({ plan: "pro" });
     expect(
-      await purgeExpiredFreeFormRuns(fixture.bindings, "run-1", "2026-07-27"),
+      await purgeExpiredFreeFormRuns(
+        fixture.bindings,
+        testRun("run-1"),
+        "2026-07-27",
+      ),
     ).toBe(0);
     expect(fixture.database.query("SELECT id FROM forms").all()).toEqual([
       { id: "partial-pro-row-old" },
@@ -91,7 +100,11 @@ describe("billing retention", () => {
     const summary = await fixture.request("/", undefined);
     expect(await summary.json()).toMatchObject({ plan: "free" });
     expect(
-      await purgeExpiredFreeFormRuns(fixture.bindings, "run-1", "2026-07-27"),
+      await purgeExpiredFreeFormRuns(
+        fixture.bindings,
+        testRun("run-1"),
+        "2026-07-27",
+      ),
     ).toBe(0);
     expect(fixture.database.query("SELECT id FROM forms").all()).toEqual([
       { id: "unknown-price-old" },
@@ -132,7 +145,7 @@ describe("billing retention", () => {
         expect(
           await purgeExpiredFreeFormRuns(
             fixture.bindings,
-            "run-1",
+            testRun("run-1"),
             "2026-07-27",
           ),
         ).toBe(0);
@@ -165,13 +178,21 @@ describe("billing retention", () => {
       );
     }
     expect(
-      await purgeExpiredFreeFormRuns(fixture.bindings, "run-1", "2026-07-27"),
+      await purgeExpiredFreeFormRuns(
+        fixture.bindings,
+        testRun("run-1"),
+        "2026-07-27",
+      ),
     ).toBe(500);
     expect(
       fixture.database.query("SELECT COUNT(*) AS count FROM forms").get(),
     ).toEqual({ count: 105 });
     expect(
-      await purgeExpiredFreeFormRuns(fixture.bindings, "run-1", "2026-07-27"),
+      await purgeExpiredFreeFormRuns(
+        fixture.bindings,
+        testRun("run-1"),
+        "2026-07-27",
+      ),
     ).toBe(105);
   });
 
@@ -190,7 +211,11 @@ describe("billing retention", () => {
     );
 
     expect(
-      await purgeExpiredFreeFormRuns(fixture.bindings, "run-1", "2026-07-27"),
+      await purgeExpiredFreeFormRuns(
+        fixture.bindings,
+        testRun("run-1"),
+        "2026-07-27",
+      ),
     ).toBe(0);
     expect(fixture.database.query("SELECT id FROM forms").all()).toEqual([
       { id: "pending-checkout-old" },
@@ -212,7 +237,11 @@ describe("billing retention", () => {
     );
 
     expect(
-      await purgeExpiredFreeFormRuns(fixture.bindings, "run-1", "2026-07-27"),
+      await purgeExpiredFreeFormRuns(
+        fixture.bindings,
+        testRun("run-1"),
+        "2026-07-27",
+      ),
     ).toBe(0);
     fixture.database
       .query(
@@ -221,7 +250,11 @@ describe("billing retention", () => {
       )
       .run(organizationId);
     expect(
-      await purgeExpiredFreeFormRuns(fixture.bindings, "run-1", "2026-07-27"),
+      await purgeExpiredFreeFormRuns(
+        fixture.bindings,
+        testRun("run-1"),
+        "2026-07-27",
+      ),
     ).toBe(1);
   });
 
@@ -243,7 +276,7 @@ describe("billing retention", () => {
     expect(
       await purgeExpiredFreeFormRuns(
         fixture.bindings,
-        "run-1",
+        testRun("run-1"),
         "2026-07-27",
         "2026-08-01T00:00:00.000Z",
       ),
@@ -254,7 +287,7 @@ describe("billing retention", () => {
     expect(
       await purgeExpiredFreeFormRuns(
         fixture.bindings,
-        "run-1",
+        testRun("run-1"),
         "2026-07-27",
         "2026-08-01T00:00:01.000Z",
       ),
@@ -277,7 +310,11 @@ describe("billing retention", () => {
     );
 
     expect(
-      await purgeExpiredFreeFormRuns(fixture.bindings, "run-1", "2026-07-27"),
+      await purgeExpiredFreeFormRuns(
+        fixture.bindings,
+        testRun("run-1"),
+        "2026-07-27",
+      ),
     ).toBe(0);
     expect(fixture.database.query("SELECT id FROM forms").all()).toEqual([
       { id: "deletion-in-flight-old" },
@@ -327,7 +364,7 @@ describe("billing retention", () => {
         expect(
           await purgeExpiredFreeFormRuns(
             fixture.bindings,
-            "run-1",
+            testRun("run-1"),
             "2026-07-27",
           ),
         ).toBe(0);
@@ -375,7 +412,7 @@ describe("billing retention", () => {
         expect(
           await purgeExpiredFreeFormRuns(
             fixture.bindings,
-            "run-1",
+            testRun("run-1"),
             "2026-07-27",
           ),
         ).toBe(1);
@@ -423,7 +460,7 @@ describe("billing retention", () => {
         expect(
           await purgeExpiredFreeFormRuns(
             fixture.bindings,
-            "run-1",
+            testRun("run-1"),
             "2026-07-27",
           ),
         ).toBe(1);
@@ -458,7 +495,7 @@ describe("billing retention", () => {
         expect(
           await purgeExpiredFreeFormRuns(
             fixture.bindings,
-            "run-1",
+            testRun("run-1"),
             "2026-07-27",
           ),
         ).toBe(1);
@@ -476,7 +513,11 @@ describe("billing retention", () => {
     const { STRIPE_PRO_PRICE_ID: _priceId, ...missingPriceBindings } =
       fixture.bindings;
     await expect(
-      purgeExpiredFreeFormRuns(missingPriceBindings, "run-1", "2026-07-27"),
+      purgeExpiredFreeFormRuns(
+        missingPriceBindings,
+        testRun("run-1"),
+        "2026-07-27",
+      ),
     ).rejects.toThrow(
       "Stripe Pro price configuration is required for retention cleanup.",
     );
@@ -495,7 +536,11 @@ describe("billing retention", () => {
       )
       .run();
     expect(
-      await purgeExpiredFreeFormRuns(fixture.bindings, "run-1", "2026-07-27"),
+      await purgeExpiredFreeFormRuns(
+        fixture.bindings,
+        testRun("run-1"),
+        "2026-07-27",
+      ),
     ).toBe(0);
     expect(fixture.database.query("SELECT id FROM forms").all()).toEqual([
       { id: "active-old" },

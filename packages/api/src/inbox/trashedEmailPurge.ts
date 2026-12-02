@@ -1,3 +1,4 @@
+import { type MaintenanceRun, reportUnremoved } from "../jobs/jobItems";
 import {
   maintenanceActor,
   type SystemActor,
@@ -48,7 +49,7 @@ export async function previewTrashedEmailPurge(
  */
 export async function purgeTrashedEmails(
   environment: Pick<Bindings, "DB">,
-  runId: string,
+  run: MaintenanceRun,
   now = new Date(),
 ) {
   const database = environment.DB;
@@ -66,7 +67,7 @@ export async function purgeTrashedEmails(
     .all<{ id: string }>();
   if (!candidates.results.length) return 0;
   const ids = JSON.stringify(candidates.results.map(({ id }) => id));
-  const actor = maintenanceActor("purgeTrashedEmails", runId);
+  const actor = maintenanceActor("purgeTrashedEmails", run.id);
   const occurredAt = now.toISOString();
   const results = await database.batch<{ id: string }>([
     purgeUnlinkActivity(database, actor, occurredAt, ids, cutoff),
@@ -79,6 +80,7 @@ export async function purgeTrashedEmails(
       .bind(ids, cutoff),
   ]);
   const purged = results.at(-1)?.results ?? [];
+  reportUnremoved(run.report, "inbound_email", candidates.results, purged);
   for (const { id } of purged)
     console.log({ event: "inbound_email_purged", emailId: id });
   return purged.length;

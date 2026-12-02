@@ -14,6 +14,7 @@ import {
   requestedScreening,
   submitScreening,
 } from "../testing/employeeFormFixture";
+import { testRun } from "../testing/jobRun";
 import { recoverCheckrAttempt } from "./checkrScreening";
 import { refreshActiveCheckrScreenings } from "./checkrSync";
 
@@ -366,7 +367,7 @@ describe("Checkr screening recovery", () => {
         .run(abandoned);
       await refreshActiveCheckrScreenings(
         fixture.bindings,
-        crypto.randomUUID(),
+        testRun(crypto.randomUUID()),
       );
       expect(
         fixture.database
@@ -473,9 +474,11 @@ describe("Checkr screening recovery", () => {
     try {
       for (let run = 0; run < 2; run += 1) {
         attempted.push([]);
+        const job = testRun(crypto.randomUUID());
         await expect(
-          refreshActiveCheckrScreenings(fixture.bindings, crypto.randomUUID()),
+          refreshActiveCheckrScreenings(fixture.bindings, job),
         ).rejects.toThrow();
+        expect(job.report.counts()).toEqual({ "failed.providerError": 24 });
       }
       expect(attempted[0]).toHaveLength(24);
       const skipped = candidates.filter(
@@ -492,6 +495,58 @@ describe("Checkr screening recovery", () => {
                     AND checkr_starting_at IS NULL`)
           .get(),
       ).toEqual({ held: 26 });
+    } finally {
+      checkr.restore();
+    }
+  });
+
+  it("reports attempts recovery leaves to another claim or to a report that may still arrive", async () => {
+    const fixture = await createFixture();
+    configureCheckr(fixture);
+    const id = await createRequirement(fixture, "background_check", "Check");
+    const stale = () =>
+      fixture.database
+        .query(`UPDATE employee_requirements
+                SET checkr_requested_at = ?, checkr_start_nonce = 'nonce',
+                    checkr_start_nonce_at = '2026-01-01T00:00:00.000Z',
+                    checkr_candidate_id = 'candidate-1',
+                    checkr_starting_at = NULL, checkr_report_requested_at = NULL
+                WHERE id = ?`)
+        .run(now(), id);
+    const beforeClaim = (change: string) =>
+      fixture.hooks.before(
+        "SET checkr_starting_at = ?1, checkr_checked_at = ?1",
+        () => {
+          fixture.database
+            .query(
+              `UPDATE employee_requirements SET ${change} = ? WHERE id = ?`,
+            )
+            .run(new Date().toISOString(), id);
+        },
+        { method: "first" },
+      );
+    const checkr = mockCheckr((call) =>
+      call.url === "/candidates/candidate-1"
+        ? Response.json({ id: "candidate-1", report_ids: [] })
+        : checkrResponses(call),
+    );
+    const subject = { id, type: "employee_requirement" } as const;
+    try {
+      stale();
+      beforeClaim("checkr_starting_at");
+      const claimed = testRun(crypto.randomUUID());
+      await refreshActiveCheckrScreenings(fixture.bindings, claimed);
+      expect(claimed.report.items).toEqual([
+        { outcome: "skipped", reason: "claimedElsewhere", subject },
+      ]);
+
+      stale();
+      beforeClaim("checkr_report_requested_at");
+      const waiting = testRun(crypto.randomUUID());
+      await refreshActiveCheckrScreenings(fixture.bindings, waiting);
+      expect(waiting.report.items).toEqual([
+        { outcome: "skipped", reason: "awaitingProvider", subject },
+      ]);
     } finally {
       checkr.restore();
     }

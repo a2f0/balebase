@@ -10,6 +10,7 @@ import {
   requestedScreening,
   withoutCheckrKey,
 } from "../testing/employeeFormFixture";
+import { testRun } from "../testing/jobRun";
 import { verifyCheckrWebhook } from "./checkr";
 import { refreshActiveCheckrScreenings } from "./checkrSync";
 
@@ -316,7 +317,7 @@ describe("Checkr sync", () => {
       expect(
         await refreshActiveCheckrScreenings(
           fixture.bindings,
-          crypto.randomUUID(),
+          testRun(crypto.randomUUID()),
         ),
       ).toEqual({
         notifications: {
@@ -369,7 +370,7 @@ describe("Checkr sync", () => {
       expect(
         await refreshActiveCheckrScreenings(
           withoutCheckrKey(fixture.bindings),
-          crypto.randomUUID(),
+          testRun(crypto.randomUUID()),
         ),
       ).toEqual({
         refreshed: 0,
@@ -383,7 +384,10 @@ describe("Checkr sync", () => {
       });
       expect(checkr.calls).toEqual([]);
       await expect(
-        refreshActiveCheckrScreenings(fixture.bindings, crypto.randomUUID()),
+        refreshActiveCheckrScreenings(
+          fixture.bindings,
+          testRun(crypto.randomUUID()),
+        ),
       ).rejects.toThrow("Could not refresh 1 Checkr screening(s).");
       expect(checkr.calls.map(({ url }) => url).toSorted()).toEqual([
         "/reports/report-1",
@@ -421,9 +425,15 @@ describe("Checkr sync", () => {
     try {
       for (let run = 0; run < 2; run += 1) {
         attempted.push([]);
+        const job = testRun(crypto.randomUUID());
         await expect(
-          refreshActiveCheckrScreenings(fixture.bindings, crypto.randomUUID()),
+          refreshActiveCheckrScreenings(fixture.bindings, job),
         ).rejects.toThrow("Could not refresh 24 Checkr screening(s).");
+        expect(job.report.counts()).toEqual({ "failed.providerError": 24 });
+        expect(job.report.items[0]?.context).toEqual({
+          provider: "checkr",
+          status: 503,
+        });
       }
       expect(attempted[0]).toHaveLength(24);
       const skipped = reports.filter(
@@ -514,7 +524,7 @@ describe("Checkr sync", () => {
       expect(
         await refreshActiveCheckrScreenings(
           conflicted.bindings,
-          crypto.randomUUID(),
+          testRun(crypto.randomUUID()),
         ),
       ).toEqual({
         notifications: {
@@ -535,6 +545,27 @@ describe("Checkr sync", () => {
         checkr_refresh_requested_at: null,
         checkr_refresh_revision: 2,
       });
+
+      // A scheduled refresh an edit overtakes leaves the screening to it.
+      beforeCheckrRefreshWrite(conflicted, () => {
+        conflicted.database
+          .query(`UPDATE employee_requirements
+                  SET checkr_refresh_revision = checkr_refresh_revision + 1
+                  WHERE id = ?`)
+          .run(second);
+      });
+      const overtaken = testRun(crypto.randomUUID());
+      expect(
+        (await refreshActiveCheckrScreenings(conflicted.bindings, overtaken))
+          .refreshed,
+      ).toBe(0);
+      expect(overtaken.report.items).toEqual([
+        {
+          outcome: "skipped",
+          reason: "changedElsewhere",
+          subject: { id: second, type: "employee_requirement" },
+        },
+      ]);
     } finally {
       checkr.restore();
     }

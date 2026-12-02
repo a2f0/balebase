@@ -1,4 +1,5 @@
 import { expect, it, spyOn } from "bun:test";
+import { testRun } from "../testing/jobRun";
 import { fixture, origin } from "../testing/maintenanceFixture";
 import { seedUser } from "../testing/seed";
 import {
@@ -156,7 +157,8 @@ it("gives every maintenance job a dry run that writes, sends, and deletes nothin
     const outputs = Object.fromEntries(
       await Promise.all(
         maintenanceJobs.map(
-          async ({ id }) => [id, await dryRuns[id](`dry-run-${id}`)] as const,
+          async ({ id }) =>
+            [id, await dryRuns[id](testRun(`dry-run-${id}`))] as const,
         ),
       ),
     );
@@ -195,11 +197,20 @@ it("gives every maintenance job a dry run that writes, sends, and deletes nothin
   }
 });
 
-it("predicts an account the purge would keep", async () => {
+it("predicts an account the purge would keep, and why", async () => {
   const f = fixture();
   f.insertUser("admin-leaving", old, "admin");
   f.insertUser("leaving", old);
-  expect(
-    await maintenanceDryRuns(f.bindings).purgeRequestedUsers("run"),
-  ).toEqual({ eligible: 2, wouldPurge: 1, wouldBlock: 1 });
+  const run = testRun("run");
+  expect(await maintenanceDryRuns(f.bindings).purgeRequestedUsers(run)).toEqual(
+    { eligible: 2, wouldPurge: 1, wouldBlock: 1 },
+  );
+  expect(run.report.items).toEqual([
+    {
+      context: { role: "admin" },
+      outcome: "blocked",
+      reason: "protectedAccount",
+      subject: { id: "admin-leaving", type: "user" },
+    },
+  ]);
 });

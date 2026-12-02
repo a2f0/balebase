@@ -7,6 +7,7 @@ import {
   type TemplateListResponse,
   type TemplateResponse,
 } from "../testing/formFixture";
+import { testRun } from "../testing/jobRun";
 
 const admin = { role: "admin", userId: "user-2" };
 type Fixture = ReturnType<typeof createFixture>;
@@ -283,9 +284,9 @@ describe("discarded global templates", () => {
     // Once purged, nothing remains to read.
     await discard(fixture, template.id, 5);
     discardedAt(fixture, template.id, "2026-01-01T00:00:00.000Z");
-    expect(await purgeDiscardedFormTemplates(fixture.bindings, "run-1")).toBe(
-      1,
-    );
+    expect(
+      await purgeDiscardedFormTemplates(fixture.bindings, testRun("run-1")),
+    ).toBe(1);
     for (const suffix of ["/activity", "/versions", "/versions/2"])
       expect(
         (await read(`/admin/form-templates/${template.id}${suffix}`, admin))
@@ -330,7 +331,11 @@ describe("discarded global templates", () => {
       .run(old.id);
 
     expect(
-      await purgeDiscardedFormTemplates(fixture.bindings, "run-1", now),
+      await purgeDiscardedFormTemplates(
+        fixture.bindings,
+        testRun("run-1"),
+        now,
+      ),
     ).toBe(2);
     const families = fixture.database
       .query("SELECT id FROM form_template_families")
@@ -367,7 +372,11 @@ describe("discarded global templates", () => {
     ]);
     expect((await restore(fixture, old.id, 4)).status).toBe(404);
     expect(
-      await purgeDiscardedFormTemplates(fixture.bindings, "run-1", now),
+      await purgeDiscardedFormTemplates(
+        fixture.bindings,
+        testRun("run-1"),
+        now,
+      ),
     ).toBe(0);
   });
 
@@ -388,9 +397,9 @@ describe("discarded global templates", () => {
         "UPDATE form_template_versions SET status = 'discarded' WHERE template_id = ?",
       )
       .run(local.body.template.id);
-    expect(await purgeDiscardedFormTemplates(fixture.bindings, "run-1")).toBe(
-      0,
-    );
+    expect(
+      await purgeDiscardedFormTemplates(fixture.bindings, testRun("run-1")),
+    ).toBe(0);
   });
 
   it("reports a restore that loses the race to the purge as not found", async () => {

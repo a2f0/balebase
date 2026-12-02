@@ -45,6 +45,11 @@ import {
   previewRequestedUserPurge,
   purgeRequestedUsers,
 } from "../users/userDeletion";
+import {
+  itemLogStatement,
+  JobItemReport,
+  type MaintenanceRun,
+} from "./jobItems";
 import { dispatchJob, type JobRow } from "./jobRuns";
 import { MaintenanceFailure } from "./maintenanceFailure";
 
@@ -121,10 +126,13 @@ export function isMaintenanceJobId(id: string): id is MaintenanceJobId {
   return maintenanceJobs.some((job) => job.id === id);
 }
 
-/** Each task receives its run's ID, the cause its system events record. */
+/**
+ * Each task receives its run: the ID its system events record as their cause,
+ * and the report of items it selected and did not finish.
+ */
 type MaintenanceTasks = Record<
   MaintenanceJobId,
-  (runId: string) => Promise<JobOutput>
+  (run: MaintenanceRun) => Promise<JobOutput>
 >;
 type RunSource =
   | { trigger: "manual"; actorUserId: string; dryRun?: boolean }
@@ -132,35 +140,36 @@ type RunSource =
 
 function maintenanceTasks(environment: Bindings): MaintenanceTasks {
   return {
-    purgeDeletedOrganizations: (runId) =>
-      purgeDeletedOrganizations(environment, runId),
-    purgeRequestedUsers: (runId) => purgeRequestedUsers(environment, runId),
-    purgeDeletedObjects: async () => ({
-      purged: await purgeDeletedObjects(environment),
+    purgeDeletedOrganizations: (run) =>
+      purgeDeletedOrganizations(environment, run),
+    purgeRequestedUsers: (run) => purgeRequestedUsers(environment, run),
+    purgeDeletedObjects: async (run) => ({
+      purged: await purgeDeletedObjects(environment, run.report),
     }),
-    purgeExpiredFreeFormRuns: async (runId) => ({
-      purged: await purgeExpiredFreeFormRuns(environment, runId),
+    purgeExpiredFreeFormRuns: async (run) => ({
+      purged: await purgeExpiredFreeFormRuns(environment, run),
     }),
-    purgeDiscardedFormTemplates: async (runId) => ({
-      purged: await purgeDiscardedFormTemplates(environment, runId),
+    purgeDiscardedFormTemplates: async (run) => ({
+      purged: await purgeDiscardedFormTemplates(environment, run),
     }),
-    purgeTrashedEmails: async (runId) => ({
-      purged: await purgeTrashedEmails(environment, runId),
+    purgeTrashedEmails: async (run) => ({
+      purged: await purgeTrashedEmails(environment, run),
     }),
-    purgePendingFormIssueImages: async () => ({
-      purged: await purgePendingFormIssueImages(environment),
+    purgePendingFormIssueImages: async (run) => ({
+      purged: await purgePendingFormIssueImages(environment, run.report),
     }),
+    // One statement deletes the batch; it leaves no item unfinished.
     purgeStripeWebhookReceipts: async () => ({
       purged: await purgeStripeWebhookReceipts(environment),
     }),
-    reconcileSubscriptionSeats: (runId) =>
-      reconcileSubscriptionSeats(environment, runId),
-    maintainContracts: async () => ({
-      reminded: await maintainContracts(environment),
+    reconcileSubscriptionSeats: (run) =>
+      reconcileSubscriptionSeats(environment, run),
+    maintainContracts: async (run) => ({
+      reminded: await maintainContracts(environment, run.report),
     }),
-    refreshCheckrScreenings: async (runId) => {
+    refreshCheckrScreenings: async (run) => {
       const { refreshed, skipped, notifications } =
-        await refreshActiveCheckrScreenings(environment, runId);
+        await refreshActiveCheckrScreenings(environment, run);
       return {
         refreshed,
         skipped,
@@ -175,14 +184,16 @@ function maintenanceTasks(environment: Bindings): MaintenanceTasks {
 
 /**
  * Each job's dry run: read-only queries that count what the job would change
- * now, within its batch limits. They write nothing, call no provider, and
- * send no email.
+ * now, within its batch limits, and report the items it would leave
+ * unfinished where they can be known without trying. They write nothing,
+ * call no provider, and send no email.
  */
 export function maintenanceDryRuns(environment: Bindings): MaintenanceTasks {
   return {
     purgeDeletedOrganizations: () =>
       previewDeletedOrganizationPurge(environment),
-    purgeRequestedUsers: () => previewRequestedUserPurge(environment),
+    purgeRequestedUsers: (run) =>
+      previewRequestedUserPurge(environment, run.report),
     purgeDeletedObjects: () => previewDeletedObjectPurge(environment),
     purgeExpiredFreeFormRuns: () => previewExpiredFreeFormRunPurge(environment),
     purgeDiscardedFormTemplates: () =>
@@ -346,10 +357,15 @@ function manualRequestStatements(
   ];
 }
 
+/**
+ * Runs a claimed maintenance task and saves its outcome. Its saved output
+ * adds a count per outcome and reason of the items it left unfinished, and
+ * each of those items is logged before the run completes, failed runs too.
+ */
 export async function runMaintenanceJob(
   database: D1Database,
   job: JobRow,
-  task: ((runId: string) => Promise<JobOutput>) | undefined,
+  task: ((run: MaintenanceRun) => Promise<JobOutput>) | undefined,
 ) {
   console.log({
     event: "background_job",
@@ -358,11 +374,12 @@ export async function runMaintenanceJob(
     dryRun: Boolean(job.dry_run),
     status: "running",
   });
+  const report = new JobItemReport();
   let output: JobOutput | null = null;
   let errorCode: string | null = null;
   try {
     if (!task) throw new Error("Unknown job handler.");
-    output = await task(job.id);
+    output = await task({ id: job.id, report });
   } catch (cause) {
     if (cause instanceof MaintenanceFailure) output = cause.output;
     console.error(
@@ -372,6 +389,8 @@ export async function runMaintenanceJob(
     await captureApiError(cause, "job-error");
     errorCode = "MAINTENANCE_FAILED";
   }
+  if (report.items.length) output = { ...output, ...report.counts() };
+  await logItems(database, job, report);
   // A failed completion write leaves the lease in place: recovery marks it
   // interrupted instead of repeating possibly completed external side effects.
   await database
@@ -394,4 +413,22 @@ export async function runMaintenanceJob(
     output,
     errorCode,
   });
+}
+
+// The items are context, not state: a failed write is reported and the run
+// still completes.
+async function logItems(
+  database: D1Database,
+  job: JobRow,
+  report: JobItemReport,
+) {
+  try {
+    await itemLogStatement(database, job, report)?.run();
+  } catch (cause) {
+    console.error(
+      { event: "background_job_item_logs_failed", runId: job.id },
+      cause,
+    );
+    await captureApiError(cause, "job-error");
+  }
 }

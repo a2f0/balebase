@@ -374,7 +374,7 @@ contracts.post("/:id/remind", async (context) => {
       429,
     );
   }
-  const reminded = await notifyRecipients(
+  const { delivered: reminded } = await notifyRecipients(
     context.env,
     contract,
     due,

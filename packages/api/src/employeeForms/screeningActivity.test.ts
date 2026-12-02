@@ -11,6 +11,7 @@ import {
   requestedScreening,
   submitScreening,
 } from "../testing/employeeFormFixture";
+import { testRun } from "../testing/jobRun";
 import { testApp } from "../testing/session";
 import { refreshActiveCheckrScreenings } from "./checkrSync";
 
@@ -255,7 +256,7 @@ describe("screening activity", () => {
 
       const runId = crypto.randomUUID();
       expect(
-        (await refreshActiveCheckrScreenings(fixture.bindings, runId))
+        (await refreshActiveCheckrScreenings(fixture.bindings, testRun(runId)))
           .refreshed,
       ).toBe(1);
       expect(state(fixture, id)).toMatchObject({ checkr_result: "clear" });

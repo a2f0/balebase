@@ -1,6 +1,12 @@
 import { accountSettingsRoutes } from "@balebase/validators/accountSettings";
 import { Hono } from "hono";
 import type { ApiEnv } from "../auth/apiEnv";
+import {
+  explainItem,
+  isForeignKeyFailure,
+  type JobItemReport,
+  type MaintenanceRun,
+} from "../jobs/jobItems";
 import { readBody, respond } from "../shared/respond";
 import {
   maintenanceActor,
@@ -12,6 +18,7 @@ import {
   cancelUserDeletion,
   requestUserDeletion,
 } from "./userDeletionActivity";
+import { retainedUserRecords, userPurgeBlocker } from "./userPurgeBlockers";
 
 export const userDeletion = new Hono<ApiEnv>();
 
@@ -88,14 +95,16 @@ const purgeableUser = `user.id = ? AND user.id NOT LIKE 'system:%'
  * records `user.purged`, platform activity that root admins read, in the
  * transaction that deletes the account: when it was requested, and who asked
  * (a root admin by snapshot; the person themselves by ID only). It keeps
- * nothing else about the purged person.
+ * nothing else about the purged person. Each account it keeps is reported
+ * with why: the eligibility rule that held it, or the retained records that
+ * still reference it.
  */
 export async function purgeRequestedUsers(
   environment: Pick<Bindings, "DB">,
-  runId: string,
+  run: MaintenanceRun,
   now = new Date(),
 ) {
-  const actor = maintenanceActor("purgeRequestedUsers", runId);
+  const actor = maintenanceActor("purgeRequestedUsers", run.id);
   const cutoff = new Date(
     now.getTime() - 30 * 24 * 60 * 60 * 1000,
   ).toISOString();
@@ -131,28 +140,46 @@ export async function purgeRequestedUsers(
       } else {
         blocked += 1;
         console.log({ event: "user_purge_skipped", userId });
+        reportBlockedUser(
+          run.report,
+          userId,
+          await explainItem(
+            () => userPurgeBlocker(environment.DB, userId, cutoff),
+            null,
+          ),
+        );
       }
     } catch (cause) {
       // A retained reference blocks this user, but should not block the next one.
-      if (
-        !(cause instanceof Error) ||
-        !cause.message.includes("FOREIGN KEY constraint failed")
-      )
+      if (!isForeignKeyFailure(cause)) {
+        run.report.threw({ id: userId, type: "user" }, cause);
         throw cause;
+      }
       blocked += 1;
       console.log({ event: "user_purge_blocked_by_retained_records", userId });
+      // A cascade's own restrictive reference is not in the list it reads.
+      reportBlockedUser(
+        run.report,
+        userId,
+        (await explainItem(
+          () => retainedUserRecords(environment.DB, userId),
+          null,
+        )) ?? { reason: "retainedRecords" },
+      );
     }
   }
   return { purged, blocked };
 }
 
 /**
- * What `purgeRequestedUsers` would do now; it changes nothing. Records that
- * restrictive foreign keys keep are found only by trying, so a run may
- * block more accounts than this predicts.
+ * What `purgeRequestedUsers` would do now; it changes nothing. It reports
+ * each account it would keep with why, reading the columns that keep a user
+ * with a restrictive foreign key; a cascade's own restrictive references are
+ * found only by trying, so a run may still block more accounts.
  */
 export async function previewRequestedUserPurge(
   environment: Pick<Bindings, "DB">,
+  report: JobItemReport,
   now = new Date(),
 ) {
   const cutoff = new Date(
@@ -178,12 +205,47 @@ export async function previewRequestedUserPurge(
         ),
       )
     : [];
-  const wouldPurge = checks.filter((check) => check.results.length).length;
+  let wouldPurge = 0;
+  for (const [index, { user_id: userId }] of results.entries()) {
+    if (!checks[index]?.results.length) {
+      const blocker = await explainItem(
+        () => userPurgeBlocker(database, userId, cutoff),
+        null,
+      );
+      reportBlockedUser(report, userId, blocker);
+      continue;
+    }
+    // Without the retained records, predict what the eligibility check does.
+    const retained = await explainItem(
+      () => retainedUserRecords(database, userId),
+      null,
+    );
+    if (retained) reportBlockedUser(report, userId, retained);
+    else wouldPurge += 1;
+  }
   return {
     eligible: results[0]?.eligible ?? 0,
     wouldPurge,
     wouldBlock: results.length - wouldPurge,
   };
+}
+
+// A recheck that finds nothing keeping the account means it changed after the
+// purge read it; the next run tries again.
+function reportBlockedUser(
+  report: JobItemReport,
+  userId: string,
+  blocker: Awaited<ReturnType<typeof userPurgeBlocker>>,
+) {
+  const subject = { id: userId, type: "user" } as const;
+  if (!blocker) report.skipped(subject, "noLongerEligible");
+  else if (
+    blocker.reason === "alreadyRemoved" ||
+    blocker.reason === "deletionCanceled" ||
+    blocker.reason === "noLongerEligible"
+  )
+    report.skipped(subject, blocker.reason, blocker.context);
+  else report.blocked(subject, blocker.reason, blocker.context);
 }
 
 function purgeRecord(

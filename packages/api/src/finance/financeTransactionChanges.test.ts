@@ -11,6 +11,7 @@ import {
   seedTransactions,
   testApp,
 } from "../testing/financeFixture";
+import { testRun } from "../testing/jobRun";
 import {
   fixture as maintenanceFixture,
   now,
@@ -342,7 +343,9 @@ it("purges an organization whose transactions, notes, and email links advance it
       )
       .get(),
   ).toEqual({ revision: 3 });
-  expect(await purgeDeletedOrganizations(f.bindings, "run-1", now)).toEqual({
+  expect(
+    await purgeDeletedOrganizations(f.bindings, testRun("run-1"), now),
+  ).toEqual({
     failed: 0,
     purged: 1,
     skipped: 0,

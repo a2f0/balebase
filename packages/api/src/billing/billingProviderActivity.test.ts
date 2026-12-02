@@ -9,6 +9,7 @@ import {
   subscriptionEvent,
 } from "../testing/billingFixture";
 import { type FetchCall, withFetch } from "../testing/http";
+import { testRun } from "../testing/jobRun";
 import { insertBilling, seedMember } from "../testing/seed";
 import {
   reconcileSubscriptionSeats,
@@ -442,9 +443,9 @@ describe("Stripe seat history", () => {
           Response.json({ id: "si_test", quantity: 1 }),
       },
       async () => {
-        await reconcileSubscriptionSeats(fixture.bindings, "run-1");
+        await reconcileSubscriptionSeats(fixture.bindings, testRun("run-1"));
         // A second run finds nothing to change.
-        await reconcileSubscriptionSeats(fixture.bindings, "run-2");
+        await reconcileSubscriptionSeats(fixture.bindings, testRun("run-2"));
       },
     );
     expect(billingRow(fixture)).toEqual({
@@ -472,19 +473,19 @@ describe("Stripe seat history", () => {
           Response.json({ id: "si_test", quantity: stripeQuantity }),
       },
       async () => {
-        await reconcileSubscriptionSeats(fixture.bindings, "run-1");
+        await reconcileSubscriptionSeats(fixture.bindings, testRun("run-1"));
         seedMember(fixture.database, {
           createdAt: new Date().toISOString(),
           organizationId,
           userId: "user-2",
         });
         stripeQuantity = 2;
-        await reconcileSubscriptionSeats(fixture.bindings, "run-1");
+        await reconcileSubscriptionSeats(fixture.bindings, testRun("run-1"));
         expect(billingRow(fixture)).toEqual({
           seat_quantity: 1,
           stripe_status: "active",
         });
-        await reconcileSubscriptionSeats(fixture.bindings, "run-2");
+        await reconcileSubscriptionSeats(fixture.bindings, testRun("run-2"));
       },
     );
     expect(billingRow(fixture)).toEqual({
@@ -511,7 +512,7 @@ describe("Stripe seat history", () => {
       },
       async () => {
         await expect(
-          reconcileSubscriptionSeats(fixture.bindings, "run-1"),
+          reconcileSubscriptionSeats(fixture.bindings, testRun("run-1")),
         ).rejects.toThrow("activity unavailable");
       },
     );

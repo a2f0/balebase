@@ -1,3 +1,4 @@
+import type { JobItemReport } from "../jobs/jobItems";
 import type { Bindings } from "../types";
 import { sendScreeningComplete } from "./screeningMail";
 
@@ -30,10 +31,14 @@ const eligibleNotification = `
     AND requirement.checkr_refresh_requested_at IS NULL
     AND requirement.checkr_report_status = 'complete'`;
 
-/** Deliver new completions and retry failed mail without changing report state. */
+/**
+ * Deliver new completions and retry failed mail without changing report
+ * state. A job run's `report` gets each email it did not send, with why.
+ */
 export async function sendPendingScreeningNotifications(
   env: Bindings,
   requirementId?: string,
+  report?: JobItemReport,
 ) {
   const delivery = {
     sent: 0,
@@ -48,7 +53,8 @@ export async function sendPendingScreeningNotifications(
       `UPDATE employee_screening_notifications SET abandoned_at = ?
        WHERE sent_at IS NULL AND abandoned_at IS NULL AND next_attempt_at <= ?
          AND (attempts >= 10 OR created_at < ?)
-         AND (? IS NULL OR requirement_id = ?)`,
+         AND (? IS NULL OR requirement_id = ?)
+       RETURNING requirement_id, attempts`,
     )
       .bind(
         now.toISOString(),
@@ -57,8 +63,14 @@ export async function sendPendingScreeningNotifications(
         requirementId ?? null,
         requirementId ?? null,
       )
-      .run();
-    delivery.abandoned = expired.meta.changes;
+      .all<{ attempts: number; requirement_id: string }>();
+    delivery.abandoned = expired.results.length;
+    for (const { attempts, requirement_id: id } of expired.results)
+      report?.failed(
+        { id, type: "screening_notification" },
+        "retriesExhausted",
+        { attempts },
+      );
     const { results } = await env.DB.prepare(
       `SELECT notification.requirement_id, notification.report_id, notification.attempts
        ${eligibleNotification}
@@ -75,11 +87,18 @@ export async function sendPendingScreeningNotifications(
       )
       .all<Pick<Notification, "requirement_id" | "report_id" | "attempts">>();
     for (const notification of results) {
+      const subject = {
+        id: notification.requirement_id,
+        type: "screening_notification",
+      } as const;
       try {
-        if (await deliverNotification(env, notification)) delivery.sent += 1;
+        const outcome = await deliverNotification(env, notification);
+        if (outcome === "sent") delivery.sent += 1;
+        else report?.skipped(subject, outcome);
       } catch (cause) {
         delivery.failed += 1;
         console.error("Could not email a screening completion.", cause);
+        report?.threw(subject, cause);
       }
     }
   } catch (cause) {
@@ -89,10 +108,12 @@ export async function sendPendingScreeningNotifications(
   return delivery;
 }
 
+// Sends one completion email, or says why it did not: another send claimed
+// it first, or its screening, person, or organization changed since.
 async function deliverNotification(
   env: Bindings,
   notification: Pick<Notification, "requirement_id" | "report_id" | "attempts">,
-) {
+): Promise<"claimedElsewhere" | "noLongerEligible" | "sent"> {
   const token = crypto.randomUUID();
   const now = new Date();
   // Retry transient failures without letting dead addresses dominate each run.
@@ -114,7 +135,7 @@ async function deliverNotification(
       now.toISOString(),
     )
     .run();
-  if (!claim.meta.changes) return;
+  if (!claim.meta.changes) return "claimedElsewhere";
   const current = await env.DB.prepare(
     `SELECT notification.requirement_id, notification.report_id,
             requirement.organization_id, requirement.title,
@@ -123,7 +144,7 @@ async function deliverNotification(
   )
     .bind(token)
     .first<Omit<Notification, "attempts">>();
-  if (!current) return;
+  if (!current) return "noLongerEligible";
   await sendScreeningComplete(env, {
     organizationId: current.organization_id,
     organizationName: current.organization_name,
@@ -138,5 +159,5 @@ async function deliverNotification(
   )
     .bind(new Date().toISOString(), token)
     .run();
-  return true;
+  return "sent";
 }

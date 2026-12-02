@@ -1,4 +1,5 @@
 import { discardedTemplateRetentionDays } from "@balebase/validators/rules";
+import { type MaintenanceRun, reportUnremoved } from "../jobs/jobItems";
 import {
   maintenanceActor,
   systemActivityRowsStatement,
@@ -46,7 +47,7 @@ export async function previewDiscardedFormTemplatePurge(
  */
 export async function purgeDiscardedFormTemplates(
   environment: Pick<Bindings, "DB">,
-  runId: string,
+  run: MaintenanceRun,
   now = new Date(),
 ) {
   const cutoff = templateCutoff(now);
@@ -65,7 +66,7 @@ export async function purgeDiscardedFormTemplates(
     // Organizations only ever saw a global template's published versions.
     systemActivityRowsStatement(
       database,
-      maintenanceActor("purgeDiscardedFormTemplates", runId),
+      maintenanceActor("purgeDiscardedFormTemplates", run.id),
       now.toISOString(),
       {
         bindings: [ids, cutoff],
@@ -100,6 +101,7 @@ export async function purgeDiscardedFormTemplates(
       .bind(ids, cutoff),
   ]);
   const purged = deleted?.results ?? [];
+  reportUnremoved(run.report, "form_template", candidates.results, purged);
   for (const { id } of purged)
     console.log({ event: "form_template_purged", templateId: id });
   return purged.length;

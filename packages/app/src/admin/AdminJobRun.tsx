@@ -1,5 +1,10 @@
 import { errorMessage } from "@balebase/client-sdk";
 import { Banner, Button, LoadingState, Toast } from "@balebase/ui/react";
+import {
+  describeJobItemCount,
+  jobItemCounts,
+  jobItemDetails,
+} from "@balebase/validators/jobItems";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { balebase } from "../balebase";
 import {
@@ -134,6 +139,7 @@ export function AdminJobRun({ runId }: { runId: string }) {
               {run.errorCode}: {run.error}
             </Banner>
           )}
+          <UnfinishedItems run={run} />
           <div>
             <strong>Saved output</strong>
             {run.output ? (
@@ -151,7 +157,7 @@ export function AdminJobRun({ runId }: { runId: string }) {
                     {new Date(log.occurredAt).toLocaleString()} · {log.level} ·{" "}
                     {log.message}
                   </p>
-                  <pre>{JSON.stringify(log.details, null, 2)}</pre>
+                  <LogDetails details={log.details} />
                 </li>
               ))}
             </ol>
@@ -170,6 +176,41 @@ export function AdminJobRun({ runId }: { runId: string }) {
       )}
     </div>
   );
+}
+
+/**
+ * The items the run selected and did not finish, by outcome and reason, from
+ * its saved output; each one is logged below with its own context.
+ */
+function UnfinishedItems({ run }: { run: RunDetail["run"] }) {
+  const counts = jobItemCounts(run.output);
+  if (!counts.length) return null;
+  return (
+    <div>
+      <strong>
+        {run.dryRun ? "Would leave unfinished" : "Left unfinished"}
+      </strong>
+      <ul>
+        {counts.map((count) => (
+          <li key={`${count.outcome}.${count.reason}`}>
+            {describeJobItemCount(count, run.dryRun)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// An item's log line already names its outcome, record, and reason, so only
+// its context follows it.
+function LogDetails({
+  details,
+}: {
+  details: RunDetail["logs"][number]["details"];
+}) {
+  const item = jobItemDetails(details);
+  const shown = item ? item.context : details;
+  return shown ? <pre>{JSON.stringify(shown, null, 2)}</pre> : null;
 }
 
 function requester(run: RunDetail["run"]) {

@@ -88,6 +88,7 @@ export function fixture(role = "admin", impersonatedBy?: string) {
       hooks.before(/^DELETE FROM user WHERE/, callback, { method: "batch" }),
     beforeOrganizationPurge: (callback: () => void) =>
       hooks.before(/^DELETE FROM organization/, callback, { method: "batch" }),
+    hooks,
     request: (path: string, init?: RequestInit) =>
       app.request(path, init, bindings, {
         waitUntil() {},

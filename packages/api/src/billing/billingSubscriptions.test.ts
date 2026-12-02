@@ -9,6 +9,7 @@ import {
   subscriptionEvent,
 } from "../testing/billingFixture";
 import { withFetch } from "../testing/http";
+import { testRun } from "../testing/jobRun";
 import { insertBilling } from "../testing/seed";
 import { purgeExpiredFreeFormRuns } from "./billingRetention";
 
@@ -147,9 +148,9 @@ describe("billing subscriptions", () => {
           organizationId,
           "2026-06-01",
         );
-        expect(await purgeExpiredFreeFormRuns(fixture.bindings, "run-1")).toBe(
-          0,
-        );
+        expect(
+          await purgeExpiredFreeFormRuns(fixture.bindings, testRun("run-1")),
+        ).toBe(0);
 
         // A stale event refetches Stripe's current state, so it neither clears
         // the marker nor moves the grace period forward.

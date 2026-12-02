@@ -1,3 +1,4 @@
+import { type MaintenanceRun, reportUnremoved } from "../jobs/jobItems";
 import {
   maintenanceActor,
   systemActivityRowsStatement,
@@ -65,7 +66,7 @@ export async function purgeExpiredFreeFormRuns(
     Bindings,
     "DB" | "STRIPE_PRO_PRICE_ID" | "STRIPE_SECRET_KEY"
   >,
-  runId: string,
+  run: MaintenanceRun,
   retainedAfter = daysAgoIso(freeRetentionDays),
   paidEndedAfter = daysAgoIso(lapsedRetentionGraceDays),
 ) {
@@ -75,7 +76,7 @@ export async function purgeExpiredFreeFormRuns(
   for (let batch = 0; batch < retentionBatchesPerInvocation; batch += 1) {
     const purged = await purgeRetentionBatch(
       environment.DB,
-      runId,
+      run,
       retainedAfter,
       paidEndedAfter,
     );
@@ -116,7 +117,7 @@ export async function previewExpiredFreeFormRunPurge(
 
 async function purgeRetentionBatch(
   database: D1Database,
-  runId: string,
+  run: MaintenanceRun,
   retainedAfter: string,
   paidEndedAfter: string,
 ) {
@@ -135,7 +136,7 @@ async function purgeRetentionBatch(
     // purged once, so each batch's event stays distinct within the job run.
     systemActivityRowsStatement(
       database,
-      maintenanceActor("purgeExpiredFreeFormRuns", runId),
+      maintenanceActor("purgeExpiredFreeFormRuns", run.id),
       new Date().toISOString(),
       {
         bindings: [
@@ -167,5 +168,7 @@ async function purgeRetentionBatch(
       )
       .bind(ids, paidEndedAfter, retainedAfter),
   ]);
-  return result?.results.length ?? 0;
+  const removed = result?.results ?? [];
+  reportUnremoved(run.report, "form", candidates.results, removed);
+  return removed.length;
 }

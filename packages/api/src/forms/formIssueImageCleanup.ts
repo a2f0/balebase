@@ -1,3 +1,4 @@
+import type { JobItemReport } from "../jobs/jobItems";
 import { formIssueImageUploadGraceMilliseconds } from "../library/objectLifecycle";
 import type { Bindings } from "../types";
 
@@ -100,9 +101,14 @@ export async function previewPendingFormIssueImagePurge(
   return { eligible, wouldPurge: Math.min(eligible, pendingCleanupBatchSize) };
 }
 
-/** Retry durable R2 cleanup tombstones without racing an in-flight upload. */
+/**
+ * Retry durable R2 cleanup tombstones without racing an in-flight upload.
+ * Reports each image another cleanup or a renewed upload held first, and
+ * each that failed.
+ */
 export async function purgePendingFormIssueImages(
   environment: Pick<Bindings, "DB" | "STORAGE">,
+  report: JobItemReport,
   cutoff = new Date(
     Date.now() - formIssueImageUploadGraceMilliseconds,
   ).toISOString(),
@@ -118,6 +124,7 @@ export async function purgePendingFormIssueImages(
   let firstFailure: unknown;
   let purged = 0;
   for (const object of result.results) {
+    const subject = { id: object.id, type: "form_issue_image" } as const;
     try {
       const deleted = await deletePendingFormIssueObject(
         environment,
@@ -126,8 +133,10 @@ export async function purgePendingFormIssueImages(
         uploadLeaseCutoff,
       );
       if (deleted) purged += 1;
+      else report.skipped(subject, "claimedElsewhere");
     } catch (cause) {
       firstFailure ??= cause;
+      report.threw(subject, cause);
     }
   }
   if (firstFailure !== undefined) throw firstFailure;

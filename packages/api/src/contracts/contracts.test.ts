@@ -1,5 +1,6 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { PDFDocument } from "pdf-lib";
+import { JobItemReport } from "../jobs/jobItems";
 import { purgeDeletedObjects } from "../library/deletedObjectCleanup";
 import {
   type Contract,
@@ -290,6 +291,70 @@ describe("contracts", () => {
     ]);
   });
 
+  it("reports each signer a reminder or a resumed contract did not email", async () => {
+    const fixture = createFixture();
+    const reminded = await fixture.prepare(draft({ reminderIntervalDays: 2 }));
+    await fixture.json("POST", `/api/contracts/${reminded}/send`);
+    const routed = await fixture.prepare(draft({ signingOrder: "sequential" }));
+    await fixture.json("POST", `/api/contracts/${routed}/send`);
+    const token = tokenFrom(fixture.emails.at(-1));
+    const view = await fixture.json<{
+      fields: Array<{ id: string; type: string }>;
+    }>("GET", `/api/signing/${token}`);
+    const textField = view.body.fields.find(({ type }) => type === "text");
+    const signers = (id: string, status: string) =>
+      (
+        fixture.database
+          .query(
+            "SELECT id FROM contract_recipients WHERE contract_id = ? AND status = ? ORDER BY id",
+          )
+          .all(id, status) as Array<{ id: string }>
+      ).map(({ id: recipient }) => recipient);
+    const failed = (contractId: string, recipients: string[]) =>
+      recipients.map(
+        (id) =>
+          ({
+            context: { contractId },
+            outcome: "failed",
+            reason: "deliveryFailed",
+            subject: { id, type: "contract_recipient" },
+          }) as const,
+      );
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // The signature lands, but routing to the next signer does not.
+      fixture.hooks.before("SET status = 'sent', token_nonce", () => {
+        throw new Error("D1 is unavailable.");
+      });
+      await fixture.json("POST", `/api/signing/${token}/sign`, {
+        consent: true,
+        signature: png,
+        values: { [textField?.id ?? ""]: "Director" },
+      });
+      const next = signers(routed, "pending");
+      expect(next).toHaveLength(1);
+      fixture.bindings.EMAIL.send = async () => {
+        throw new Error("Mail is down.");
+      };
+      const later = new Date(Date.now() + 2 * 86_400_000 + 3_600_000);
+      const report = new JobItemReport();
+      expect(await sendContractReminders(fixture.bindings, report, later)).toBe(
+        0,
+      );
+      const byId = [...report.items].sort((a, b) =>
+        a.subject.id.localeCompare(b.subject.id),
+      );
+      expect(byId).toEqual(failed(reminded, signers(reminded, "sent")));
+      const resumed = new JobItemReport();
+      expect(
+        await resumeStalledContracts(fixture.bindings, resumed, later),
+      ).toBe(1);
+      expect(resumed.items).toEqual(failed(routed, next));
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   it("records declines, voids, and deletions", async () => {
     const fixture = createFixture();
     const declinedId = await fixture.prepare(draft());
@@ -393,17 +458,22 @@ describe("contracts", () => {
     expect(
       await sendContractReminders(
         fixture.bindings,
+        new JobItemReport(),
         new Date(sentAt + 86_400_000),
       ),
     ).toBe(0);
     const later = new Date(sentAt + 2 * 86_400_000 + 3_600_000);
-    expect(await sendContractReminders(fixture.bindings, later)).toBe(2);
+    expect(
+      await sendContractReminders(fixture.bindings, new JobItemReport(), later),
+    ).toBe(2);
     expect(fixture.emails.map(({ subject }) => subject)).toEqual([
       "Reminder: please sign “Services agreement”",
       "Reminder: please sign “Services agreement”",
     ]);
     expect(tokenFrom(fixture.emails[0])).toBe(samToken);
-    expect(await sendContractReminders(fixture.bindings, later)).toBe(0);
+    expect(
+      await sendContractReminders(fixture.bindings, new JobItemReport(), later),
+    ).toBe(0);
 
     fixture.emails.length = 0;
     const throttled = await fixture.json<{ error: string }>(
@@ -428,6 +498,7 @@ describe("contracts", () => {
     expect(
       await sendContractReminders(
         fixture.bindings,
+        new JobItemReport(),
         new Date(sentAt + 30 * 86_400_000),
       ),
     ).toBe(0);
@@ -447,19 +518,52 @@ describe("contracts", () => {
     );
     expect(signed.body).toEqual({ completed: false, status: "signed" });
     const hour = (count: number) => new Date(Date.now() + count * 3_600_000);
-    expect(await resumeStalledContracts(fixture.bindings, hour(0))).toBe(0);
+    const failed = new JobItemReport();
+    expect(
+      await resumeStalledContracts(fixture.bindings, failed, hour(0)),
+    ).toBe(0);
     expect(await statusOf(fixture, id)).toBe("sent");
+    expect(failed.items).toEqual([
+      {
+        context: { attempt: 1, maxAttempts: 5 },
+        outcome: "failed",
+        reason: "unexpectedError",
+        subject: { id, type: "contract" },
+      },
+    ]);
     // An attempt is leased, so an overlapping run leaves it alone.
-    expect(await resumeStalledContracts(fixture.bindings, hour(0))).toBe(0);
+    const overlapping = new JobItemReport();
+    expect(
+      await resumeStalledContracts(fixture.bindings, overlapping, hour(0)),
+    ).toBe(0);
+    expect(overlapping.items).toEqual([
+      {
+        outcome: "skipped",
+        reason: "claimedElsewhere",
+        subject: { id, type: "contract" },
+      },
+    ]);
 
     fixture.storage.failWrites = false;
-    expect(await resumeStalledContracts(fixture.bindings, hour(1))).toBe(1);
+    expect(
+      await resumeStalledContracts(
+        fixture.bindings,
+        new JobItemReport(),
+        hour(1),
+      ),
+    ).toBe(1);
     expect(await statusOf(fixture, id)).toBe("completed");
     expect(fixture.emails.map(({ to }) => to.email)).toEqual([
       "sam@example.com",
       "owner@example.com",
     ]);
-    expect(await resumeStalledContracts(fixture.bindings, hour(2))).toBe(0);
+    expect(
+      await resumeStalledContracts(
+        fixture.bindings,
+        new JobItemReport(),
+        hour(2),
+      ),
+    ).toBe(0);
   });
 
   it("gives up on a contract that keeps failing to complete", async () => {
@@ -475,6 +579,7 @@ describe("contracts", () => {
     for (let hour = 1; hour <= 7; hour++) {
       await resumeStalledContracts(
         fixture.bindings,
+        new JobItemReport(),
         new Date(Date.now() + hour * 3_600_000),
       );
     }
@@ -548,7 +653,7 @@ describe("contracts", () => {
         .all(),
     ).toEqual([{ object_key: lostKey }]);
     const later = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-    await purgeDeletedObjects(fixture.bindings, {
+    await purgeDeletedObjects(fixture.bindings, new JobItemReport(), {
       abandonedClaimedBefore: later,
       deletedBefore: later,
     });
@@ -636,6 +741,7 @@ describe("contracts", () => {
     expect(
       await sendContractReminders(
         fixture.bindings,
+        new JobItemReport(),
         new Date(Date.now() + 30 * 86_400_000),
       ),
     ).toBe(0);
