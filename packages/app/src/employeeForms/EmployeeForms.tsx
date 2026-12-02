@@ -70,7 +70,9 @@ export function EmployeeForms({
           Retry loading requirements
         </Button>
       ) : requirements.length === 0 ? (
-        <p className="muted">No forms or checks have been requested.</p>
+        <p className="textSm textMuted">
+          No forms or checks have been requested.
+        </p>
       ) : (
         <ul className="requirementList">
           {requirements.map((requirement) => (

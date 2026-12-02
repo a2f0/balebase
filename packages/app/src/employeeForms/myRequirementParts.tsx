@@ -189,7 +189,7 @@ function OwnScreeningControl({
     !requirement.checkrReportStatus
   ) {
     return (
-      <span className="muted">
+      <span className="textSm textMuted">
         Paid features are disabled for this organization.
       </span>
     );

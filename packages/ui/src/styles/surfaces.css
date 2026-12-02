@@ -303,7 +303,6 @@ a.row:focus-visible {
 button.rowTarget {
   display: block;
   text-align: start;
-  text-decoration: none;
 }
 
 .rowInteractive:hover .rowTarget,

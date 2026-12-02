@@ -57,14 +57,6 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  transition:
-    border-color var(--duration-fast) var(--ease),
-    background-color var(--duration-fast) var(--ease);
-}
-
-.myDocument:hover {
-  border-color: var(--color-border-strong);
-  background: var(--color-surface-hover);
 }
 
 .myDocumentTitle {

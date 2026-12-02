@@ -111,7 +111,7 @@ export function ScreeningRequest({
         </Badge>
         <p>{screeningProgress(requirement, organizationName)}</p>
         {requirement.completedAt && (
-          <p className="muted">
+          <p className="textSm textMuted">
             Completed {formatDate(requirement.completedAt)}.
           </p>
         )}
@@ -122,7 +122,7 @@ export function ScreeningRequest({
             about corrections and disputes.
           </p>
         )}
-        <p className="muted">
+        <p className="textSm textMuted">
           {productName} shows the latest status received from Checkr.
         </p>
       </Card>

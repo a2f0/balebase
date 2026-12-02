@@ -83,7 +83,7 @@ export function InviteMemberForm({
       />
       <div className="inviteRequirements">
         <h3>Onboarding requirements</h3>
-        <p className="muted">
+        <p className="textSm textMuted">
           Choose any forms or checks needed from this person and set each due
           date.
         </p>
