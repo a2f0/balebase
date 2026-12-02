@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="596" viewBox="0 0 600 596" font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
   <title>How a maintenance run reports the items it left unfinished</title>
-  <desc>A job's task works its batch: each item it selects either finishes, counted in the job's own output, or goes in the run's report with an outcome and a reason. A read that explains an item falls back to the general reason when it fails. Skipped items are logged as info, blocked items as warn, and failed items as error, keeping only an error's kind. The runner adds a count per outcome and reason to the saved output and logs up to 200 items and a tally before the run completes, failed runs too, while it holds its lease. The run's page lists the counts under Left unfinished and shows each item's log line.</desc>
+  <desc>A job's task works its batch: each item it selects either finishes, counted in the job's own output, or goes in the run's report with an outcome and a reason. A read that explains an item falls back to the general reason when it fails. Skipped items are logged as info, blocked items as warn, and failed items as error, keeping only an error's kind. The runner adds a count per outcome and reason to the saved output and logs up to 200 items and a tally before the run completes, failed runs too, while it holds its lease. The run's details list the counts under Left unfinished and shows each item's log line.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker>
     <style>
@@ -75,7 +75,7 @@
   <path d="M300 438 V460" class="edge" marker-end="url(#arrow)"/>
 
   <rect x="16" y="462" width="568" height="70" rx="4" class="box"/>
-  <text x="28" y="483" class="name">3 · The run's page under Root Admin → Jobs</text>
+  <text x="28" y="483" class="name">3 · Run details under Root Admin → Jobs</text>
   <text x="28" y="502" class="meta">Left unfinished lists the counts; each item's log line names the record</text>
   <text x="28" y="520" class="meta">and the reason, with its context, such as the rows that keep an account</text>
 

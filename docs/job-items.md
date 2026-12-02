@@ -3,8 +3,8 @@
 Every maintenance job reports each item it selected and did not finish, in
 one shape: an **outcome**, a **reason** from one shared list, the record it
 concerns, and context such as IDs, counts, and times. Root admins read the
-report on a run's page under **Root Admin → Jobs**; it is the first place to
-look when a job runs green but its work does not seem to happen, such as
+report in a run's details under **Root Admin → Jobs**; it is the first place
+to look when a job runs green but its work does not seem to happen, such as
 accounts that stay after their deletion was requested.
 
 This page explains how a run builds that report, what each outcome and
@@ -19,12 +19,12 @@ the job's own output, or goes in the run's report with an outcome and a reason,
 falling back to the general reason when the read that explains it fails. Skipped
 items log as info, blocked as warn, and failed as error. The runner adds a count
 per outcome and reason to the saved output and logs up to 200 items and a tally
-before the run completes, and the run's page lists them under Left
+before the run completes, and the run's details list them under Left
 unfinished.](diagrams/job-item-reporting.svg)
 
-- The task records items as it goes, so a run that fails partway still
-  reports what it left before the failure. The runner writes the counts and
-  logs before the completion write, for failed runs too.
+- The task records items as it goes, so a run that fails partway still reports
+  what it left before the failure. The runner logs the items before the
+  completion write and saves their counts in it, for failed runs too.
 - A read that explains an item, such as which records still reference an
   account, only explains it. When that read fails, the error goes to the
   error tracker and the item keeps its general reason, so a diagnostic never
@@ -72,7 +72,7 @@ statement and leaves no item unfinished. A subscription is identified by its
 organization's ID; a failed contract resume gives its attempt number and the
 attempt limit.
 
-The reasons, as the run page words them:
+The reasons, as a run's details word them:
 
 | Reason | Sentence |
 | --- | --- |
@@ -120,11 +120,11 @@ by trying, so a real run can block more accounts than its dry run predicted.
 ## Reading a run
 
 - **Saved output** adds keys of the form `<outcome>.<reason>`, such as
-  `"blocked.retainedRecords": 2`, next to the job's own counters. The run
-  page lists them under **Left unfinished** (**Would leave unfinished** for a
-  dry run).
-- **Item logs** carry `{"kind": "item", "outcome", "reason", "subject":
-  {"id", "type"}, "context"}` in their details; the run page shows only the
+  `"blocked.retainedRecords": 2`, next to the job's own counters. The run's
+  details list them under **Left unfinished** (**Would leave unfinished**
+  for a dry run).
+- **Item logs** carry `{"kind": "item", "outcome", "reason", "subject": {"id",
+  "type"}, "context"}` in their details; the run's details show only the
   context. A run logs at most 200 items one by one.
 - **The tally** follows the items, with details `{"kind": "itemSummary",
   "counts": [...], "omitted": n}`. It counts every item, including those past
@@ -151,7 +151,7 @@ ORDER BY id;
 - Run a read that only explains an item through `explainItem(read,
   fallback)`, never inside the item's own error handling.
 - Reasons and record types live in `packages/validators/src/jobItems.ts`,
-  each with the sentence the run page shows. Add a new one there, and to the
+  each with the sentence a run's details show. Add a new one there, and to the
   tables on this page.
 - Context holds IDs, counts, and times only: never an error message, an
   email address, a token, or a provider payload.
