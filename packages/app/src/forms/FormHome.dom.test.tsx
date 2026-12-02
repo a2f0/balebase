@@ -152,6 +152,11 @@ describe("form template layout, mounted", () => {
     expect(view.pressed()).toEqual(["Grid"]);
     expect(view.cards()).toBe(2);
     expect(view.rowText()).toEqual([]);
+    expect(view.menuButtons()).toEqual([
+      "Actions for Fire safety",
+      "Actions for Kitchen close",
+    ]);
+    expect(document.querySelectorAll(".formTemplateFooter")).toHaveLength(0);
   });
 
   it("leaves global template management to Global templates", async () => {

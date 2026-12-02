@@ -1,5 +1,6 @@
 import { errorMessage, type IssueFilters } from "@balebase/client-sdk";
 import {
+  Badge,
   Banner,
   Button,
   Card,
@@ -16,6 +17,7 @@ import type { Issue, IssueInput } from "@balebase/validators/issues";
 import { useCallback, useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
+import { formatLabel } from "../shared/labels";
 import { useLoad } from "../shared/useLoad";
 import {
   financeTransactionPath,
@@ -26,6 +28,7 @@ import {
 import { IssueForm } from "./IssueForm";
 import { IssueImages } from "./IssueImages";
 import { IssueList } from "./IssueList";
+import { issuePriorityTone, issueStatusTone } from "./issueBadges";
 
 export function Issues({
   pathname,
@@ -161,8 +164,24 @@ function NewIssue({
     onNavigate(issuePath(issueId));
   }
   return (
-    <Page>
+    <Page narrow>
       <PageHeader
+        back={
+          <Button
+            icon="arrowLeft"
+            onClick={() =>
+              onNavigate(
+                transactionId
+                  ? financeTransactionPath(transactionId)
+                  : "/issues",
+              )
+            }
+            size="sm"
+            variant="ghost"
+          >
+            {transactionId ? "Transaction" : "Issues"}
+          </Button>
+        }
         eyebrow={transactionId ? "Transaction issue" : "Workspace issue"}
         title="Raise issue"
         description={label}
@@ -248,14 +267,21 @@ function IssueDetail({
   return (
     <Page>
       <PageHeader
-        eyebrow="Issues"
+        back={
+          <Button
+            icon="arrowLeft"
+            onClick={() => onNavigate("/issues")}
+            size="sm"
+            variant="ghost"
+          >
+            Issues
+          </Button>
+        }
+        eyebrow={<IssueDetailEyebrow issue={issue} />}
         tabs={issue && sections.tabs}
         tabsKind="panels"
         tabsLabel="Issue sections"
         title={issue?.title ?? "Issue"}
-        actions={
-          <Button onClick={() => onNavigate("/issues")}>All issues</Button>
-        }
       />
       <PageBody>
         {error && (
@@ -294,6 +320,21 @@ function IssueDetail({
         )}
       </PageBody>
     </Page>
+  );
+}
+
+function IssueDetailEyebrow({ issue }: { issue: Issue | undefined }) {
+  if (!issue) return "Issues";
+  return (
+    <>
+      <span>Issue</span>
+      <Badge tone={issuePriorityTone(issue.priority)}>
+        {formatLabel(issue.priority)}
+      </Badge>
+      <Badge dot tone={issueStatusTone(issue.status)}>
+        {formatLabel(issue.status)}
+      </Badge>
+    </>
   );
 }
 

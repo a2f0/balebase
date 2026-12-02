@@ -1,7 +1,6 @@
 import { errorMessage, formItems } from "@balebase/client-sdk";
 import {
   Badge,
-  type BadgeTone,
   Button,
   buttonClass,
   Card,
@@ -28,6 +27,7 @@ import type { IssueInput } from "@balebase/validators/issues";
 import { useEffect, useMemo, useState } from "react";
 import { balebase } from "../balebase";
 import { IssueFields } from "../issues/IssueForm";
+import { issuePriorityTone, issueStatusTone } from "../issues/issueBadges";
 import { ApiDownload } from "../shared/ApiDownload";
 import { ApiImage } from "../shared/ApiImage";
 import { formatDateTime, formatLabel } from "../shared/labels";
@@ -38,13 +38,6 @@ import {
   issueImageSelectionKey,
   uploadIssueImagesSequentially,
 } from "./formIssueImages";
-
-const priorityTones: Record<string, BadgeTone> = {
-  critical: "danger",
-  high: "danger",
-  low: "neutral",
-  medium: "warning",
-};
 
 /** The form's issues, with a form to raise one against any question. */
 export function FormIssuePanel({
@@ -345,10 +338,10 @@ function FormIssueCard({
     <li className="row runIssue">
       <div className="rowMain runIssueMain">
         <div className="cluster">
-          <Badge tone={priorityTones[issue.priority] ?? "neutral"}>
+          <Badge tone={issuePriorityTone(issue.priority)}>
             {formatLabel(issue.priority)}
           </Badge>
-          <Badge dot tone={issue.status === "open" ? "warning" : "success"}>
+          <Badge dot tone={issueStatusTone(issue.status)}>
             {issue.status === "open" ? "Open" : "Resolved"}
           </Badge>
         </div>

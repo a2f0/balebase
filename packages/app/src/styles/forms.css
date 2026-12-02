@@ -41,6 +41,18 @@
   padding: var(--space-5) var(--space-6) var(--space-6);
 }
 
+.formTemplateCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.formTemplateCardHeader > [aria-haspopup="menu"] {
+  flex: 0 0 auto;
+  margin: calc(var(--space-1) * -1) calc(var(--space-2) * -1) 0 0;
+}
+
 .formTemplateName {
   margin-top: var(--space-1);
   font-size: var(--text-lg);
@@ -77,8 +89,7 @@
   gap: var(--space-2);
 }
 
-/* A form's menu button sits at the end of its card's footer or row. */
-.formTemplateFooter > [aria-haspopup="menu"],
+/* A form's menu button sits at the end of its row. */
 .formTemplateRowActions > [aria-haspopup="menu"] {
   flex: 0 0 auto;
   margin-inline-start: auto;

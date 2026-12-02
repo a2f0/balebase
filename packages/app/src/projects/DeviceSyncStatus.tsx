@@ -29,6 +29,14 @@ export function DeviceSyncStatus() {
       : "Nothing waiting to sync",
     ...(open ? [`${countLabel(open, "form")} in progress on this device`] : []),
   ];
+  if (online && !waiting.length && !unsent && !problems.length && !error) {
+    return (
+      <p className="deviceSyncQuiet">
+        <span aria-hidden="true" className="deviceSyncDot" />
+        <span role="status">{parts.join(" · ")}.</span>
+      </p>
+    );
+  }
   return (
     <Banner
       actions={
@@ -49,7 +57,9 @@ export function DeviceSyncStatus() {
       }
       announce={false}
       icon={online ? "refresh" : "alert"}
-      tone={problems.length || error ? "danger" : "neutral"}
+      tone={
+        problems.length || error ? "danger" : online ? "neutral" : "warning"
+      }
     >
       <span role="status">{parts.join(" · ")}.</span>
       {[error, ...problems].filter(Boolean).map((problem) => (

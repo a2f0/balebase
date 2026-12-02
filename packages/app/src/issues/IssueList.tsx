@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   EmptyState,
+  Icon,
   LoadingState,
 } from "@balebase/ui/react";
 import { useCallback } from "react";
@@ -14,6 +15,7 @@ import { InfiniteScroll } from "../shared/InfiniteScroll";
 import { formatLabel } from "../shared/labels";
 import { useCursorPages } from "../shared/useCursorPages";
 import { issuePath } from "../workspace/workspacePaths";
+import { issuePriorityTone, issueStatusTone } from "./issueBadges";
 
 export function IssueList({
   filters,
@@ -59,36 +61,30 @@ export function IssueList({
           <Card flush>
             <ul aria-label="Issues" className="rowList">
               {items.map((issue) => (
-                <li className="row" key={issue.id}>
+                <li className="row rowInteractive issueRow" key={issue.id}>
+                  <span className="iconTile">
+                    <Icon name="issues" size={20} />
+                  </span>
                   <div className="rowMain">
                     <AppLink
-                      className="rowTitle"
+                      className="rowTitle rowTarget truncate"
                       href={issuePath(issue.id)}
                       onNavigate={onNavigate}
                     >
                       {issue.title}
                     </AppLink>
-                    <span className="rowMeta">
+                    <span className="rowMeta truncate">
                       {issue.target.label} ·{" "}
                       {issue.assignedTo?.name ||
                         issue.assignedTo?.email ||
                         "Unassigned"}
                     </span>
                   </div>
-                  <div className="cluster">
-                    <Badge
-                      tone={
-                        issue.priority === "critical" ||
-                        issue.priority === "high"
-                          ? "warning"
-                          : "neutral"
-                      }
-                    >
+                  <div className="cluster issueBadges">
+                    <Badge tone={issuePriorityTone(issue.priority)}>
                       {formatLabel(issue.priority)}
                     </Badge>
-                    <Badge
-                      tone={issue.status === "resolved" ? "success" : "neutral"}
-                    >
+                    <Badge dot tone={issueStatusTone(issue.status)}>
                       {formatLabel(issue.status)}
                     </Badge>
                   </div>
