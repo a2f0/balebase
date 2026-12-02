@@ -77,3 +77,15 @@ it("keeps every area of the client under a caller's signal", async () => {
     undefined,
   ]);
 });
+
+it("builds and caches area clients lazily per ApiClient instance", () => {
+  const api = new ApiClient({ baseUrl: "https://api.test" });
+  const scoped = api.withSignal(new AbortController().signal);
+  // Areas live on the prototype as lazy getters, not eager own properties.
+  expect(Object.keys(api)).toEqual([]);
+  expect(Object.keys(scoped)).toEqual([]);
+  const jobs = scoped.adminJobs;
+  expect(scoped.adminJobs).toBe(jobs);
+  expect(api.adminJobs).not.toBe(jobs);
+  expect(api.adminJobs).toBe(api.adminJobs);
+});

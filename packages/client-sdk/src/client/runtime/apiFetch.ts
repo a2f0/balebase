@@ -8,12 +8,12 @@ export type ApiFetch = (
 
 /**
  * An API key and where it may go: the API's origin, under the path in front
- * of the API's routes (`""`, or a leading `/` with no trailing `/`, such as
- * `/balebase`).
+ * of the API's routes (`""`, or a canonical path starting with `/` with no
+ * trailing `/`, such as `/balebase`).
  */
 export interface ApiKeyScope {
   origin: string;
-  /** Empty, or a leading `/` with no trailing `/`. */
+  /** Empty, or a canonical URL pathname starting with `/` with no trailing `/`. */
   path: string;
   value: string;
 }
@@ -43,12 +43,14 @@ export function createApiFetch(options: ApiFetchOptions): ApiFetch {
   // input, and this enforces `ApiKeyScope.path` for direct callers too.
   let proxiedBase = "";
   if (apiKey !== undefined) {
+    const asPath = apiKey.path || "/";
     if (
-      apiKey.path !== "" &&
-      (!apiKey.path.startsWith("/") || apiKey.path.endsWith("/"))
+      (apiKey.path !== "" &&
+        (!apiKey.path.startsWith("/") || apiKey.path.endsWith("/"))) ||
+      new URL(`https://route.invalid${asPath}`).pathname !== asPath
     ) {
       throw new Error(
-        'ApiKeyScope.path must be empty, or start with "/" with no trailing "/".',
+        'ApiKeyScope.path must be empty, or a canonical path starting with "/" with no trailing "/".',
       );
     }
     const normalizedBase = normalizeApiPath(apiKey.path);

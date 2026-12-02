@@ -27,34 +27,95 @@ import { Transport } from "./transport";
 
 /**
  * Every API call the app makes, grouped by area. Each method sends one route
- * from the shared contract, so its input and result are typed by it.
+ * from the shared contract, so its input and result are typed by it. Areas are
+ * built on first access so `withSignal` allocates only the areas a caller uses.
  */
 export class ApiClient extends Transport {
-  readonly accountSettings = accountSettingsApi(this);
-  readonly activity = activityApi(this);
-  readonly adminFormTemplates = adminFormTemplatesApi(this);
-  readonly adminJobs = adminJobsApi(this);
-  readonly adminOrganizations = adminOrganizationsApi(this);
-  readonly adminUsers = adminUsersApi(this);
-  readonly apiKeys = apiKeysApi(this);
-  readonly forms = formsApi(this);
-  readonly billing = billingApi(this);
-  readonly businesses = businessesApi(this);
-  readonly contracts = contractsApi(this);
-  readonly contractTemplates = contractTemplatesApi(this);
-  readonly employeeForms = employeeFormsApi(this);
-  readonly equipment = equipmentApi(this);
-  readonly finance = financeApi(this);
-  readonly inbox = inboxApi(this);
-  readonly issues = issuesApi(this);
-  readonly libraryFolders = libraryFoldersApi(this);
-  readonly objects = objectsApi(this);
-  readonly offline = offlineApi(this);
-  readonly organizationGroups = organizationGroupsApi(this);
-  readonly organizationSettings = organizationSettingsApi(this);
-  readonly projects = projectsApi(this);
-  readonly session = sessionApi(this);
-  readonly signing = signingApi(this);
+  readonly #areas = new Map<(transport: Transport) => unknown, unknown>();
+
+  #area<T>(build: (transport: Transport) => T): T {
+    const existing = this.#areas.get(build);
+    if (existing !== undefined) return existing as T;
+    const created = build(this);
+    this.#areas.set(build, created);
+    return created;
+  }
+
+  get accountSettings() {
+    return this.#area(accountSettingsApi);
+  }
+  get activity() {
+    return this.#area(activityApi);
+  }
+  get adminFormTemplates() {
+    return this.#area(adminFormTemplatesApi);
+  }
+  get adminJobs() {
+    return this.#area(adminJobsApi);
+  }
+  get adminOrganizations() {
+    return this.#area(adminOrganizationsApi);
+  }
+  get adminUsers() {
+    return this.#area(adminUsersApi);
+  }
+  get apiKeys() {
+    return this.#area(apiKeysApi);
+  }
+  get billing() {
+    return this.#area(billingApi);
+  }
+  get businesses() {
+    return this.#area(businessesApi);
+  }
+  get contracts() {
+    return this.#area(contractsApi);
+  }
+  get contractTemplates() {
+    return this.#area(contractTemplatesApi);
+  }
+  get employeeForms() {
+    return this.#area(employeeFormsApi);
+  }
+  get equipment() {
+    return this.#area(equipmentApi);
+  }
+  get finance() {
+    return this.#area(financeApi);
+  }
+  get forms() {
+    return this.#area(formsApi);
+  }
+  get inbox() {
+    return this.#area(inboxApi);
+  }
+  get issues() {
+    return this.#area(issuesApi);
+  }
+  get libraryFolders() {
+    return this.#area(libraryFoldersApi);
+  }
+  get objects() {
+    return this.#area(objectsApi);
+  }
+  get offline() {
+    return this.#area(offlineApi);
+  }
+  get organizationGroups() {
+    return this.#area(organizationGroupsApi);
+  }
+  get organizationSettings() {
+    return this.#area(organizationSettingsApi);
+  }
+  get projects() {
+    return this.#area(projectsApi);
+  }
+  get session() {
+    return this.#area(sessionApi);
+  }
+  get signing() {
+    return this.#area(signingApi);
+  }
 
   /**
    * This client with every request also ending when `signal` aborts, such as

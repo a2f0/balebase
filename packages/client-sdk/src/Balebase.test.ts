@@ -206,7 +206,11 @@ describe("API requests", () => {
       "localhost:8787",
       "ftp://api.test",
       "https://api.test?tier=staging",
+      "https://api.test/a?",
+      "https://api.test/a//?",
       "https://api.test#top",
+      "https://api.test/a#",
+      "https://api.test/a//#",
       "https://user:secret@api.test",
     ]) {
       expect(() => new Balebase({ apiBaseUrl })).toThrow(
@@ -240,6 +244,22 @@ describe("API requests", () => {
     expect(
       balebase.offline.scopeKey({ organizationId: "org", userId: "user" }),
     ).toBe(JSON.stringify(["https://API.balebase.com./v1", "user", "org"]));
+  });
+
+  it("canonicalizes a proxy base path before checking the key's scope", async () => {
+    const { fetch, sent } = recordRequests(() => Response.json({ user: null }));
+    const balebase = new Balebase({
+      apiBaseUrl: "https://example.test/a/./b//",
+      apiKey: "tlk_test_key",
+      fetch,
+    });
+    await balebase.api.session.me();
+    expect(sent.map(({ url }) => url)).toEqual([
+      "https://example.test/a/b/api/me",
+    ]);
+    expect(sent.map(({ headers }) => headers.get("Authorization"))).toEqual([
+      "Bearer tlk_test_key",
+    ]);
   });
 
   it("sends no key to Better Auth's routes, however they are sent", async () => {
