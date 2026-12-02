@@ -280,7 +280,7 @@ function Group({
           ))}
         </ul>
       ) : (
-        <p className="muted">{empty}</p>
+        <p className="textSm textMuted">{empty}</p>
       )}
     </PageSection>
   );

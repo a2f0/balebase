@@ -113,7 +113,7 @@ function FileCard({
       items={[
         ...moveItems,
         {
-          icon: "list",
+          icon: "history",
           id: "history",
           label: "View history",
           onSelect: () => onNavigate(libraryFilePath(object.id)),
@@ -170,7 +170,7 @@ function FileCard({
             <AppButtonLink
               aria-label={`History of ${object.filename}`}
               href={libraryFilePath(object.id)}
-              icon="list"
+              icon="history"
               iconOnly
               onNavigate={onNavigate}
               size="sm"

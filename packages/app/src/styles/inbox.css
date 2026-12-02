@@ -1,4 +1,8 @@
 /* Organization inbox: folder toolbar and the two-pane list/detail reader. */
+.inboxMailboxField {
+  max-width: 24rem;
+}
+
 .inboxToolbar {
   display: flex;
   flex-wrap: wrap;

@@ -301,7 +301,7 @@ function navigationFor({
       page: "projects",
     },
     { href: "/issues", icon: "issues", label: "Issues", page: "issues" },
-    { href: "/activity", icon: "layers", label: "Activity", page: "activity" },
+    { href: "/activity", icon: "history", label: "Activity", page: "activity" },
     { href: "/inbox", icon: "inbox", label: "Inbox", page: "inbox" },
   ];
   const records: NavigationItem[] = [];
