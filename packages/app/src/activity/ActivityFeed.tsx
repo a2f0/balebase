@@ -57,7 +57,7 @@ export function ActivityFeed({
     <PageSection
       className={compact ? "activityFeedCompact" : undefined}
       actions={
-        <Button onClick={reload} size="sm">
+        <Button icon="refresh" onClick={reload} size="sm">
           Refresh activity
         </Button>
       }

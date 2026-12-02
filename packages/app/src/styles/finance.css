@@ -23,8 +23,8 @@
 
 /* Compact account tiles double as the transaction filter. */
 .financeAccountGrid {
-  --grid-min: 15rem;
-  --grid-gap: var(--space-2);
+  --grid-min: 17.5rem;
+  --grid-gap: var(--space-2-5);
 }
 
 /* Name and balance share a line; details and the selection mark sit beneath. */
@@ -129,6 +129,11 @@
   grid-template-columns: subgrid;
   align-items: center;
   gap: var(--space-2) var(--space-5);
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.financeTransaction:hover {
+  background: var(--color-surface-hover);
 }
 
 .financeTransactionDate {
@@ -139,12 +144,25 @@
   white-space: nowrap;
 }
 
+.financeTransactionName {
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease);
+}
+
+.financeTransactionName:hover {
+  color: var(--color-green-strong);
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1px;
+}
+
 /* An in-page name action keeps the link's typography and visible start. */
 button.financeTransactionName {
   display: block;
   max-width: 100%;
   line-height: inherit;
   text-align: start;
+  text-decoration: none;
   white-space: normal;
   user-select: text;
 }
@@ -579,17 +597,31 @@ button.financeTransactionName {
 .financeTransactionControls {
   display: flex;
   flex-wrap: wrap;
-  align-items: start;
+  align-items: center;
   gap: var(--space-3);
 }
 
 .financeTransactionSearch {
+  position: relative;
   flex: 1 1 18rem;
   min-width: 0;
 }
 
+.financeSearchIcon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-3);
+  transform: translateY(-50%);
+  color: var(--color-text-subtle);
+  pointer-events: none;
+}
+
+.financeTransactionSearch > .input {
+  padding-left: calc(var(--space-3) + 1rem + var(--space-2));
+}
+
 .financeTransactionSort {
-  flex: 0 1 14rem;
+  flex: 0 1 13rem;
   min-width: 0;
 }
 

@@ -265,7 +265,22 @@
 }
 
 .groupRow:hover .rowTitle {
+  color: var(--color-green-strong);
   text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1px;
+}
+
+.groupRowArrow {
+  color: var(--color-text-subtle);
+  transition:
+    color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+
+.groupRow:hover .groupRowArrow {
+  color: var(--color-text);
+  transform: translateX(2px);
 }
 
 .groupRowTitle,
@@ -367,7 +382,10 @@
 }
 
 .memberLink:hover .rowTitle {
+  color: var(--color-green-strong);
   text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1px;
 }
 
 .memberLink:focus-visible {
