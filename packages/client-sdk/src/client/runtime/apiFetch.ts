@@ -8,10 +8,12 @@ export type ApiFetch = (
 
 /**
  * An API key and where it may go: the API's origin, under the path in front
- * of the API's routes (empty, or a proxy's, such as `/balebase`).
+ * of the API's routes (`""`, or a leading `/` with no trailing `/`, such as
+ * `/balebase`).
  */
 export interface ApiKeyScope {
   origin: string;
+  /** Empty, or a leading `/` with no trailing `/`. */
   path: string;
   value: string;
 }
@@ -37,14 +39,23 @@ interface ApiFetchOptions {
 export function createApiFetch(options: ApiFetchOptions): ApiFetch {
   const send = options.fetch ?? ((input, init) => fetch(input, init));
   const { apiKey, nativeOrigin } = options;
-  // The base as a decoding proxy reads it, once; without one, no path
-  // could be shown to be under it, and the key would never go.
-  const proxiedBase =
-    apiKey === undefined ? "" : normalized(apiKey.path)?.replace(/\/$/, "");
-  if (proxiedBase === undefined)
-    throw new Error(
-      "apiBaseUrl's path has a malformed percent-escape, so apiKey could never be sent: fix the path, or leave apiKey unset.",
-    );
+  // The base as a decoding proxy reads it, once; `apiKeyScope` checks user
+  // input, and this enforces `ApiKeyScope.path` for direct callers too.
+  let proxiedBase = "";
+  if (apiKey !== undefined) {
+    if (
+      apiKey.path !== "" &&
+      (!apiKey.path.startsWith("/") || apiKey.path.endsWith("/"))
+    ) {
+      throw new Error(
+        'ApiKeyScope.path must be empty, or start with "/" with no trailing "/".',
+      );
+    }
+    const normalizedBase = normalizeApiPath(apiKey.path);
+    if (normalizedBase === undefined)
+      throw new Error("ApiKeyScope.path has a malformed percent-escape.");
+    proxiedBase = normalizedBase.replace(/\/$/, "");
+  }
   return async (input, init) => {
     if (apiKey !== undefined || nativeOrigin !== undefined) {
       const headers = new Headers(
@@ -82,7 +93,7 @@ export const authRoutes = "/api/auth";
  * reach. Servers and proxies read a path differently, so the key goes only
  * when both readings agree: the path as `fetch` sends it (dot segments
  * resolved), which the API decodes once before routing, and the path as a
- * decoding proxy may pass it on (see `normalized`). Neither may leave the
+ * decoding proxy may pass it on (see `normalizeApiPath`). Neither may leave the
  * base or be one of Better Auth's routes. This keeps the key from obvious
  * mistakes; the API, which grants a key only the routes it may reach
  * (Better Auth ignores one), is the boundary.
@@ -98,7 +109,7 @@ function receivesKey(
   // Better Auth's too.
   const sent = routeUnder(url.pathname, key.path);
   const routed = sent === undefined ? undefined : decodeOnce(sent);
-  const proxied = routeUnder(normalized(url.pathname), proxiedBase);
+  const proxied = routeUnder(normalizeApiPath(url.pathname), proxiedBase);
   return (
     routed !== undefined &&
     proxied !== undefined &&
@@ -125,7 +136,7 @@ function isAuthRoute(route: string) {
  * malformed escape, which the API decodes around: such a path could be any
  * route, so it gets no key. The typed client never sends one.
  */
-function normalized(path: string) {
+export function normalizeApiPath(path: string) {
   const decoded = decodeOnce(path);
   if (decoded === undefined) return undefined;
   const slashes = decoded.replace(/%2f|\\/gi, "/").replace(/\/{2,}/g, "/");

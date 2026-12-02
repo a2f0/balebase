@@ -58,3 +58,30 @@ it("sends the key only to API routes, however a proxy reads the path", async () 
     ]);
   }
 });
+
+it("enforces ApiKeyScope.path shape and decodability", () => {
+  for (const path of ["/", "balebase", "/balebase/"]) {
+    expect(() =>
+      createApiFetch({
+        apiKey: { origin: "https://api.test", path, value: "tlk_test_key" },
+        apiVersion: new ApiVersion(),
+        fetch: undefined,
+        nativeOrigin: undefined,
+      }),
+    ).toThrow(
+      'ApiKeyScope.path must be empty, or start with "/" with no trailing "/".',
+    );
+  }
+  expect(() =>
+    createApiFetch({
+      apiKey: {
+        origin: "https://api.test",
+        path: "/%E0",
+        value: "tlk_test_key",
+      },
+      apiVersion: new ApiVersion(),
+      fetch: undefined,
+      nativeOrigin: undefined,
+    }),
+  ).toThrow("ApiKeyScope.path has a malformed percent-escape.");
+});
