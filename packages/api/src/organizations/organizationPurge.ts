@@ -1,4 +1,4 @@
-import type { JobItemReport, MaintenanceRun } from "../jobs/jobItems";
+import { explainItem, type MaintenanceRun } from "../jobs/jobItems";
 import { MaintenanceFailure } from "../jobs/maintenanceFailure";
 import {
   maintenanceActor,
@@ -61,7 +61,11 @@ export async function purgeDeletedOrganizations(
         console.log({ event: "organization_purged", organizationId: id });
       } else {
         output.skipped++;
-        await reportSkippedOrganization(environment.DB, run.report, id);
+        const { context, reason } = await explainItem(
+          () => skippedOrganization(environment.DB, id),
+          { reason: "noLongerEligible" as const },
+        );
+        run.report.skipped({ id, type: "organization" }, reason, context);
       }
     } catch (cause) {
       output.failed++;
@@ -93,23 +97,25 @@ export async function previewDeletedOrganizationPurge(
   return { eligible, wouldPurge: Math.min(eligible, purgeBatchSize) };
 }
 
-// The purge's recheck found the organization changed after it was selected.
-async function reportSkippedOrganization(
+// Why the purge's recheck kept an organization it selected: it changed after
+// it was selected.
+async function skippedOrganization(
   database: D1Database,
-  report: JobItemReport,
   id: string,
-) {
+): Promise<{
+  context?: { deletedAt: string };
+  reason: "alreadyRemoved" | "noLongerEligible" | "restored";
+}> {
   const current = await database
     .prepare(`SELECT "deletedAt" AS deletedAt FROM organization WHERE id = ?`)
     .bind(id)
     .first<{ deletedAt: string | null }>();
-  const subject = { id, type: "organization" } as const;
-  if (!current) report.skipped(subject, "alreadyRemoved");
-  else if (!current.deletedAt) report.skipped(subject, "restored");
-  else
-    report.skipped(subject, "noLongerEligible", {
-      deletedAt: current.deletedAt,
-    });
+  if (!current) return { reason: "alreadyRemoved" };
+  if (!current.deletedAt) return { reason: "restored" };
+  return {
+    context: { deletedAt: current.deletedAt },
+    reason: "noLongerEligible",
+  };
 }
 
 function purgeRecord(

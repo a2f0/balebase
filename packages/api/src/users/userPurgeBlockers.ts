@@ -92,16 +92,22 @@ export async function retainedUserRecords(
       count: group.count,
       organizationId: group.organizationId,
       organizationDeletedAt: group.organizationDeletedAt,
-      organizationPurgeDueAt: group.organizationDeletedAt
-        ? new Date(
-            Date.parse(group.organizationDeletedAt) +
-              deletedOrganizationRetentionDays * 86400000,
-          ).toISOString()
-        : null,
+      organizationPurgeDueAt: purgeDueAt(group.organizationDeletedAt),
     })),
   );
   return records.length
     ? { context: { records }, reason: "retainedRecords" }
+    : null;
+}
+
+// When the organization purge removes a deleted organization's rows; null
+// when the organization is active or its deletion time does not parse.
+function purgeDueAt(deletedAt: string | null) {
+  const deleted = deletedAt === null ? Number.NaN : Date.parse(deletedAt);
+  return Number.isFinite(deleted)
+    ? new Date(
+        deleted + deletedOrganizationRetentionDays * 86400000,
+      ).toISOString()
     : null;
 }
 

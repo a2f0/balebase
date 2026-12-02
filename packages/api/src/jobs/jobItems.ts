@@ -10,6 +10,7 @@ import {
 } from "@balebase/validators/jobItems";
 import { StripeApiError } from "../billing/stripe";
 import { CheckrRequestError } from "../employeeForms/checkr";
+import { captureApiError } from "../shared/diagnostics";
 import type { JobRow } from "./jobRuns";
 
 type JobItemSubject = JobItemDetails["subject"];
@@ -107,6 +108,21 @@ export function reportUnremoved(
     if (!removedIds.has(id)) report.skipped({ id, type }, "noLongerEligible");
 }
 
+/**
+ * Runs a read that says why an item was left unfinished. The read explains
+ * the item; it is not part of the item's work, so when it fails the error is
+ * reported and `fallback` stands: it never fails the item or stops the batch.
+ */
+export async function explainItem<T>(read: () => Promise<T>, fallback: T) {
+  try {
+    return await read();
+  } catch (cause) {
+    console.error({ event: "job_item_explanation_failed" }, cause);
+    await captureApiError(cause, "job-error");
+    return fallback;
+  }
+}
+
 export function isForeignKeyFailure(cause: unknown) {
   return (
     cause instanceof Error &&
@@ -135,7 +151,8 @@ function failureReason(cause: unknown): {
 /**
  * Logs a run's items in order, then their tally, as long as the run still
  * holds its lease; null when it has none. Item logs are `info` when skipped,
- * `warn` when blocked, and `error` when failed.
+ * `warn` when blocked, and `error` when failed; the tally takes the level of
+ * its most severe item.
  */
 export function itemLogStatement(
   database: D1Database,
@@ -154,9 +171,7 @@ export function itemLogStatement(
     })),
     {
       details: summary,
-      level: report.items.some(({ outcome }) => outcome === "failed")
-        ? "error"
-        : "warn",
+      level: itemLevels[severest(report)],
       message: describeJobItemSummary(summary, dryRun),
     },
   ];
@@ -180,6 +195,12 @@ const itemLevels = {
   blocked: "warn",
   failed: "error",
 } as const satisfies Record<JobItemOutcome, string>;
+
+function severest(report: JobItemReport): JobItemOutcome {
+  const outcomes = new Set(report.items.map(({ outcome }) => outcome));
+  if (outcomes.has("failed")) return "failed";
+  return outcomes.has("blocked") ? "blocked" : "skipped";
+}
 
 function tally(report: JobItemReport, omitted: number): JobItemSummaryDetails {
   const counts = new Map<string, JobItemSummaryDetails["counts"][number]>();

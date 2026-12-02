@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { PDFDocument } from "pdf-lib";
 import { JobItemReport } from "../jobs/jobItems";
 import { purgeDeletedObjects } from "../library/deletedObjectCleanup";
@@ -289,6 +289,70 @@ describe("contracts", () => {
       "sam@example.com",
       "cai@example.com",
     ]);
+  });
+
+  it("reports each signer a reminder or a resumed contract did not email", async () => {
+    const fixture = createFixture();
+    const reminded = await fixture.prepare(draft({ reminderIntervalDays: 2 }));
+    await fixture.json("POST", `/api/contracts/${reminded}/send`);
+    const routed = await fixture.prepare(draft({ signingOrder: "sequential" }));
+    await fixture.json("POST", `/api/contracts/${routed}/send`);
+    const token = tokenFrom(fixture.emails.at(-1));
+    const view = await fixture.json<{
+      fields: Array<{ id: string; type: string }>;
+    }>("GET", `/api/signing/${token}`);
+    const textField = view.body.fields.find(({ type }) => type === "text");
+    const signers = (id: string, status: string) =>
+      (
+        fixture.database
+          .query(
+            "SELECT id FROM contract_recipients WHERE contract_id = ? AND status = ? ORDER BY id",
+          )
+          .all(id, status) as Array<{ id: string }>
+      ).map(({ id: recipient }) => recipient);
+    const failed = (contractId: string, recipients: string[]) =>
+      recipients.map(
+        (id) =>
+          ({
+            context: { contractId },
+            outcome: "failed",
+            reason: "deliveryFailed",
+            subject: { id, type: "contract_recipient" },
+          }) as const,
+      );
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // The signature lands, but routing to the next signer does not.
+      fixture.hooks.before("SET status = 'sent', token_nonce", () => {
+        throw new Error("D1 is unavailable.");
+      });
+      await fixture.json("POST", `/api/signing/${token}/sign`, {
+        consent: true,
+        signature: png,
+        values: { [textField?.id ?? ""]: "Director" },
+      });
+      const next = signers(routed, "pending");
+      expect(next).toHaveLength(1);
+      fixture.bindings.EMAIL.send = async () => {
+        throw new Error("Mail is down.");
+      };
+      const later = new Date(Date.now() + 2 * 86_400_000 + 3_600_000);
+      const report = new JobItemReport();
+      expect(await sendContractReminders(fixture.bindings, report, later)).toBe(
+        0,
+      );
+      const byId = [...report.items].sort((a, b) =>
+        a.subject.id.localeCompare(b.subject.id),
+      );
+      expect(byId).toEqual(failed(reminded, signers(reminded, "sent")));
+      const resumed = new JobItemReport();
+      expect(
+        await resumeStalledContracts(fixture.bindings, resumed, later),
+      ).toBe(1);
+      expect(resumed.items).toEqual(failed(routed, next));
+    } finally {
+      error.mockRestore();
+    }
   });
 
   it("records declines, voids, and deletions", async () => {

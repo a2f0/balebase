@@ -185,6 +185,40 @@ describe("billing seats", () => {
     );
   });
 
+  it("reports each subscription Stripe could not verify", async () => {
+    const fixture = createFixture();
+    insertBilling(fixture.database, organizationId, {
+      seat_quantity: 1,
+      stripe_event_created: 1,
+      stripe_price_id: proPriceId,
+      stripe_status: "active",
+      stripe_subscription_item_id: "si_down",
+    });
+    const run = testRun();
+    await withFetch(
+      {
+        "GET https://api.stripe.com/v1/subscription_items/si_down": async () =>
+          Response.json(
+            { error: { message: "Stripe is unavailable." } },
+            { status: 502 },
+          ),
+      },
+      async () => {
+        await expect(
+          reconcileSubscriptionSeats(fixture.bindings, run),
+        ).rejects.toThrow();
+      },
+    );
+    expect(run.report.items).toEqual([
+      {
+        context: { provider: "stripe", status: 502 },
+        outcome: "failed",
+        reason: "providerError",
+        subject: { id: organizationId, type: "subscription" },
+      },
+    ]);
+  });
+
   it("repairs Stripe seat drift even when the cached quantity matches", async () => {
     const fixture = createFixture();
     insertBilling(fixture.database, organizationId, {

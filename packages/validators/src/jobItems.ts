@@ -127,18 +127,28 @@ export function jobItemCounts(
 export function jobItemDetails(
   details: Record<string, unknown>,
 ): JobItemDetails | null {
-  const { kind, outcome, reason, subject } = details;
-  return kind === "item" &&
-    isKey(jobItemOutcomes, outcome) &&
-    isKey(jobItemReasons, reason) &&
-    typeof subject === "object" &&
-    subject !== null &&
-    "id" in subject &&
-    typeof subject.id === "string" &&
-    "type" in subject &&
-    isKey(jobItemSubjects, subject.type)
-    ? (details as unknown as JobItemDetails)
-    : null;
+  const { context, kind, outcome, reason, subject } = details;
+  if (
+    kind !== "item" ||
+    !isKey(jobItemOutcomes, outcome) ||
+    !isKey(jobItemReasons, reason) ||
+    !isObject(subject) ||
+    (context !== undefined && !isObject(context))
+  )
+    return null;
+  const { id, type } = subject;
+  if (typeof id !== "string" || !isKey(jobItemSubjects, type)) return null;
+  return {
+    kind,
+    outcome,
+    reason,
+    subject: { id, type },
+    ...(context === undefined ? {} : { context }),
+  };
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isKey<T extends object>(record: T, value: unknown): value is keyof T {

@@ -169,7 +169,8 @@ export async function refreshActiveCheckrScreenings(
   ) {
     const outcomes = await settleEach(
       results.slice(index, index + screeningRefreshConcurrency),
-      (screening) => refreshCheckrScreening(env, screening, actor, "scheduled"),
+      (screening) =>
+        refreshCheckrScreening(env, screening, actor, "scheduled", run.report),
     );
     for (const outcome of outcomes) {
       const subject = {

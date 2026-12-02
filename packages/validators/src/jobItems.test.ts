@@ -34,6 +34,8 @@ it("recognizes an item's log details and nothing else", () => {
     context: { provider: "stripe", status: 502 },
   };
   expect(jobItemDetails(item)).toEqual(item as never);
+  const { context: _, ...bare } = item;
+  expect(jobItemDetails({ ...bare, extra: true })).toEqual(bare as never);
   for (const details of [
     { ...item, kind: "itemSummary" },
     { ...item, outcome: "ignored" },
@@ -41,6 +43,8 @@ it("recognizes an item's log details and nothing else", () => {
     { ...item, subject: { id: "org-1", type: "planet" } },
     { ...item, subject: { type: "user" } },
     { ...item, subject: null },
+    { ...item, context: "secret" },
+    { ...item, context: [1] },
     { status: "succeeded" },
   ])
     expect(jobItemDetails(details)).toBeNull();

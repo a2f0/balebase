@@ -799,13 +799,24 @@ describe("form issue images", () => {
       },
       { method: "first" },
     );
+    const claimed = new JobItemReport();
     expect(
       await purgePendingFormIssueImages(
         fixture.bindings,
-        new JobItemReport(),
+        claimed,
         "9999-12-31T23:59:59.999Z",
       ),
     ).toBe(0);
+    const image = fixture.database
+      .query("SELECT id FROM objects WHERE filename = 'cleanup-retry.png'")
+      .get() as { id: string };
+    expect(claimed.items).toEqual([
+      {
+        outcome: "skipped",
+        reason: "claimedElsewhere",
+        subject: { id: image.id, type: "form_issue_image" },
+      },
+    ]);
     expect(fixture.stored.size).toBe(1);
     expect(
       fixture.database

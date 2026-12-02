@@ -206,7 +206,7 @@ signing.post("/:token/sign", async (context) => {
   // scheduled sweep if they fail here.
   let completed = false;
   try {
-    completed = await advanceContract(context.env, contract.id);
+    ({ completed } = await advanceContract(context.env, contract.id));
   } catch (cause) {
     console.error("Contract could not advance after a signature.", cause);
   }

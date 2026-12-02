@@ -74,7 +74,7 @@ async function recipientLink(
 }
 
 /** A recipient `notifyRecipients` did not email, and why. */
-interface Undelivered {
+export interface Undelivered {
   reason: "deliveryFailed" | "noLongerEligible";
   recipientId: string;
 }
@@ -190,20 +190,22 @@ async function recordAfterSend(database: D1Database, event: ContractEvent) {
 
 /**
  * After a signature, sends the next signers their links in sequential
- * contracts, or completes the contract once everyone has signed.
+ * contracts, or completes the contract once everyone has signed. Returns
+ * whether it completed the contract, and each next signer it did not email.
  */
 export async function advanceContract(
   environment: ContractEnvironment,
   contractId: string,
-) {
+): Promise<{ completed: boolean; undelivered: Undelivered[] }> {
   const contract = await findContractById(environment.DB, contractId);
-  if (contract?.status !== "sent") return false;
+  if (contract?.status !== "sent") return { completed: false, undelivered: [] };
   const recipients = await listRecipients(environment.DB, contract.id);
   if (
     recipients.length > 0 &&
     recipients.every(({ status }) => status === "signed")
   ) {
-    return completeContract(environment, contract, recipients);
+    const completed = await completeContract(environment, contract, recipients);
+    return { completed, undelivered: [] };
   }
   const awaiting = recipients.filter(
     ({ status }) => status === "sent" || status === "viewed",
@@ -211,14 +213,15 @@ export async function advanceContract(
   const pending = recipients.filter(({ status }) => status === "pending");
   if (awaiting.length === 0 && pending.length > 0) {
     const next = Math.min(...pending.map(({ routing_order }) => routing_order));
-    await notifyRecipients(
+    const { undelivered } = await notifyRecipients(
       environment,
       contract,
       pending.filter(({ routing_order }) => routing_order === next),
       false,
     );
+    return { completed: false, undelivered };
   }
-  return false;
+  return { completed: false, undelivered: [] };
 }
 
 /** The signers whose turn it is in a newly sent contract. */

@@ -4,6 +4,7 @@ import {
   advanceContract,
   type ContractEnvironment,
   notifyRecipients,
+  type Undelivered,
 } from "./contractWorkflow";
 
 const reminderBatchSize = 50;
@@ -75,7 +76,8 @@ export async function previewContractMaintenance(
  * sequential signers, or completes a contract everyone has signed. Each
  * attempt is claimed before it is made, so a document that exhausts the
  * Worker moves to the back of the queue and is abandoned after a few tries;
- * a failed attempt is reported with its number.
+ * a failed attempt is reported with its number, and so is each next signer
+ * it could not email.
  */
 export async function resumeStalledContracts(
   environment: ContractEnvironment,
@@ -111,7 +113,8 @@ export async function resumeStalledContracts(
       continue;
     }
     try {
-      await advanceContract(environment, id);
+      const { undelivered } = await advanceContract(environment, id);
+      reportUndelivered(report, id, undelivered);
       resumed += 1;
     } catch (cause) {
       console.error("A stalled contract could not be resumed.", cause);
@@ -169,12 +172,16 @@ export async function sendContractReminders(
   }
   let reminded = 0;
   for (const [contractId, ids] of claimed) {
-    const signer = (id: string) =>
-      ({ id, type: "contract_recipient" }) as const;
     const contract = await findContractById(database, contractId);
     if (contract?.status !== "sent") {
-      for (const id of ids)
-        report.skipped(signer(id), "noLongerEligible", { contractId });
+      reportUndelivered(
+        report,
+        contractId,
+        [...ids].map((recipientId) => ({
+          reason: "noLongerEligible",
+          recipientId,
+        })),
+      );
       continue;
     }
     const recipients = (await listRecipients(database, contractId)).filter(
@@ -188,11 +195,22 @@ export async function sendContractReminders(
       now,
     );
     reminded += delivered;
-    for (const { reason, recipientId } of undelivered) {
-      if (reason === "deliveryFailed")
-        report.failed(signer(recipientId), reason, { contractId });
-      else report.skipped(signer(recipientId), reason, { contractId });
-    }
+    reportUndelivered(report, contractId, undelivered);
   }
   return reminded;
+}
+
+// A failed send failed its signer; a signer who no longer awaits an email was
+// skipped.
+function reportUndelivered(
+  report: JobItemReport,
+  contractId: string,
+  undelivered: readonly Undelivered[],
+) {
+  for (const { reason, recipientId } of undelivered) {
+    const subject = { id: recipientId, type: "contract_recipient" } as const;
+    if (reason === "deliveryFailed")
+      report.failed(subject, reason, { contractId });
+    else report.skipped(subject, reason, { contractId });
+  }
 }

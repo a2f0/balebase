@@ -33,7 +33,7 @@ const eligibleNotification = `
 
 /**
  * Deliver new completions and retry failed mail without changing report
- * state. A job run's `report` gets each email that failed or was abandoned.
+ * state. A job run's `report` gets each email it did not send, with why.
  */
 export async function sendPendingScreeningNotifications(
   env: Bindings,
@@ -87,15 +87,18 @@ export async function sendPendingScreeningNotifications(
       )
       .all<Pick<Notification, "requirement_id" | "report_id" | "attempts">>();
     for (const notification of results) {
+      const subject = {
+        id: notification.requirement_id,
+        type: "screening_notification",
+      } as const;
       try {
-        if (await deliverNotification(env, notification)) delivery.sent += 1;
+        const outcome = await deliverNotification(env, notification);
+        if (outcome === "sent") delivery.sent += 1;
+        else report?.skipped(subject, outcome);
       } catch (cause) {
         delivery.failed += 1;
         console.error("Could not email a screening completion.", cause);
-        report?.threw(
-          { id: notification.requirement_id, type: "screening_notification" },
-          cause,
-        );
+        report?.threw(subject, cause);
       }
     }
   } catch (cause) {
@@ -105,10 +108,12 @@ export async function sendPendingScreeningNotifications(
   return delivery;
 }
 
+// Sends one completion email, or says why it did not: another send claimed
+// it first, or its screening, person, or organization changed since.
 async function deliverNotification(
   env: Bindings,
   notification: Pick<Notification, "requirement_id" | "report_id" | "attempts">,
-) {
+): Promise<"claimedElsewhere" | "noLongerEligible" | "sent"> {
   const token = crypto.randomUUID();
   const now = new Date();
   // Retry transient failures without letting dead addresses dominate each run.
@@ -130,7 +135,7 @@ async function deliverNotification(
       now.toISOString(),
     )
     .run();
-  if (!claim.meta.changes) return;
+  if (!claim.meta.changes) return "claimedElsewhere";
   const current = await env.DB.prepare(
     `SELECT notification.requirement_id, notification.report_id,
             requirement.organization_id, requirement.title,
@@ -139,7 +144,7 @@ async function deliverNotification(
   )
     .bind(token)
     .first<Omit<Notification, "attempts">>();
-  if (!current) return;
+  if (!current) return "noLongerEligible";
   await sendScreeningComplete(env, {
     organizationId: current.organization_id,
     organizationName: current.organization_name,
@@ -154,5 +159,5 @@ async function deliverNotification(
   )
     .bind(new Date().toISOString(), token)
     .run();
-  return true;
+  return "sent";
 }

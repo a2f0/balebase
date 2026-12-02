@@ -2,6 +2,7 @@ import { accountSettingsRoutes } from "@balebase/validators/accountSettings";
 import { Hono } from "hono";
 import type { ApiEnv } from "../auth/apiEnv";
 import {
+  explainItem,
   isForeignKeyFailure,
   type JobItemReport,
   type MaintenanceRun,
@@ -142,7 +143,10 @@ export async function purgeRequestedUsers(
         reportBlockedUser(
           run.report,
           userId,
-          await userPurgeBlocker(environment.DB, userId, cutoff),
+          await explainItem(
+            () => userPurgeBlocker(environment.DB, userId, cutoff),
+            null,
+          ),
         );
       }
     } catch (cause) {
@@ -157,9 +161,10 @@ export async function purgeRequestedUsers(
       reportBlockedUser(
         run.report,
         userId,
-        (await retainedUserRecords(environment.DB, userId)) ?? {
-          reason: "retainedRecords",
-        },
+        (await explainItem(
+          () => retainedUserRecords(environment.DB, userId),
+          null,
+        )) ?? { reason: "retainedRecords" },
       );
     }
   }
@@ -203,11 +208,18 @@ export async function previewRequestedUserPurge(
   let wouldPurge = 0;
   for (const [index, { user_id: userId }] of results.entries()) {
     if (!checks[index]?.results.length) {
-      const blocker = await userPurgeBlocker(database, userId, cutoff);
+      const blocker = await explainItem(
+        () => userPurgeBlocker(database, userId, cutoff),
+        null,
+      );
       reportBlockedUser(report, userId, blocker);
       continue;
     }
-    const retained = await retainedUserRecords(database, userId);
+    // Without the retained records, predict what the eligibility check does.
+    const retained = await explainItem(
+      () => retainedUserRecords(database, userId),
+      null,
+    );
     if (retained) reportBlockedUser(report, userId, retained);
     else wouldPurge += 1;
   }

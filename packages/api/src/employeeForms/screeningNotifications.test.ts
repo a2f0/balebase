@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { JobItemReport } from "../jobs/jobItems";
 import {
   checkrWebhook,
   createFixture,
@@ -107,17 +108,25 @@ describe("screening notifications", () => {
         "UPDATE employee_requirements SET status = 'complete', checkr_report_status = 'complete' WHERE id = ?",
       )
       .run(id);
+    const [first, second] = [new JobItemReport(), new JobItemReport()];
     await Promise.all([
-      sendPendingScreeningNotifications(fixture.bindings),
-      sendPendingScreeningNotifications(fixture.bindings),
+      sendPendingScreeningNotifications(fixture.bindings, undefined, first),
+      sendPendingScreeningNotifications(fixture.bindings, undefined, second),
     ]);
     expect(fixture.emails).toHaveLength(1);
-    const second = await orderedScreening(fixture, "report-2");
+    expect([...first.items, ...second.items]).toEqual([
+      {
+        outcome: "skipped",
+        reason: "claimedElsewhere",
+        subject: { id, type: "screening_notification" },
+      },
+    ]);
+    const departed = await orderedScreening(fixture, "report-2");
     fixture.database
       .query(
         "UPDATE employee_requirements SET status = 'complete', checkr_report_status = 'complete' WHERE id = ?",
       )
-      .run(second);
+      .run(departed);
     fixture.hooks.before(
       "notification.claim_token",
       () => {
@@ -127,8 +136,20 @@ describe("screening notifications", () => {
       },
       { method: "first" },
     );
-    await sendPendingScreeningNotifications(fixture.bindings);
+    const ineligible = new JobItemReport();
+    await sendPendingScreeningNotifications(
+      fixture.bindings,
+      undefined,
+      ineligible,
+    );
     expect(fixture.emails).toHaveLength(1);
+    expect(ineligible.items).toEqual([
+      {
+        outcome: "skipped",
+        reason: "noLongerEligible",
+        subject: { id: departed, type: "screening_notification" },
+      },
+    ]);
   });
 
   it("backs off failed mail, reports failure, and rotates past a full failed batch", async () => {
@@ -145,11 +166,9 @@ describe("screening notifications", () => {
     fixture.bindings.EMAIL.send = async () => {
       throw new Error("Mail unavailable");
     };
+    const failing = testRun(crypto.randomUUID());
     expect(
-      await refreshActiveCheckrScreenings(
-        fixture.bindings,
-        testRun(crypto.randomUUID()),
-      ),
+      await refreshActiveCheckrScreenings(fixture.bindings, failing),
     ).toEqual({
       refreshed: 0,
       skipped: false,
@@ -160,6 +179,7 @@ describe("screening notifications", () => {
         queueUnavailable: false,
       },
     });
+    expect(failing.report.counts()).toEqual({ "failed.unexpectedError": 24 });
     fixture.bindings.EMAIL.send = send;
     expect(
       await refreshActiveCheckrScreenings(
@@ -240,13 +260,40 @@ describe("screening notifications", () => {
         attempts += 1;
         throw new Error("Address undeliverable");
       };
-      const first = await sendPendingScreeningNotifications(fixture.bindings);
+      const report = new JobItemReport();
+      const first = await sendPendingScreeningNotifications(
+        fixture.bindings,
+        undefined,
+        report,
+      );
       expect(first.failed).toBe(expired ? 0 : 1);
       fixture.database.exec(
         "UPDATE employee_screening_notifications SET next_attempt_at = '2000-01-01'",
       );
-      await sendPendingScreeningNotifications(fixture.bindings);
+      await sendPendingScreeningNotifications(
+        fixture.bindings,
+        undefined,
+        report,
+      );
       expect(attempts).toBe(expired ? 0 : 1);
+      const subject = { id, type: "screening_notification" } as const;
+      expect(report.items).toEqual([
+        ...(expired
+          ? []
+          : [
+              {
+                outcome: "failed",
+                reason: "unexpectedError",
+                subject,
+              } as const,
+            ]),
+        {
+          context: { attempts: expired ? 0 : 10 },
+          outcome: "failed",
+          reason: "retriesExhausted",
+          subject,
+        } as const,
+      ]);
       expect(
         fixture.database
           .query("SELECT abandoned_at FROM employee_screening_notifications")

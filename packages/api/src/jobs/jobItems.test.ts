@@ -2,7 +2,12 @@ import { expect, it, spyOn } from "bun:test";
 import { StripeApiError } from "../billing/stripe";
 import { CheckrRequestError } from "../employeeForms/checkr";
 import { fixture } from "../testing/maintenanceFixture";
-import { itemLogStatement, JobItemReport, reportUnremoved } from "./jobItems";
+import {
+  explainItem,
+  itemLogStatement,
+  JobItemReport,
+  reportUnremoved,
+} from "./jobItems";
 import { claimJob } from "./jobRuns";
 import { runMaintenanceJob } from "./maintenance";
 
@@ -50,6 +55,22 @@ it("keeps only the kind of a thrown error, never its message", () => {
     "failed.retainedRecords": 1,
     "failed.unexpectedError": 1,
   });
+});
+
+it("falls back when the read that explains an item fails", async () => {
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(await explainItem(async () => "restored", "unknown")).toBe(
+      "restored",
+    );
+    expect(
+      await explainItem(async () => {
+        throw new Error("D1 is unavailable.");
+      }, "unknown"),
+    ).toBe("unknown");
+  } finally {
+    error.mockRestore();
+  }
 });
 
 it("reports each selected row a batch did not remove", () => {

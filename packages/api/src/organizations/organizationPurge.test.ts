@@ -64,6 +64,44 @@ it("purges only organizations past 30 days and honors a restore or renewed delet
   expect(f.deletedKeys).toEqual([]);
 });
 
+it("still skips an organization and finishes the batch when reading why fails", async () => {
+  const f = fixture();
+  f.insertActor();
+  const insert = f.database.query(`INSERT INTO organization
+    (id, name, slug, createdAt, deletedAt) VALUES (?, ?, ?, '2026-01-01', ?)`);
+  for (const id of ["next", "restored"]) insert.run(id, id, id, "2026-08-01");
+  f.beforeOrganizationPurge(() => {
+    f.database.exec(
+      "UPDATE organization SET deletedAt = NULL WHERE id = 'restored'",
+    );
+  });
+  f.hooks.before(
+    `SELECT "deletedAt" AS deletedAt FROM organization`,
+    () => {
+      throw new Error("D1 is unavailable.");
+    },
+    { method: "first" },
+  );
+  const run = testRun();
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(await purgeDeletedOrganizations(f.bindings, run, now)).toEqual({
+      purged: 1,
+      skipped: 1,
+      failed: 0,
+    });
+  } finally {
+    error.mockRestore();
+  }
+  expect(run.report.items).toEqual([
+    {
+      outcome: "skipped",
+      reason: "noLongerEligible",
+      subject: { id: "restored", type: "organization" },
+    },
+  ]);
+});
+
 it("bounds organization purges to 25 and makes progress across repeated runs", async () => {
   const f = fixture();
   f.insertActor();

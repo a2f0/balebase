@@ -1,3 +1,4 @@
+import type { JobItemReport } from "../jobs/jobItems";
 import { activityBatch } from "../shared/activity";
 import type { Bindings } from "../types";
 import { getCheckrReport } from "./checkr";
@@ -31,12 +32,14 @@ type ScreeningRefreshVia = "manual" | "scheduled" | "webhook";
 // status, or result records `employee_requirement.screening_updated` in the
 // same transaction, by the person who asked or by Checkr; a provider event
 // its cause already recorded holds the change back for a later refresh, so
-// the change never lands without its history.
+// the change never lands without its history. A job run's `items` report
+// gets each completion email the refresh did not send.
 export async function refreshCheckrScreening(
   env: Bindings,
   row: CheckrScreeningRow,
   actor: ScreeningActor,
   via: ScreeningRefreshVia,
+  items?: JobItemReport,
 ) {
   const checkedAt = new Date().toISOString();
   const report = await getCheckrReport(env, row.checkr_report_id).catch(
@@ -126,7 +129,11 @@ export async function refreshCheckrScreening(
     ],
   );
   if (!refreshed?.meta.changes) return null;
-  const notifications = await sendPendingScreeningNotifications(env, row.id);
+  const notifications = await sendPendingScreeningNotifications(
+    env,
+    row.id,
+    items,
+  );
   return { reportStatus, result: report.result ?? null, notifications };
 }
 

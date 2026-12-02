@@ -1,8 +1,9 @@
-import { expect, it } from "bun:test";
+import { expect, it, spyOn } from "bun:test";
 import { maintenanceDryRuns } from "../jobs/maintenance";
 import { createTestDatabase } from "../testing/database";
 import { testRun } from "../testing/jobRun";
-import { fixture } from "../testing/maintenanceFixture";
+import { fixture, now } from "../testing/maintenanceFixture";
+import { purgeRequestedUsers } from "./userDeletion";
 import { userRetainingColumns } from "./userPurgeBlockers";
 
 const key = ({ column, table }: { column: string; table: string }) =>
@@ -94,6 +95,35 @@ it("logs which retained records keep an account and when their organization's pu
         "1 item(s) were left unfinished: 1 blocked (retained records still reference it).",
     },
     { message: "Job completed." },
+  ]);
+});
+
+it("still blocks an account and purges the next when reading why fails", async () => {
+  const f = formerOwner();
+  f.insertUser("free", "2026-08-01");
+  f.hooks.before(
+    "json_group_array",
+    () => {
+      throw new Error("D1 is unavailable.");
+    },
+    { method: "first" },
+  );
+  const run = testRun();
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(await purgeRequestedUsers(f.bindings, run, now)).toEqual({
+      blocked: 1,
+      purged: 1,
+    });
+  } finally {
+    error.mockRestore();
+  }
+  expect(run.report.items).toEqual([
+    {
+      outcome: "blocked",
+      reason: "retainedRecords",
+      subject: { id: "former", type: "user" },
+    },
   ]);
 });
 
