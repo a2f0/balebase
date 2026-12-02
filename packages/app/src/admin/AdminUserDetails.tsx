@@ -1,5 +1,6 @@
 import {
   Badge,
+  Banner,
   Button,
   EmptyState,
   LoadingState,
@@ -7,7 +8,6 @@ import {
   PageBody,
   PageHeader,
   PageSection,
-  Toast,
   useSectionTabs,
 } from "@balebase/ui/react";
 import type { AdminUserOrganization } from "@balebase/validators/adminUsers";
@@ -99,7 +99,7 @@ function UserOrganizations({
       description="Organizations this person belongs to. Organizations marked for deletion are not listed."
       title="Active organizations"
     >
-      {error && <Toast tone="danger">{error}</Toast>}
+      {error && <Banner tone="danger">{error}</Banner>}
       {organizations?.length ? (
         <div className="tableWrap tableStack">
           <table className="table">

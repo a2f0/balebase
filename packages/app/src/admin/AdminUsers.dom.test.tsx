@@ -529,6 +529,26 @@ it("says when a person belongs to no active organization", async () => {
   expect(container.querySelector("table")).toBeNull();
 });
 
+it("shows each tab's load error only in that tab", async () => {
+  respond(async (url) =>
+    url.pathname.endsWith("/organizations")
+      ? Response.json({ organizations: [], user: targetSummary })
+      : Response.json({ error: "History unavailable." }, { status: 500 }),
+  );
+  ({ container } = await mount(
+    <AdminUsers onNavigate={() => undefined} pathname="/root/users/target" />,
+  ));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  const visiblePanel = () =>
+    container.querySelector('[role="tabpanel"]:not([hidden])')?.textContent;
+  expect(visiblePanel()).toContain("No active organizations");
+  expect(visiblePanel()).not.toContain("History unavailable.");
+  await act(async () => button("History").click());
+  expect(visiblePanel()).toContain("History unavailable.");
+});
+
 it("shows why a person's organizations could not load", async () => {
   respond(async () =>
     Response.json({ error: "User not found." }, { status: 404 }),
@@ -540,6 +560,9 @@ it("shows why a person's organizations could not load", async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   expect(container.querySelector("h1")?.textContent).toBe("User details");
-  expect(container.textContent).toContain("User not found.");
-  expect(container.textContent).not.toContain("Loading organizations…");
+  const visible = container.querySelector(
+    '[role="tabpanel"]:not([hidden])',
+  )?.textContent;
+  expect(visible).toContain("User not found.");
+  expect(visible).not.toContain("Loading organizations…");
 });

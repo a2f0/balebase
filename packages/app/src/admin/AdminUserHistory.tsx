@@ -1,9 +1,9 @@
 import {
   Badge,
+  Banner,
   EmptyState,
   LoadingState,
   PageSection,
-  Toast,
 } from "@balebase/ui/react";
 import type { AdminUserHistoryEvent } from "@balebase/validators/adminUsers";
 import { useCallback } from "react";
@@ -40,7 +40,7 @@ export function AdminUserHistory({ userId }: { userId: string }) {
       description="Platform role changes and account deletion requests, newest first. The history is removed when the account is purged."
       title="History"
     >
-      {history.error && <Toast tone="danger">{history.error}</Toast>}
+      {history.error && <Banner tone="danger">{history.error}</Banner>}
       {history.items?.length ? (
         <ul className="rowList">
           {history.items.map((event) => (
