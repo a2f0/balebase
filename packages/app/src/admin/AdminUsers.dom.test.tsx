@@ -14,6 +14,11 @@ const {
   url: "http://localhost:5173/root/users",
 });
 let container: HTMLElement;
+const targetSummary = {
+  email: "target@example.com",
+  id: "target",
+  name: "Target",
+};
 
 function user(email: string, lastActiveAt: string | null) {
   return {
@@ -303,7 +308,7 @@ it("refreshes a stale row when another admin already marked it", async () => {
   await act(async () => button("Keep request").click());
 });
 
-it("opens a person's platform history from the Users page", async () => {
+it("opens a person's details from the row menu or their name", async () => {
   const target = user("target@example.com", null);
   respond(async () => Response.json({ total: 1, users: [target] }));
   const navigations: string[] = [];
@@ -313,8 +318,15 @@ it("opens a person's platform history from the Users page", async () => {
       pathname="/root/users"
     />,
   ));
-  await openUserAction("View history");
-  expect(navigations).toEqual(["/root/users/target%40example.com"]);
+  await openUserAction("View details");
+  const name = container.querySelector<HTMLAnchorElement>("tbody .adminLink");
+  expect(name?.textContent).toBe("target");
+  expect(name?.getAttribute("href")).toBe("/root/users/target%40example.com");
+  await act(async () => name?.click());
+  expect(navigations).toEqual([
+    "/root/users/target%40example.com",
+    "/root/users/target%40example.com",
+  ]);
 });
 
 it("offers a row's menu actions on right-click anywhere in the row", async () => {
@@ -341,7 +353,7 @@ it("offers a row's menu actions on right-click anywhere in the row", async () =>
   ];
   expect(items.map((item) => item.textContent)).toEqual([
     "Mark for deletion",
-    "View history",
+    "View details",
   ]);
   await act(async () => items[1]?.click());
   expect(navigations).toEqual(["/root/users/target%40example.com"]);
@@ -351,6 +363,9 @@ it("lists role changes and deletion requests with who made them", async () => {
   const requests: string[] = [];
   respond(async (url) => {
     requests.push(`${url.pathname}${url.search}`);
+    if (url.pathname.endsWith("/organizations")) {
+      return Response.json({ organizations: [], user: targetSummary });
+    }
     return Response.json({
       events: [
         {
@@ -383,7 +398,7 @@ it("lists role changes and deletion requests with who made them", async () => {
         },
       ],
       nextCursor: null,
-      user: { email: "target@example.com", id: "target", name: "Target" },
+      user: targetSummary,
     });
   });
   const navigations: string[] = [];
@@ -396,8 +411,12 @@ it("lists role changes and deletion requests with who made them", async () => {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  expect(requests).toEqual(["/api/admin/users/target/history"]);
+  expect(requests.sort()).toEqual([
+    "/api/admin/users/target/history",
+    "/api/admin/users/target/organizations",
+  ]);
   expect(container.querySelector("h1")?.textContent).toBe("Target");
+  await act(async () => button("History").click());
   const rows = [...container.querySelectorAll(".rowList .row")].map(
     (row) => row.textContent ?? "",
   );
@@ -409,4 +428,103 @@ it("lists role changes and deletion requests with who made them", async () => {
   expect(rows[1]).toContain("Operator (auth:set-role)");
   await act(async () => button("Users").click());
   expect(navigations).toEqual(["/root/users"]);
+});
+
+it("lists a person's active organizations, linking each to its page", async () => {
+  respond(async (url) =>
+    url.pathname.endsWith("/organizations")
+      ? Response.json({
+          organizations: [
+            {
+              id: "org/home",
+              isDefault: true,
+              joinedAt: "2026-09-01T09:00:00.000Z",
+              memberCount: 3,
+              name: "Home Org",
+              role: "owner",
+              slug: "home-org",
+            },
+            {
+              id: "org-side",
+              isDefault: false,
+              joinedAt: "2026-10-14T15:30:00.000Z",
+              memberCount: 1,
+              name: "Side Org",
+              role: "admin,member",
+              slug: "side-org",
+            },
+          ],
+          user: targetSummary,
+        })
+      : Response.json({ events: [], nextCursor: null, user: targetSummary }),
+  );
+  const navigations: string[] = [];
+  ({ container } = await mount(
+    <AdminUsers
+      onNavigate={(pathname) => navigations.push(pathname)}
+      pathname="/root/users/target"
+    />,
+  ));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(container.querySelector("h1")?.textContent).toBe("Target");
+  expect(container.textContent).toContain("target@example.com");
+  expect(container.textContent).toContain("2 organizations");
+  const rows = [...container.querySelectorAll("tbody tr")].map((row) =>
+    [...row.querySelectorAll("td")].map((cell) => cell.textContent),
+  );
+  expect(rows).toEqual([
+    [
+      "Home OrgDefaulthome-org",
+      "Owner",
+      "3",
+      new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
+        new Date("2026-09-01T09:00:00.000Z"),
+      ),
+    ],
+    [
+      "Side Orgside-org",
+      "Admin, Member",
+      "1",
+      new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
+        new Date("2026-10-14T15:30:00.000Z"),
+      ),
+    ],
+  ]);
+  const link = container.querySelector<HTMLAnchorElement>("tbody .adminLink");
+  expect(link?.getAttribute("href")).toBe("/root/organizations/org%2Fhome");
+  await act(async () => link?.click());
+  expect(navigations).toEqual(["/root/organizations/org%2Fhome"]);
+});
+
+it("says when a person belongs to no active organization", async () => {
+  respond(async (url) =>
+    url.pathname.endsWith("/organizations")
+      ? Response.json({ organizations: [], user: targetSummary })
+      : Response.json({ events: [], nextCursor: null, user: targetSummary }),
+  );
+  ({ container } = await mount(
+    <AdminUsers onNavigate={() => undefined} pathname="/root/users/target" />,
+  ));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(container.textContent).toContain("No active organizations");
+  expect(container.querySelector("table")).toBeNull();
+});
+
+it("shows why a person's organizations could not load", async () => {
+  respond(async () =>
+    Response.json({ error: "User not found." }, { status: 404 }),
+  );
+  ({ container } = await mount(
+    <AdminUsers onNavigate={() => undefined} pathname="/root/users/missing" />,
+  ));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(container.querySelector("h1")?.textContent).toBe("User details");
+  expect(container.textContent).toContain("User not found.");
+  expect(container.textContent).not.toContain("Loading organizations…");
 });

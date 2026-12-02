@@ -203,9 +203,7 @@ describe("root organization details", () => {
       root.render(<AdminOrganizations onNavigate={navigate} pathname={path} />);
     };
     await render(undefined, navigate);
-    const link = container.querySelector<HTMLAnchorElement>(
-      ".adminOrganizationLink",
-    );
+    const link = container.querySelector<HTMLAnchorElement>(".adminLink");
     expect(link?.getAttribute("href")).toBe("/root/organizations/other%2Forg");
     await act(async () => link?.click());
     expect(paths).toEqual(["/root/organizations/other%2Forg"]);
@@ -258,9 +256,7 @@ describe("root organization details", () => {
     );
     const paths: string[] = [];
     await render(undefined, (path) => paths.push(path));
-    const link = container.querySelector<HTMLAnchorElement>(
-      ".adminOrganizationLink",
-    );
+    const link = container.querySelector<HTMLAnchorElement>(".adminLink");
     const event = new dom.MouseEvent("click", {
       bubbles: true,
       cancelable: true,

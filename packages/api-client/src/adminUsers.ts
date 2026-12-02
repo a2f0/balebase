@@ -13,6 +13,11 @@ const endpoints = {
     path: "/api/admin/users/:userId/history",
     response: "json",
   }),
+  organizations: endpoint<typeof adminUsersRoutes.organizations>({
+    method: "GET",
+    path: "/api/admin/users/:userId/organizations",
+    response: "json",
+  }),
   markForDeletion: endpoint<typeof adminUsersRoutes.markForDeletion>({
     method: "POST",
     path: "/api/admin/users/:userId/deletion",
@@ -42,6 +47,10 @@ export function adminUsersApi(transport: Transport) {
         params: { userId },
         query: { cursor },
       });
+    },
+    /** The organizations a person belongs to that are not marked for deletion. */
+    organizations(userId: string) {
+      return transport.call(endpoints.organizations, { params: { userId } });
     },
     markForDeletion(userId: string, email: string) {
       return transport.call(endpoints.markForDeletion, {

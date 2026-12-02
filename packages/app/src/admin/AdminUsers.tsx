@@ -19,7 +19,7 @@ import { useLoad } from "../shared/useLoad";
 import { adminUserIdForPath, adminUserPath } from "../workspace/workspacePaths";
 import { AdminActionRow } from "./AdminActionRow";
 import { AdminIdentity } from "./AdminIdentity";
-import { AdminUserHistory } from "./AdminUserHistory";
+import { AdminUserDetails } from "./AdminUserDetails";
 import { useAdminUserDeletion } from "./adminUserDeletion";
 import { adminUserListQuery, adminUserPageSize } from "./adminUserList";
 
@@ -28,7 +28,7 @@ interface UserListing {
   users: AdminUser[];
 }
 
-/** Every account on the platform, or one person's platform history. */
+/** Every account on the platform, or one person's organizations and history. */
 export function AdminUsers({
   currentUserId,
   onNavigate,
@@ -40,7 +40,7 @@ export function AdminUsers({
 }) {
   const userId = adminUserIdForPath(pathname);
   return userId ? (
-    <AdminUserHistory key={userId} onNavigate={onNavigate} userId={userId} />
+    <AdminUserDetails key={userId} onNavigate={onNavigate} userId={userId} />
   ) : (
     <AdminUserList currentUserId={currentUserId} onNavigate={onNavigate} />
   );
@@ -238,8 +238,8 @@ function UserRow({
           : []),
         {
           icon: "list",
-          id: "history",
-          label: "View history",
+          id: "details",
+          label: "View details",
           onSelect: () => onNavigate(adminUserPath(user.id)),
         },
       ]}
@@ -249,7 +249,12 @@ function UserRow({
       pending={Boolean(user.deletionRequestedAt)}
     >
       <td data-label="User">
-        <AdminIdentity avatar detail={user.email} name={user.name} />
+        <AdminIdentity
+          avatar
+          detail={user.email}
+          link={{ href: adminUserPath(user.id), onNavigate }}
+          name={user.name}
+        />
       </td>
       <td data-label="Status">
         <Badge dot tone={status.tone}>
