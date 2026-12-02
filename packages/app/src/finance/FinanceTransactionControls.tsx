@@ -32,7 +32,7 @@ export function FinanceTransactionControls({
           aria-label="Search transactions"
           className="input"
           onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Search payee or bank description…"
+          placeholder="Search transactions, payees, or descriptions…"
           type="search"
           value={search}
         />
