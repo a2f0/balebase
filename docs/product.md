@@ -203,6 +203,14 @@ Root admins manage organization deletion from the actions menu in each row of
 `/root/organizations`. Marking requires typing the organization name in a
 confirmation modal; restoring also requires confirmation.
 
+Root admins open a person's page at `/root/users/<user-id>` from their name or
+**View details** in the row menu at `/root/users`. Its **Organizations** tab
+lists the organizations the person belongs to that are not marked for deletion,
+default first, with their role, the member count, and when they joined; each
+links to the organization's page
+(`GET /api/admin/users/:userId/organizations`). Its **History** tab shows the
+platform history described below.
+
 Root admins can mark users for deletion or cancel a pending request from the
 row actions menu at `/root/users`. Marking requires typing the user's email.
 The list shows pending requests, their dates, and who initiated them. Admin and
@@ -218,11 +226,12 @@ including self-service actions, record actor snapshots and the request date in
 `user_deletion_events` in the same database transaction. Duplicate requests
 preserve the original date and actor and do not create another event. Pending
 attribution is visible only to root admins, who also read the full history
-from **View history** in the row menu at `/root/users`
-(`/root/users/<user-id>`, `GET /api/admin/users/:userId/history`). History
-remains after cancellation and is removed when the target account is purged;
-the purge then leaves a `user.purged` record in **Root Admin → Jobs → Purge
-history** naming the requester (a root admin by name and email, the account
+under **History** on the person's page, from **View details** in the row menu
+at `/root/users` (`/root/users/<user-id>`,
+`GET /api/admin/users/:userId/history`). History remains after cancellation
+and is removed when the target account is purged; the purge then leaves a
+`user.purged` record in **Root Admin → Jobs → Purge history** naming the
+requester (a root admin by name and email, the account
 holder by ID only) and the request date, but not the purged account's name or
 email (migration `0086_record_system_activity.sql`).
 
@@ -231,7 +240,7 @@ menu after a confirmation. The API refuses to revoke the caller's own role,
 and a revocation takes effect only while the caller still holds the role, so two
 admins cannot revoke each other. Each revocation records the actor, target,
 time, and previous and new roles in `user_role_events` in the same transaction;
-like deletion history, root admins read it from **View history** on the Users
+like deletion history, root admins read it under **History** on the person's
 page, and it is removed when the target account is purged. Apply migration `0077_record_user_role_activity.sql`
 before deploying. `auth:set-role` changes record `role_set` events with an
 operator actor (migration `0082_record_account_history.sql`).

@@ -337,7 +337,7 @@ export function adminJobIdForPath(pathname: string) {
   return recordIdForPath(pathname, adminJobPath());
 }
 
-/** Root admin's user list, or one person's platform history there. */
+/** Root admin's user list, or one person's organizations and history there. */
 export function adminUserPath(userId?: string) {
   return userId ? `/root/users/${encodeURIComponent(userId)}` : "/root/users";
 }

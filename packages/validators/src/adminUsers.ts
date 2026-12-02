@@ -47,6 +47,27 @@ const AdminUserHistoryEventSchema = z.object({
 });
 export type AdminUserHistoryEvent = z.infer<typeof AdminUserHistoryEventSchema>;
 
+const AdminUserSummarySchema = z.object({
+  email: z.string(),
+  id: z.string(),
+  name: z.string(),
+});
+
+/** An organization the person belongs to that is not marked for deletion. */
+const AdminUserOrganizationSchema = z.object({
+  id: z.string(),
+  /** Whether it is the organization the person opens by default. */
+  isDefault: z.boolean(),
+  /** When the person joined it. */
+  joinedAt: StoredDateSchema,
+  memberCount: z.number(),
+  name: z.string(),
+  /** The person's role there, such as "owner" or "admin,member". */
+  role: z.string(),
+  slug: z.string(),
+});
+export type AdminUserOrganization = z.infer<typeof AdminUserOrganizationSchema>;
+
 export const adminUsersRoutes = {
   list: route({
     method: "GET",
@@ -69,7 +90,16 @@ export const adminUsersRoutes = {
     response: z.object({
       events: z.array(AdminUserHistoryEventSchema),
       nextCursor: z.string().nullable(),
-      user: z.object({ email: z.string(), id: z.string(), name: z.string() }),
+      user: AdminUserSummarySchema,
+    }),
+  }),
+  /** The organizations the person belongs to, default first, then by name. */
+  organizations: route({
+    method: "GET",
+    path: "/api/admin/users/:userId/organizations",
+    response: z.object({
+      organizations: z.array(AdminUserOrganizationSchema),
+      user: AdminUserSummarySchema,
     }),
   }),
   markForDeletion: route({
