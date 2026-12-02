@@ -2,10 +2,10 @@
 
 Every maintenance job reports each item it selected and did not finish, in
 one shape: an **outcome**, a **reason** from one shared list, the record it
-concerns, and context such as IDs, counts, and times. Admins read the report
-on a run's page under **Admin → Jobs**; it is the first place to look when a
-job runs green but its work does not seem to happen, such as accounts that
-stay after their deletion was requested.
+concerns, and context such as IDs, counts, and times. Root admins read the
+report on a run's page under **Root Admin → Jobs**; it is the first place to
+look when a job runs green but its work does not seem to happen, such as
+accounts that stay after their deletion was requested.
 
 This page explains how a run builds that report, what each outcome and
 reason means, which job gives which reasons, and how to add them to a new
