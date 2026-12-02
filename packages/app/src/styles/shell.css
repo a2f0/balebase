@@ -118,6 +118,7 @@ body::before {
 
 .navItem {
   display: flex;
+  position: relative;
   align-items: center;
   gap: var(--space-3);
   min-height: 2.375rem;
@@ -140,7 +141,18 @@ body::before {
 .navItem[aria-current="page"] {
   color: var(--color-text-inverse);
   background: var(--color-ink-hover);
-  box-shadow: inset 3px 0 0 var(--color-lime);
+}
+
+.navItem[aria-current="page"]::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 3px;
+  height: 1.25rem;
+  transform: translateY(-50%);
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background: var(--color-lime);
+  content: "";
 }
 
 .navItem[aria-current="page"] .icon {
@@ -207,6 +219,8 @@ body::before {
 }
 
 .accountMenu {
+  --popover-enter-y: 2px;
+
   position: absolute;
   bottom: calc(100% + var(--space-2));
   left: 0;

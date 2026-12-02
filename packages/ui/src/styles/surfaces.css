@@ -305,7 +305,6 @@ button.rowTarget {
   text-align: start;
 }
 
-.rowInteractive:hover .rowTarget,
 .rowTarget:hover {
   color: var(--color-green-strong);
   text-decoration: underline;
