@@ -1,9 +1,16 @@
 import { ContextMenu, MenuButton } from "@balebase/ui/react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
+
+interface RowPage {
+  href: string;
+  onNavigate: (pathname: string) => void;
+}
 
 /**
  * A root admin table row whose actions open from its last cell's menu button,
- * or by right-clicking (or pressing the menu key) anywhere on the row.
+ * or by right-clicking (or pressing the menu key) anywhere on the row. With
+ * `page`, a plain click elsewhere on the row opens that page, as a member row
+ * does under People; keyboard users reach it through a link in the row.
  */
 export function AdminActionRow({
   busy = false,
@@ -14,6 +21,7 @@ export function AdminActionRow({
   label,
   name,
   onSelect,
+  page,
   pending,
 }: {
   busy?: boolean;
@@ -34,6 +42,8 @@ export function AdminActionRow({
   label: string;
   name: string;
   onSelect: () => void;
+  /** The record's page, opened by clicking the row. */
+  page?: RowPage | undefined;
   pending: boolean;
 }) {
   const menuLabel = `Actions for ${name}`;
@@ -56,7 +66,11 @@ export function AdminActionRow({
       label={menuLabel}
     >
       {(row, menuButton) => (
-        <tr {...row}>
+        <tr
+          {...row}
+          className={page ? "adminRowLink" : undefined}
+          onClick={page && ((event) => openPage(event, page))}
+        >
           {children}
           <td className="adminActions tableActions">
             <MenuButton
@@ -70,4 +84,25 @@ export function AdminActionRow({
       )}
     </ContextMenu>
   );
+}
+
+/**
+ * Opens the row's page on a plain primary click, leaving the row's own links
+ * and buttons, modified clicks, and text selection alone.
+ */
+function openPage(event: MouseEvent<HTMLElement>, page: RowPage) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    (event.target instanceof Element &&
+      event.target.closest("a, button, input, select, textarea, label")) ||
+    window.getSelection()?.toString()
+  ) {
+    return;
+  }
+  page.onNavigate(page.href);
 }

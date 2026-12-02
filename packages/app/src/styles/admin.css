@@ -59,6 +59,11 @@
   text-underline-offset: 0.2em;
 }
 
+/* A row that opens its record's page when clicked. */
+.adminRowLink {
+  cursor: pointer;
+}
+
 .adminLink:hover {
   color: var(--color-text-subtle);
 }

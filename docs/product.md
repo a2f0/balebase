@@ -203,11 +203,11 @@ Root admins manage organization deletion from the actions menu in each row of
 `/root/organizations`. Marking requires typing the organization name in a
 confirmation modal; restoring also requires confirmation.
 
-Root admins open a person's page at `/root/users/<user-id>` from their name or
-**View details** in the row menu at `/root/users`. Its **Organizations** tab
-lists the organizations the person belongs to that are not marked for deletion,
-default first, with their role, the member count, and when they joined; each
-links to the organization's page
+Root admins open a person's page at `/root/users/<user-id>` by clicking their
+row at `/root/users`, or their name, or **View details** in the row menu. Its
+**Organizations** tab lists the organizations the person belongs to that are
+not marked for deletion, default first, with their role, the member count, and
+when they joined; each links to the organization's page
 (`GET /api/admin/users/:userId/organizations`). Its **History** tab shows the
 platform history described below.
 

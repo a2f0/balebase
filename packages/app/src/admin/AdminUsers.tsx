@@ -246,6 +246,7 @@ function UserRow({
       label={user.deletionRequestedAt ? "Cancel deletion" : "Mark for deletion"}
       name={user.email}
       onSelect={() => void lifecycle.update(user)}
+      page={{ href: adminUserPath(user.id), onNavigate }}
       pending={Boolean(user.deletionRequestedAt)}
     >
       <td data-label="User">
