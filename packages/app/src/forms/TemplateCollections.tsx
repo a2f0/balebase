@@ -161,7 +161,8 @@ function TemplateCollection({
             <TemplateMenu key={template.id} menu={menu} template={template}>
               {(target, menuButton) => (
                 <TemplateCard
-                  actions={withMenu(actions?.(template, "grid"), menuButton)}
+                  actions={actions?.(template, "grid")}
+                  menuButton={menuButton}
                   target={target}
                   template={template}
                 />
@@ -216,21 +217,26 @@ function TemplateMenu({
 
 function TemplateCard({
   actions,
+  menuButton,
   target,
   template,
 }: {
   actions: ReactNode;
+  menuButton: ReactNode;
   target: MenuTarget | undefined;
   template: ListedTemplate;
 }) {
   return (
     <article className="card formTemplateCard" {...target}>
       <div className="formTemplateBody">
-        <div className="cluster">
-          <Badge dot tone={templateStatusTone(template.status)}>
-            {formatLabel(template.status)}
-          </Badge>
-          <Badge tone="info">{scopeLabel(template.scope)}</Badge>
+        <div className="formTemplateCardHeader">
+          <div className="cluster">
+            <Badge dot tone={templateStatusTone(template.status)}>
+              {formatLabel(template.status)}
+            </Badge>
+            <Badge tone="info">{scopeLabel(template.scope)}</Badge>
+          </div>
+          {menuButton}
         </div>
         <h4 className="formTemplateName">{template.name}</h4>
         <p className="formTemplateDescription">

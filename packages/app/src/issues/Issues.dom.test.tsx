@@ -214,8 +214,17 @@ describe("workspace issues, mounted", () => {
       expectedRevision: 0,
     });
     expect(container.textContent).toContain("Resolved issue");
+    expect(
+      container.querySelector(".pageHeader .badgeSuccess")?.textContent,
+    ).toBe("Resolved");
     await click("Reopen issue");
     expect(writes[1]).toMatchObject({ status: "open", expectedRevision: 1 });
+    expect(
+      container.querySelector(".pageHeader .badgeWarning")?.textContent,
+    ).toBe("Open");
+    await click("Issues");
+    expect(paths).toEqual(["/issues"]);
+    paths.length = 0;
     await click("Open transaction");
     expect(paths).toEqual(["/finance/transactions/old-txn"]);
     stale = true;
