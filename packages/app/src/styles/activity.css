@@ -59,8 +59,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-0-5);
-  padding: var(--space-2-5) var(--space-4);
+  padding-block: var(--space-3);
   font-size: var(--text-sm);
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.activityRowCompact:hover {
+  background: var(--color-surface-hover);
 }
 
 .activityCompactHeading {
@@ -77,8 +82,16 @@
   border: 0;
   font: inherit;
   text-align: left;
+  text-decoration: none;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.activityResource:hover {
+  color: var(--color-green-strong);
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1px;
 }
 
 .activityHistorical {
@@ -93,11 +106,21 @@
 
 .activityDisclosure {
   min-width: 0;
-  color: var(--color-text-muted);
+  color: var(--color-text-subtle);
+  font-size: var(--text-xs);
 }
 
 .activityDisclosure > summary {
   cursor: pointer;
+  transition: color var(--duration-fast) var(--ease);
+}
+
+.activityDisclosure > summary:hover {
+  color: var(--color-text-muted);
+}
+
+.activityDisclosure > summary::marker {
+  color: var(--color-text-subtle);
 }
 
 @media (pointer: coarse) {

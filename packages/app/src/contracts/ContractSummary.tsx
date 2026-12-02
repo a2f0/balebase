@@ -266,7 +266,7 @@ function Signers({ contract }: { contract: ContractDetail }) {
                   {ordered ? `${recipient.routingOrder}. ` : ""}
                   {recipient.name}
                 </span>
-                <span className="rowMeta truncate">
+                <span className="rowMeta">
                   {recipient.email}
                   {recipient.signedAt
                     ? ` · signed ${formatDateTime(recipient.signedAt)}`

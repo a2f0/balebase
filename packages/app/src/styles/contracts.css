@@ -4,6 +4,7 @@
 }
 
 .contractFilters {
+  justify-self: start;
   margin-bottom: var(--space-4);
 }
 
@@ -274,6 +275,10 @@
   flex-wrap: nowrap;
 }
 
+.contractSignerRow > .contractSignerSwatch {
+  margin-top: 0;
+}
+
 .contractActivity {
   display: grid;
   gap: var(--space-3);
@@ -515,6 +520,7 @@ html:has(.signingShell) {
 
 @media (max-width: 720px) {
   .contractFilters {
+    justify-self: stretch;
     width: 100%;
     contain: inline-size;
   }

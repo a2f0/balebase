@@ -1,5 +1,4 @@
-import { Field, Select } from "@balebase/ui/react";
-import { useId } from "react";
+import { Icon, Select } from "@balebase/ui/react";
 import {
   type TransactionView,
   TransactionViewSwitch,
@@ -23,27 +22,24 @@ export function FinanceTransactionControls({
   sort: TransactionSort | PayeeSort;
   view: TransactionView;
 }) {
-  const hintId = useId();
   const sortLabel = view === "payees" ? "Sort payees" : "Sort transactions";
   return (
     <div className="financeTransactionControls">
       <TransactionViewSwitch onChange={onViewChange} view={view} />
-      <Field className="financeTransactionSearch" label="Search transactions">
+      <div className="financeTransactionSearch">
+        <Icon className="financeSearchIcon" name="search" size={16} />
         <input
           aria-label="Search transactions"
-          aria-describedby={hintId}
           className="input"
           onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Payee or bank description"
+          placeholder="Search transactions, payees, or descriptions…"
           type="search"
           value={search}
         />
-        <span className="fieldHint" id={hintId}>
-          Matches part of a payee or original bank description.
-        </span>
-      </Field>
-      <Field className="financeTransactionSort" label={sortLabel}>
+      </div>
+      <div className="financeTransactionSort">
         <Select
+          aria-label={sortLabel}
           onChange={(event) =>
             onSortChange(event.target.value as TransactionSort | PayeeSort)
           }
@@ -63,7 +59,7 @@ export function FinanceTransactionControls({
             </>
           )}
         </Select>
-      </Field>
+      </div>
     </div>
   );
 }

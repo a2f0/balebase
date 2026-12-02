@@ -116,7 +116,7 @@ function MemberRow({
               </Badge>
             )}
           </span>
-          <span className="rowMeta truncate">
+          <span className="rowMeta">
             {member.user.email}
             {canManage && ` · ${lastActiveLabel(member)}`}
           </span>

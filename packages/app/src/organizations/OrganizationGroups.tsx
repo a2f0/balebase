@@ -147,7 +147,7 @@ function GroupList({
                 </span>
                 <span className="rowMeta truncate">{groupSummary(group)}</span>
               </span>
-              <Icon name="chevronRight" size={16} />
+              <Icon className="groupRowArrow" name="chevronRight" size={16} />
             </AppLink>
           </li>
         ))}
