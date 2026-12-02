@@ -73,11 +73,17 @@ async function recipientLink(
   return signingUrl(environment, token);
 }
 
+/** A recipient `notifyRecipients` did not email, and why. */
+interface Undelivered {
+  reason: "deliveryFailed" | "noLongerEligible";
+  recipientId: string;
+}
+
 /**
  * Emails each recipient their signing link, issuing it on first notice, and
  * records delivery. A manual reminder records the person who sent it, and the
  * key they used; scheduled emails have no actor. Returns how many emails were
- * accepted for delivery.
+ * accepted for delivery, and each recipient it did not email.
  */
 export async function notifyRecipients(
   environment: ContractEnvironment,
@@ -91,6 +97,7 @@ export async function notifyRecipients(
   const mail = await mailFor(database, contract);
   const now = at.toISOString();
   let delivered = 0;
+  const undelivered: Undelivered[] = [];
   for (const recipient of recipients) {
     let link: string | null;
     if (!recipient.token_nonce) {
@@ -109,7 +116,13 @@ export async function notifyRecipients(
         )
         .bind(nonce, await signingTokenHash(token), now, recipient.id)
         .run();
-      if (!issued.meta.changes) continue;
+      if (!issued.meta.changes) {
+        undelivered.push({
+          reason: "noLongerEligible",
+          recipientId: recipient.id,
+        });
+        continue;
+      }
       link = signingUrl(environment, token);
     } else {
       if (reminder) {
@@ -133,6 +146,7 @@ export async function notifyRecipients(
         cause,
         actor,
       );
+      undelivered.push({ reason: "deliveryFailed", recipientId: recipient.id });
       continue;
     }
     delivered += 1;
@@ -147,7 +161,7 @@ export async function notifyRecipients(
       type: reminder ? "reminded" : "notified",
     });
   }
-  return delivered;
+  return { delivered, undelivered };
 }
 
 async function recordAfterSend(database: D1Database, event: ContractEvent) {

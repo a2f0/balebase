@@ -1,3 +1,4 @@
+import type { JobItemReport, MaintenanceRun } from "../jobs/jobItems";
 import { MaintenanceFailure } from "../jobs/maintenanceFailure";
 import {
   maintenanceActor,
@@ -7,6 +8,10 @@ import {
 import type { Bindings } from "../types";
 
 const purgeBatchSize = 25;
+
+/** Days a deleted organization stays restorable before the purge removes it. */
+export const deletedOrganizationRetentionDays = 30;
+const retentionMilliseconds = deletedOrganizationRetentionDays * 86400000;
 
 /** A deleted organization past its 30-day restoration window. */
 const purgeable = `organization.id = ? AND organization.deletedAt IS NOT NULL
@@ -21,11 +26,11 @@ const purgeable = `organization.id = ? AND organization.deletedAt IS NOT NULL
  */
 export async function purgeDeletedOrganizations(
   environment: Pick<Bindings, "DB">,
-  runId: string,
+  run: MaintenanceRun,
   now = new Date(),
 ) {
-  const actor = maintenanceActor("purgeDeletedOrganizations", runId);
-  const cutoff = new Date(now.getTime() - 30 * 86400000).toISOString();
+  const actor = maintenanceActor("purgeDeletedOrganizations", run.id);
+  const cutoff = new Date(now.getTime() - retentionMilliseconds).toISOString();
   const { results } = await environment.DB.prepare(
     `SELECT id FROM organization
      WHERE deletedAt IS NOT NULL AND julianday(deletedAt) <= julianday(?)
@@ -56,10 +61,12 @@ export async function purgeDeletedOrganizations(
         console.log({ event: "organization_purged", organizationId: id });
       } else {
         output.skipped++;
+        await reportSkippedOrganization(environment.DB, run.report, id);
       }
     } catch (cause) {
       output.failed++;
       firstFailure ??= cause;
+      run.report.threw({ id, type: "organization" }, cause);
       console.error(
         { event: "organization_purge_failed", organizationId: id },
         cause,
@@ -75,7 +82,7 @@ export async function previewDeletedOrganizationPurge(
   environment: Pick<Bindings, "DB">,
   now = new Date(),
 ) {
-  const cutoff = new Date(now.getTime() - 30 * 86400000).toISOString();
+  const cutoff = new Date(now.getTime() - retentionMilliseconds).toISOString();
   const row = await environment.DB.prepare(
     `SELECT count(*) AS eligible FROM organization
      WHERE deletedAt IS NOT NULL AND julianday(deletedAt) <= julianday(?)`,
@@ -84,6 +91,25 @@ export async function previewDeletedOrganizationPurge(
     .first<{ eligible: number }>();
   const eligible = row?.eligible ?? 0;
   return { eligible, wouldPurge: Math.min(eligible, purgeBatchSize) };
+}
+
+// The purge's recheck found the organization changed after it was selected.
+async function reportSkippedOrganization(
+  database: D1Database,
+  report: JobItemReport,
+  id: string,
+) {
+  const current = await database
+    .prepare(`SELECT "deletedAt" AS deletedAt FROM organization WHERE id = ?`)
+    .bind(id)
+    .first<{ deletedAt: string | null }>();
+  const subject = { id, type: "organization" } as const;
+  if (!current) report.skipped(subject, "alreadyRemoved");
+  else if (!current.deletedAt) report.skipped(subject, "restored");
+  else
+    report.skipped(subject, "noLongerEligible", {
+      deletedAt: current.deletedAt,
+    });
 }
 
 function purgeRecord(

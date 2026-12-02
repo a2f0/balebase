@@ -1,3 +1,4 @@
+import type { JobItemReport } from "../jobs/jobItems";
 import type { Bindings } from "../types";
 import { formIssueImageUploadGraceMilliseconds } from "./objectLifecycle";
 
@@ -84,9 +85,13 @@ export async function previewDeletedObjectPurge(
   return { eligible, wouldPurge: Math.min(eligible, cleanupBatchSize) };
 }
 
-/** Delete R2 bytes whose D1 object rows were removed by a cascade. */
+/**
+ * Delete R2 bytes whose D1 object rows were removed by a cascade. Reports
+ * each file another cleanup claimed first, and each that failed.
+ */
 export async function purgeDeletedObjects(
   environment: Pick<Bindings, "DB" | "STORAGE">,
+  report: JobItemReport,
   cutoffs = defaultCleanupCutoffs(),
 ) {
   const result = await environment.DB.prepare(
@@ -103,6 +108,7 @@ export async function purgeDeletedObjects(
   let firstFailure: unknown;
   let purged = 0;
   for (const object of result.results) {
+    const subject = { id: object.id, type: "deleted_file" } as const;
     try {
       if (
         await purgeDeletedObject(
@@ -112,9 +118,10 @@ export async function purgeDeletedObjects(
         )
       ) {
         purged += 1;
-      }
+      } else report.skipped(subject, "claimedElsewhere");
     } catch (cause) {
       firstFailure ??= cause;
+      report.threw(subject, cause);
     }
   }
   if (firstFailure !== undefined) throw firstFailure;

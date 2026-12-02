@@ -1,3 +1,4 @@
+import type { JobItemReport } from "../jobs/jobItems";
 import type { Bindings } from "../types";
 import { sendScreeningComplete } from "./screeningMail";
 
@@ -30,10 +31,14 @@ const eligibleNotification = `
     AND requirement.checkr_refresh_requested_at IS NULL
     AND requirement.checkr_report_status = 'complete'`;
 
-/** Deliver new completions and retry failed mail without changing report state. */
+/**
+ * Deliver new completions and retry failed mail without changing report
+ * state. A job run's `report` gets each email that failed or was abandoned.
+ */
 export async function sendPendingScreeningNotifications(
   env: Bindings,
   requirementId?: string,
+  report?: JobItemReport,
 ) {
   const delivery = {
     sent: 0,
@@ -48,7 +53,8 @@ export async function sendPendingScreeningNotifications(
       `UPDATE employee_screening_notifications SET abandoned_at = ?
        WHERE sent_at IS NULL AND abandoned_at IS NULL AND next_attempt_at <= ?
          AND (attempts >= 10 OR created_at < ?)
-         AND (? IS NULL OR requirement_id = ?)`,
+         AND (? IS NULL OR requirement_id = ?)
+       RETURNING requirement_id, attempts`,
     )
       .bind(
         now.toISOString(),
@@ -57,8 +63,14 @@ export async function sendPendingScreeningNotifications(
         requirementId ?? null,
         requirementId ?? null,
       )
-      .run();
-    delivery.abandoned = expired.meta.changes;
+      .all<{ attempts: number; requirement_id: string }>();
+    delivery.abandoned = expired.results.length;
+    for (const { attempts, requirement_id: id } of expired.results)
+      report?.failed(
+        { id, type: "screening_notification" },
+        "retriesExhausted",
+        { attempts },
+      );
     const { results } = await env.DB.prepare(
       `SELECT notification.requirement_id, notification.report_id, notification.attempts
        ${eligibleNotification}
@@ -80,6 +92,10 @@ export async function sendPendingScreeningNotifications(
       } catch (cause) {
         delivery.failed += 1;
         console.error("Could not email a screening completion.", cause);
+        report?.threw(
+          { id: notification.requirement_id, type: "screening_notification" },
+          cause,
+        );
       }
     }
   } catch (cause) {

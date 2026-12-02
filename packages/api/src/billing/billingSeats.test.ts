@@ -7,6 +7,7 @@ import {
 } from "../testing/billingFixture";
 import { queryHooks, toD1 } from "../testing/d1";
 import { type FetchCall, withFetch } from "../testing/http";
+import { testRun } from "../testing/jobRun";
 import {
   insertBilling,
   seedMember,
@@ -176,9 +177,9 @@ describe("billing seats", () => {
         },
       },
       async () => {
-        await reconcileSubscriptionSeats(fixture.bindings);
+        await reconcileSubscriptionSeats(fixture.bindings, testRun());
         expect(reconciledCount(fixture.database)).toEqual({ count: 25 });
-        await reconcileSubscriptionSeats(fixture.bindings);
+        await reconcileSubscriptionSeats(fixture.bindings, testRun());
         expect(reconciledCount(fixture.database)).toEqual({ count: 30 });
       },
     );
@@ -210,7 +211,7 @@ describe("billing seats", () => {
         "POST https://api.stripe.com/v1/subscription_items/si_drift": stripe,
       },
       async () => {
-        await reconcileSubscriptionSeats(fixture.bindings);
+        await reconcileSubscriptionSeats(fixture.bindings, testRun());
         expect(requests).toEqual([
           { method: "GET", quantity: null },
           { method: "POST", quantity: "1" },

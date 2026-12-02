@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import type { JobItemReport, MaintenanceRun } from "../jobs/jobItems";
 import { isRecord } from "../shared/jsonInput";
 import { readBoundedRequest } from "../shared/storage";
 import type { SystemActor } from "../shared/systemActivity";
@@ -139,13 +140,17 @@ export async function previewCheckrScreeningRefresh(env: Bindings) {
 
 export async function refreshActiveCheckrScreenings(
   env: Bindings,
-  runId: string,
+  run: MaintenanceRun,
 ) {
-  const notifications = await sendPendingScreeningNotifications(env);
+  const notifications = await sendPendingScreeningNotifications(
+    env,
+    undefined,
+    run.report,
+  );
   if (!env.CHECKR_API_KEY)
     return { refreshed: 0, skipped: true, notifications };
-  const actor = checkrActor({ id: runId, type: "job_run" });
-  const recovery = await recoverStaleAttempts(env, actor);
+  const actor = checkrActor({ id: run.id, type: "job_run" });
+  const recovery = await recoverStaleAttempts(env, actor, run.report);
   const { results } = await env.DB.prepare(
     `SELECT id, organization_id, status, checkr_report_id,
             checkr_report_status, checkr_refresh_revision
@@ -162,16 +167,21 @@ export async function refreshActiveCheckrScreenings(
     index < results.length;
     index += screeningRefreshConcurrency
   ) {
-    const outcomes = await Promise.allSettled(
-      results
-        .slice(index, index + screeningRefreshConcurrency)
-        .map((screening) =>
-          refreshCheckrScreening(env, screening, actor, "scheduled"),
-        ),
+    const outcomes = await settleEach(
+      results.slice(index, index + screeningRefreshConcurrency),
+      (screening) => refreshCheckrScreening(env, screening, actor, "scheduled"),
     );
     for (const outcome of outcomes) {
-      if (outcome.status === "rejected") failures.push(outcome.reason);
-      else if (outcome.value) {
+      const subject = {
+        id: outcome.item.id,
+        type: "employee_requirement",
+      } as const;
+      if (outcome.status === "rejected") {
+        failures.push(outcome.reason);
+        run.report.threw(subject, outcome.reason);
+      } else if (!outcome.value)
+        run.report.skipped(subject, "changedElsewhere");
+      else {
         refreshed += 1;
         notifications.sent += outcome.value.notifications.sent;
         notifications.failed += outcome.value.notifications.failed;
@@ -193,7 +203,12 @@ export async function refreshActiveCheckrScreenings(
 // Attempts idle long enough that no report request can still arrive: their
 // person may have lost a response or left the organization. Each recovery
 // records checkr_checked_at, so attempts Checkr keeps failing on rotate out.
-async function recoverStaleAttempts(env: Bindings, actor: SystemActor) {
+// Each attempt it does not settle is reported.
+async function recoverStaleAttempts(
+  env: Bindings,
+  actor: SystemActor,
+  report: JobItemReport,
+) {
   const now = Date.now();
   const settled = new Date(now - reportSettleMs).toISOString();
   const { results } = await env.DB.prepare(
@@ -215,9 +230,20 @@ async function recoverStaleAttempts(env: Bindings, actor: SystemActor) {
       screeningRefreshLimit,
     )
     .all<CheckrAttemptRow>();
-  const outcomes = await Promise.allSettled(
-    results.map((attempt) => recoverCheckrAttempt(env, attempt, actor)),
+  const outcomes = await settleEach(results, (attempt) =>
+    recoverCheckrAttempt(env, attempt, actor),
   );
+  for (const outcome of outcomes) {
+    const subject = {
+      id: outcome.item.id,
+      type: "employee_requirement",
+    } as const;
+    if (outcome.status === "rejected") report.threw(subject, outcome.reason);
+    else if (outcome.value === "busy")
+      report.skipped(subject, "claimedElsewhere");
+    else if (outcome.value === "waiting")
+      report.skipped(subject, "awaitingProvider");
+  }
   return {
     failures: outcomes.flatMap((outcome) =>
       outcome.status === "rejected" ? [outcome.reason] : [],
@@ -229,6 +255,24 @@ async function recoverStaleAttempts(env: Bindings, actor: SystemActor) {
     ).length,
   };
 }
+
+/** Runs `task` for every item at once, pairing each outcome with its item. */
+function settleEach<T, R>(items: readonly T[], task: (item: T) => Promise<R>) {
+  return Promise.all(
+    items.map((item) =>
+      task(item).then(
+        (value): Settled<T, R> => ({ item, status: "fulfilled", value }),
+        (reason: unknown): Settled<T, R> => ({
+          item,
+          reason,
+          status: "rejected",
+        }),
+      ),
+    ),
+  );
+}
+
+type Settled<T, R> = { item: T } & PromiseSettledResult<R>;
 
 async function attemptsForCandidate(database: D1Database, candidateId: string) {
   const { results } = await database

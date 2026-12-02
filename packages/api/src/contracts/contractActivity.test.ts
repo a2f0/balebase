@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { ApiKeyPrincipal } from "../auth/apiEnv";
+import { JobItemReport } from "../jobs/jobItems";
 import {
   type Contract,
   createFixture,
@@ -304,6 +305,7 @@ describe("contract activity", () => {
     );
     await resumeStalledContracts(
       fixture.bindings,
+      new JobItemReport(),
       new Date(Date.now() + 3_600_000),
     );
     expect(row()).toEqual({ final_object_key: null, status: "sent" });
@@ -315,6 +317,7 @@ describe("contract activity", () => {
 
     await resumeStalledContracts(
       fixture.bindings,
+      new JobItemReport(),
       new Date(Date.now() + 7_200_000),
     );
     expect(row()).toMatchObject({ status: "completed" });
@@ -356,6 +359,7 @@ describe("contract activity", () => {
     // A later sweep finds nothing more to complete or record.
     await resumeStalledContracts(
       fixture.bindings,
+      new JobItemReport(),
       new Date(Date.now() + 10_800_000),
     );
     expect(
@@ -423,6 +427,7 @@ describe("contract activity", () => {
     const sentAt = Date.now();
     await sendContractReminders(
       fixture.bindings,
+      new JobItemReport(),
       new Date(sentAt + 2 * 86_400_000 + 3_600_000),
     );
     fixture.database

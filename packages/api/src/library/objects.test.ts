@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { JobItemReport } from "../jobs/jobItems";
 import { memoryStorage, testBindings } from "../testing/bindings";
 import { toD1 } from "../testing/d1";
 import { applyMigrations, createTestDatabase } from "../testing/database";
@@ -152,7 +153,7 @@ describe("upload cleanup", () => {
     );
 
     const later = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-    await purgeDeletedObjects(fixture.bindings, {
+    await purgeDeletedObjects(fixture.bindings, new JobItemReport(), {
       abandonedClaimedBefore: later,
       deletedBefore: later,
     });

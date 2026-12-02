@@ -258,7 +258,8 @@ Apply migration `0048_create_user_deletion_requests.sql` before deploying this
 feature. The `purgeRequestedUsers` job processes up to 25 requests per run after
 30 days, both hourly and on demand. Accounts remain active during the waiting
 period. Admin and system accounts, members of active organizations, and users
-referenced by retained form, financial, or contract records are skipped. Contract
+referenced by retained form, financial, or contract records are kept, and
+each run reports every account it kept with why. Contract
 creators, senders, and event actors remain linked to their history. Blocked requests
 rotate through the batch so they do not starve later requests. Organizations and
 their retained records must be managed separately; this does not erase all data
@@ -301,6 +302,26 @@ subscriptions checked, contract reminders, screening/notification counts, and
 bank import counts. Logs retain lifecycle changes, attempts, retries, page
 checkpoints, cancellations, and outcomes. Provider payloads, tokens, bank cursors,
 and raw exception messages are excluded from admin responses and saved logs.
+
+Every maintenance job reports each item it selected and did not finish, the
+same way. An item is **skipped** when something else changed or held it first
+and a later run sees it again on its own, **blocked** when a rule or retained
+data keeps it until someone changes that, and **failed** when an error stopped
+it. Each comes with a reason from one shared list (`packages/validators/src/jobItems.ts`):
+for example, an account blocked because it is still a member of an active
+organization, or because retained records still reference it. Saved output
+adds one count per outcome and reason, such as `"blocked.retainedRecords": 2`,
+which the run's details list under **Left unfinished**. Each item is also
+logged, before the run's completion, failed runs included: one line naming
+the outcome, the record, and the reason, with its context, such as the
+organizations an account belongs to, or the retained rows by table and
+organization with when a deleted organization's purge removes them. A run
+logs at most 200 items one by one and a tally of all of them after. A thrown
+error is reported by kind only (a retained-record constraint, a Stripe or
+Checkr request with its HTTP status, or unexpected), never by its message. A
+dry run reports the items it can predict without trying, worded as
+predictions. **Purge old billing receipts** deletes in one statement and
+leaves no item unfinished.
 Maintenance failures can have partial effects; interrupted maintenance is marked
 failed after its lease expires and requires review before a fresh manual run.
 Bank sync retains its existing checkpoint and automatic retry policy.

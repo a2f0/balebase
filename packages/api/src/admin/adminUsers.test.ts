@@ -3,6 +3,7 @@ import { testBindings } from "../testing/bindings";
 import { toD1 } from "../testing/d1";
 import { createTestDatabase } from "../testing/database";
 import { requester } from "../testing/http";
+import { testRun } from "../testing/jobRun";
 import { fixture, origin, post } from "../testing/maintenanceFixture";
 import { seedUser } from "../testing/seed";
 import { testApp } from "../testing/session";
@@ -45,7 +46,11 @@ it("lets root admins mark and cancel users with durable actor history", async ()
   });
   // The existing purge respects the waiting period and eventually consumes this queue.
   expect(
-    await purgeRequestedUsers(f.bindings, "run-1", new Date(requestedAt)),
+    await purgeRequestedUsers(
+      f.bindings,
+      testRun("run-1"),
+      new Date(requestedAt),
+    ),
   ).toEqual({
     purged: 0,
     blocked: 0,
@@ -98,7 +103,7 @@ it("lets root admins mark and cancel users with durable actor history", async ()
   expect(
     await purgeRequestedUsers(
       f.bindings,
-      "run-1",
+      testRun("run-1"),
       new Date(Date.now() + 31 * 86400000),
     ),
   ).toEqual({ purged: 1, blocked: 0 });

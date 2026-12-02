@@ -221,11 +221,16 @@ recovery point if a schema rollback is needed.
 Inspect runs, saved output, and paginated logs in `/root/jobs`. Only platform
 admins can read this global history. `job_runs` stores lifecycle state and
 allowlisted output; `job_logs` stores lifecycle messages and safe structured
-context atomically with state changes. Provider cursors remain internal handler
-state. Failed maintenance can have partial effects. If its execution disappears,
-a 20-minute lease expires and the next five-minute scheduler marks it failed with
-`INTERRUPTED`; it is not automatically replayed. Review its effects before starting
-a new run. Finance pages retain their existing retry and checkpoint behavior.
+context atomically with state changes. When a maintenance job leaves items
+unfinished, the run's details say why: counts by outcome and reason under
+**Left unfinished**, and one log line per item with its context, such as the
+retained records that keep an account from being purged and when their
+deleted organization's purge removes them. Start there before querying D1.
+Provider cursors remain internal handler state. Failed maintenance can have
+partial effects. If its execution disappears, a 20-minute lease expires and the
+next five-minute scheduler marks it failed with `INTERRUPTED`; it is not
+automatically replayed. Review its effects before starting a new run. Finance
+pages retain their existing retry and checkpoint behavior.
 
 Maintenance schedules live in D1 (`job_schedules`), not in Wrangler: root
 admins edit them at **Root Admin → Jobs**, and each tier follows its own. A

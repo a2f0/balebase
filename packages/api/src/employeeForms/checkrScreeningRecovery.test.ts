@@ -14,6 +14,7 @@ import {
   requestedScreening,
   submitScreening,
 } from "../testing/employeeFormFixture";
+import { testRun } from "../testing/jobRun";
 import { recoverCheckrAttempt } from "./checkrScreening";
 import { refreshActiveCheckrScreenings } from "./checkrSync";
 
@@ -366,7 +367,7 @@ describe("Checkr screening recovery", () => {
         .run(abandoned);
       await refreshActiveCheckrScreenings(
         fixture.bindings,
-        crypto.randomUUID(),
+        testRun(crypto.randomUUID()),
       );
       expect(
         fixture.database
@@ -474,7 +475,10 @@ describe("Checkr screening recovery", () => {
       for (let run = 0; run < 2; run += 1) {
         attempted.push([]);
         await expect(
-          refreshActiveCheckrScreenings(fixture.bindings, crypto.randomUUID()),
+          refreshActiveCheckrScreenings(
+            fixture.bindings,
+            testRun(crypto.randomUUID()),
+          ),
         ).rejects.toThrow();
       }
       expect(attempted[0]).toHaveLength(24);

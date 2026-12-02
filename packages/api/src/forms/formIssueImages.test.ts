@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { JobItemReport } from "../jobs/jobItems";
 import { purgeDeletedObjects } from "../library/deletedObjectCleanup";
 import {
   createFixture,
@@ -320,7 +321,13 @@ describe("form issue images", () => {
       deletion_pending: 1,
       upload_token: null,
     });
-    expect(await purgePendingFormIssueImages(fixture.bindings, now)).toBe(1);
+    expect(
+      await purgePendingFormIssueImages(
+        fixture.bindings,
+        new JobItemReport(),
+        now,
+      ),
+    ).toBe(1);
     expect(fixture.stored.size).toBe(0);
     expect(
       fixture.database
@@ -447,7 +454,11 @@ describe("form issue images", () => {
       deletedBefore: "9999-12-31T23:59:59.999Z",
     };
     await expect(
-      purgeDeletedObjects(fixture.bindings, eligibleCutoffs),
+      purgeDeletedObjects(
+        fixture.bindings,
+        new JobItemReport(),
+        eligibleCutoffs,
+      ),
     ).rejects.toThrow("Transient R2 delete failure");
     expect(
       fixture.database
@@ -459,9 +470,13 @@ describe("form issue images", () => {
     ).toEqual({ cleanup_token: expect.any(String) });
     expect(fixture.stored.has("purged/image")).toBe(true);
 
-    expect(await purgeDeletedObjects(fixture.bindings, eligibleCutoffs)).toBe(
-      1,
-    );
+    expect(
+      await purgeDeletedObjects(
+        fixture.bindings,
+        new JobItemReport(),
+        eligibleCutoffs,
+      ),
+    ).toBe(1);
     expect(fixture.stored.has("purged/image")).toBe(false);
     expect(
       fixture.database
@@ -492,7 +507,9 @@ describe("form issue images", () => {
       .query(`DELETE FROM organization WHERE id = 'org_user-1'`)
       .run();
 
-    expect(await purgeDeletedObjects(fixture.bindings)).toBe(0);
+    expect(
+      await purgeDeletedObjects(fixture.bindings, new JobItemReport()),
+    ).toBe(0);
     expect(
       fixture.database
         .query(
@@ -504,7 +521,7 @@ describe("form issue images", () => {
     // Model the request finishing its R2 write and crashing before activation.
     fixture.stored.set("raced/image", Uint8Array.from([1, 2, 3]));
     expect(
-      await purgeDeletedObjects(fixture.bindings, {
+      await purgeDeletedObjects(fixture.bindings, new JobItemReport(), {
         abandonedClaimedBefore: "9999-12-31T23:59:59.999Z",
         deletedBefore: "9999-12-31T23:59:59.999Z",
       }),
@@ -668,7 +685,12 @@ describe("form issue images", () => {
            WHERE filename = 'lease-protected.png'`,
         )
         .run();
-      expect(await purgePendingFormIssueImages(fixture.bindings)).toBe(0);
+      expect(
+        await purgePendingFormIssueImages(
+          fixture.bindings,
+          new JobItemReport(),
+        ),
+      ).toBe(0);
       expect(
         fixture.database
           .query(
@@ -713,6 +735,7 @@ describe("form issue images", () => {
       expect(
         await purgePendingFormIssueImages(
           fixture.bindings,
+          new JobItemReport(),
           "9999-12-31T23:59:59.999Z",
           "9999-12-31T23:59:59.999Z",
         ),
@@ -754,7 +777,9 @@ describe("form issue images", () => {
         )
         .get(),
     ).toEqual({ count: 1 });
-    expect(await purgePendingFormIssueImages(fixture.bindings)).toBe(0);
+    expect(
+      await purgePendingFormIssueImages(fixture.bindings, new JobItemReport()),
+    ).toBe(0);
     fixture.hooks.before(
       "SET cleanup_token = ?",
       ({ values }) => {
@@ -777,6 +802,7 @@ describe("form issue images", () => {
     expect(
       await purgePendingFormIssueImages(
         fixture.bindings,
+        new JobItemReport(),
         "9999-12-31T23:59:59.999Z",
       ),
     ).toBe(0);
@@ -798,6 +824,7 @@ describe("form issue images", () => {
     expect(
       await purgePendingFormIssueImages(
         fixture.bindings,
+        new JobItemReport(),
         "9999-12-31T23:59:59.999Z",
       ),
     ).toBe(1);
@@ -974,10 +1001,13 @@ describe("form issue images", () => {
     const replacementImageBody =
       (await replacementImage.json()) as IssueImageResponse;
     expect(fixture.stored.size).toBe(2);
-    expect(await purgePendingFormIssueImages(fixture.bindings)).toBe(0);
+    expect(
+      await purgePendingFormIssueImages(fixture.bindings, new JobItemReport()),
+    ).toBe(0);
     expect(
       await purgePendingFormIssueImages(
         fixture.bindings,
+        new JobItemReport(),
         "9999-12-31T23:59:59.999Z",
       ),
     ).toBe(1);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { JobItemReport } from "../jobs/jobItems";
 import { purgeDeletedObjects } from "../library/deletedObjectCleanup";
 import {
   createFixture,
@@ -543,7 +544,7 @@ describe("employee forms", () => {
         .get(),
     ).toEqual({ count: 1 });
     fixture.storageState.failDelete = false;
-    await purgeDeletedObjects(fixture.bindings, {
+    await purgeDeletedObjects(fixture.bindings, new JobItemReport(), {
       abandonedClaimedBefore: new Date(Date.now() + 60_000).toISOString(),
       deletedBefore: new Date(Date.now() + 60_000).toISOString(),
     });

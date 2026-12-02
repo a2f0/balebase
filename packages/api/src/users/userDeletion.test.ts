@@ -1,4 +1,5 @@
 import { expect, it } from "bun:test";
+import { testRun } from "../testing/jobRun";
 import { fixture, now, origin, post } from "../testing/maintenanceFixture";
 import { purgeRequestedUsers } from "./userDeletion";
 
@@ -14,10 +15,31 @@ it("only purges requested, aged accounts without active memberships or protected
     INSERT INTO member (id, organizationId, userId, role, createdAt) VALUES ('m', 'active', 'member', 'owner', '2026-01-01');
     INSERT INTO session (id, expiresAt, token, createdAt, updatedAt, userId) VALUES ('session', '2027-01-01', 'token', '2026-01-01', '2026-01-01', 'eligible');
     INSERT INTO account (id, issuer, accountId, providerId, userId, createdAt, updatedAt) VALUES ('account', 'credential', 'eligible', 'credential', 'eligible', '2026-01-01', '2026-01-01');`);
-  expect(await purgeRequestedUsers(f.bindings, "run-1", now)).toEqual({
+  const run = testRun("run-1");
+  expect(await purgeRequestedUsers(f.bindings, run, now)).toEqual({
     purged: 1,
     blocked: 3,
   });
+  expect(run.report.items).toEqual([
+    {
+      context: { role: "user, admin" },
+      outcome: "blocked",
+      reason: "protectedAccount",
+      subject: { id: "admin", type: "user" },
+    },
+    {
+      context: { organizations: [{ id: "active", role: "owner" }] },
+      outcome: "blocked",
+      reason: "activeOrganizationMember",
+      subject: { id: "member", type: "user" },
+    },
+    {
+      context: { role: "user" },
+      outcome: "blocked",
+      reason: "protectedAccount",
+      subject: { id: "system:protected", type: "user" },
+    },
+  ]);
   expect(
     f.database.query("SELECT id FROM user WHERE id = 'eligible'").get(),
   ).toBeNull();
@@ -59,11 +81,18 @@ it("preserves retained references and rotates blocked users so later requests ca
       .run(`blocked-${i}`);
   }
   f.insertUser("later", "2026-08-01");
-  expect(await purgeRequestedUsers(f.bindings, "run-1", now)).toEqual({
+  const run = testRun("run-1");
+  expect(await purgeRequestedUsers(f.bindings, run, now)).toEqual({
     purged: 0,
     blocked: 25,
   });
-  expect(await purgeRequestedUsers(f.bindings, "run-1", now)).toEqual({
+  // The test's own table is not a schema column the purge reads.
+  expect(run.report.items[0]).toEqual({
+    outcome: "blocked",
+    reason: "retainedRecords",
+    subject: { id: "blocked-0", type: "user" },
+  });
+  expect(await purgeRequestedUsers(f.bindings, testRun("run-1"), now)).toEqual({
     purged: 1,
     blocked: 24,
   });
@@ -90,10 +119,22 @@ it("preserves former members referenced by retained contracts and their audit ev
       (id, contract_id, actor_user_id, type, created_at)
     VALUES ('retained-event', 'retained-contract', 'event-actor', 'voided', '2026-01-01');
   `);
-  expect(await purgeRequestedUsers(f.bindings, "run-1", now)).toEqual({
+  const run = testRun("run-1");
+  expect(await purgeRequestedUsers(f.bindings, run, now)).toEqual({
     purged: 1,
     blocked: 3,
   });
+  expect(
+    run.report.items.map(({ context, reason, subject }) => [
+      subject.id,
+      reason,
+      context,
+    ]),
+  ).toEqual([
+    ["creator", "contractAttribution", { contractEvents: 0, contracts: 1 }],
+    ["event-actor", "contractAttribution", { contractEvents: 1, contracts: 0 }],
+    ["sender", "contractAttribution", { contractEvents: 0, contracts: 1 }],
+  ]);
   expect(
     f.database.query("SELECT created_by, sent_by FROM contracts").get(),
   ).toEqual({ created_by: "creator", sent_by: "sender" });
@@ -113,16 +154,27 @@ it.each([
   {
     name: "cancels deletion",
     sql: "DELETE FROM user_deletion_requests WHERE user_id = 'eligible'",
+    item: { outcome: "skipped", reason: "deletionCanceled" },
   },
   {
     name: "cancels and requests deletion again",
     sql: `DELETE FROM user_deletion_requests WHERE user_id = 'eligible';
       INSERT INTO user_deletion_requests (user_id, requested_at)
       VALUES ('eligible', '${now.toISOString()}')`,
+    item: {
+      context: { requestedAt: now.toISOString() },
+      outcome: "skipped",
+      reason: "noLongerEligible",
+    },
   },
   {
     name: "gains admin access",
     sql: "UPDATE user SET role = 'user, admin' WHERE id = 'eligible'",
+    item: {
+      context: { role: "user, admin" },
+      outcome: "blocked",
+      reason: "protectedAccount",
+    },
   },
   {
     name: "joins an active organization",
@@ -130,10 +182,15 @@ it.each([
       VALUES ('active', 'Active', 'active', '2026-01-01');
       INSERT INTO member (id, organizationId, userId, role, createdAt)
       VALUES ('membership', 'active', 'eligible', 'member', '2026-01-01')`,
+    item: {
+      context: { organizations: [{ id: "active", role: "member" }] },
+      outcome: "blocked",
+      reason: "activeOrganizationMember",
+    },
   },
 ])(
-  "preserves a selected account that $name before deletion",
-  async ({ sql }) => {
+  "preserves a selected account that $name before deletion, with why",
+  async ({ item, sql }) => {
     const f = fixture();
     f.insertUser("eligible", "2026-08-01");
     let interleaved = false;
@@ -148,10 +205,14 @@ it.each([
       f.database.exec(sql);
       interleaved = true;
     });
-    expect(await purgeRequestedUsers(f.bindings, "run-1", now)).toEqual({
+    const run = testRun("run-1");
+    expect(await purgeRequestedUsers(f.bindings, run, now)).toEqual({
       purged: 0,
       blocked: 1,
     });
+    expect(run.report.items).toEqual([
+      { ...item, subject: { id: "eligible", type: "user" } },
+    ]);
     expect(interleaved).toBe(true);
     expect(
       f.database.query("SELECT id FROM user WHERE id = 'eligible'").get(),
@@ -287,7 +348,7 @@ it("records a user's own request once and permits cancellation", async () => {
     ).status,
   ).toBe(200);
   expect(events()).toHaveLength(2);
-  expect(await purgeRequestedUsers(f.bindings, "run-1", now)).toEqual({
+  expect(await purgeRequestedUsers(f.bindings, testRun("run-1"), now)).toEqual({
     purged: 0,
     blocked: 0,
   });

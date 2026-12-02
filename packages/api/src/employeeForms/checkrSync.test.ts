@@ -10,6 +10,7 @@ import {
   requestedScreening,
   withoutCheckrKey,
 } from "../testing/employeeFormFixture";
+import { testRun } from "../testing/jobRun";
 import { verifyCheckrWebhook } from "./checkr";
 import { refreshActiveCheckrScreenings } from "./checkrSync";
 
@@ -316,7 +317,7 @@ describe("Checkr sync", () => {
       expect(
         await refreshActiveCheckrScreenings(
           fixture.bindings,
-          crypto.randomUUID(),
+          testRun(crypto.randomUUID()),
         ),
       ).toEqual({
         notifications: {
@@ -369,7 +370,7 @@ describe("Checkr sync", () => {
       expect(
         await refreshActiveCheckrScreenings(
           withoutCheckrKey(fixture.bindings),
-          crypto.randomUUID(),
+          testRun(crypto.randomUUID()),
         ),
       ).toEqual({
         refreshed: 0,
@@ -383,7 +384,10 @@ describe("Checkr sync", () => {
       });
       expect(checkr.calls).toEqual([]);
       await expect(
-        refreshActiveCheckrScreenings(fixture.bindings, crypto.randomUUID()),
+        refreshActiveCheckrScreenings(
+          fixture.bindings,
+          testRun(crypto.randomUUID()),
+        ),
       ).rejects.toThrow("Could not refresh 1 Checkr screening(s).");
       expect(checkr.calls.map(({ url }) => url).toSorted()).toEqual([
         "/reports/report-1",
@@ -422,7 +426,10 @@ describe("Checkr sync", () => {
       for (let run = 0; run < 2; run += 1) {
         attempted.push([]);
         await expect(
-          refreshActiveCheckrScreenings(fixture.bindings, crypto.randomUUID()),
+          refreshActiveCheckrScreenings(
+            fixture.bindings,
+            testRun(crypto.randomUUID()),
+          ),
         ).rejects.toThrow("Could not refresh 24 Checkr screening(s).");
       }
       expect(attempted[0]).toHaveLength(24);
@@ -514,7 +521,7 @@ describe("Checkr sync", () => {
       expect(
         await refreshActiveCheckrScreenings(
           conflicted.bindings,
-          crypto.randomUUID(),
+          testRun(crypto.randomUUID()),
         ),
       ).toEqual({
         notifications: {

@@ -8,6 +8,7 @@ import {
   requestedScreening,
   withoutCheckrKey,
 } from "../testing/employeeFormFixture";
+import { testRun } from "../testing/jobRun";
 import { refreshActiveCheckrScreenings } from "./checkrSync";
 import { sendPendingScreeningNotifications } from "./screeningNotifications";
 
@@ -85,12 +86,12 @@ describe("screening notifications", () => {
       );
       await refreshActiveCheckrScreenings(
         fixture.bindings,
-        crypto.randomUUID(),
+        testRun(crypto.randomUUID()),
       );
       expect(fixture.emails).toHaveLength(1);
       await refreshActiveCheckrScreenings(
         fixture.bindings,
-        crypto.randomUUID(),
+        testRun(crypto.randomUUID()),
       );
       expect(fixture.emails).toHaveLength(1);
     } finally {
@@ -147,7 +148,7 @@ describe("screening notifications", () => {
     expect(
       await refreshActiveCheckrScreenings(
         fixture.bindings,
-        crypto.randomUUID(),
+        testRun(crypto.randomUUID()),
       ),
     ).toEqual({
       refreshed: 0,
@@ -163,7 +164,7 @@ describe("screening notifications", () => {
     expect(
       await refreshActiveCheckrScreenings(
         withoutCheckrKey(fixture.bindings),
-        crypto.randomUUID(),
+        testRun(crypto.randomUUID()),
       ),
     ).toEqual({
       refreshed: 0,

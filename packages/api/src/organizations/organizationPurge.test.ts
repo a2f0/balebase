@@ -1,5 +1,7 @@
 import { expect, it, spyOn } from "bun:test";
+import { JobItemReport } from "../jobs/jobItems";
 import { purgeDeletedObjects } from "../library/deletedObjectCleanup";
+import { testRun } from "../testing/jobRun";
 import { fixture, now, post } from "../testing/maintenanceFixture";
 import { purgeDeletedOrganizations } from "./organizationPurge";
 
@@ -26,11 +28,25 @@ it("purges only organizations past 30 days and honors a restore or renewed delet
       "UPDATE organization SET deletedAt = '2026-09-28' WHERE id = 'renewed'",
     );
   });
-  expect(await purgeDeletedOrganizations(f.bindings, "run-1", now)).toEqual({
+  const run = testRun("run-1");
+  expect(await purgeDeletedOrganizations(f.bindings, run, now)).toEqual({
     purged: 2,
     skipped: 2,
     failed: 0,
   });
+  expect(run.report.items).toEqual([
+    {
+      context: { deletedAt: "2026-09-28" },
+      outcome: "skipped",
+      reason: "noLongerEligible",
+      subject: { id: "renewed", type: "organization" },
+    },
+    {
+      outcome: "skipped",
+      reason: "restored",
+      subject: { id: "restored", type: "organization" },
+    },
+  ]);
   expect(
     f.database.query("SELECT id FROM organization ORDER BY id").all(),
   ).toEqual(
@@ -38,7 +54,9 @@ it("purges only organizations past 30 days and honors a restore or renewed delet
       id,
     })),
   );
-  expect(await purgeDeletedOrganizations(f.bindings, "run-1", now)).toEqual({
+  expect(
+    await purgeDeletedOrganizations(f.bindings, testRun("run-1"), now),
+  ).toEqual({
     purged: 0,
     skipped: 0,
     failed: 0,
@@ -55,7 +73,9 @@ it("bounds organization purges to 25 and makes progress across repeated runs", a
     const id = `org-${String(i).padStart(2, "0")}`;
     insert.run(id, id, id);
   }
-  expect(await purgeDeletedOrganizations(f.bindings, "run-1", now)).toEqual({
+  expect(
+    await purgeDeletedOrganizations(f.bindings, testRun("run-1"), now),
+  ).toEqual({
     purged: 25,
     skipped: 0,
     failed: 0,
@@ -63,12 +83,16 @@ it("bounds organization purges to 25 and makes progress across repeated runs", a
   expect(
     f.database.query("SELECT id FROM organization ORDER BY id").all(),
   ).toEqual(Array.from({ length: 5 }, (_, i) => ({ id: `org-${i + 25}` })));
-  expect(await purgeDeletedOrganizations(f.bindings, "run-1", now)).toEqual({
+  expect(
+    await purgeDeletedOrganizations(f.bindings, testRun("run-1"), now),
+  ).toEqual({
     purged: 5,
     skipped: 0,
     failed: 0,
   });
-  expect(await purgeDeletedOrganizations(f.bindings, "run-1", now)).toEqual({
+  expect(
+    await purgeDeletedOrganizations(f.bindings, testRun("run-1"), now),
+  ).toEqual({
     purged: 0,
     skipped: 0,
     failed: 0,
@@ -192,7 +216,7 @@ it("queues a confirmed organization purge, cascades records, and retains every k
     keys.map((object_key) => ({ object_key, organization_id: "purge" })),
   );
   expect(f.deletedKeys).toEqual([]);
-  expect(await purgeDeletedObjects(f.bindings)).toBe(0);
+  expect(await purgeDeletedObjects(f.bindings, new JobItemReport())).toBe(0);
   const cutoffs = {
     deletedBefore: "9999-12-31",
     abandonedClaimedBefore: "9999-12-31",
@@ -200,18 +224,24 @@ it("queues a confirmed organization purge, cascades records, and retains every k
   const deletion = spyOn(f.bindings.STORAGE, "delete").mockRejectedValue(
     new Error("Storage unavailable"),
   );
-  await expect(purgeDeletedObjects(f.bindings, cutoffs)).rejects.toThrow(
-    "Storage unavailable",
-  );
+  const failed = new JobItemReport();
+  await expect(
+    purgeDeletedObjects(f.bindings, failed, cutoffs),
+  ).rejects.toThrow("Storage unavailable");
   deletion.mockRestore();
+  expect(failed.counts()).toEqual({ "failed.unexpectedError": 9 });
   expect(
     f.database
       .query("SELECT count(*) AS count FROM deleted_object_cleanup")
       .get(),
   ).toEqual({ count: 9 });
-  expect(await purgeDeletedObjects(f.bindings, cutoffs)).toBe(9);
+  expect(
+    await purgeDeletedObjects(f.bindings, new JobItemReport(), cutoffs),
+  ).toBe(9);
   expect(f.deletedKeys.sort()).toEqual(keys);
-  expect(await purgeDeletedObjects(f.bindings, cutoffs)).toBe(0);
+  expect(
+    await purgeDeletedObjects(f.bindings, new JobItemReport(), cutoffs),
+  ).toBe(0);
 });
 
 it("removes job history with its bank connection and with a purged organization", async () => {
@@ -254,7 +284,9 @@ it("removes job history with its bank connection and with a purged organization"
     logs: live.map((run_id) => ({ run_id })),
   });
 
-  expect(await purgeDeletedOrganizations(f.bindings, "run-1", now)).toEqual({
+  expect(
+    await purgeDeletedOrganizations(f.bindings, testRun("run-1"), now),
+  ).toEqual({
     purged: 1,
     skipped: 0,
     failed: 0,
@@ -341,7 +373,9 @@ it("isolates failing organizations, retains partial counters, and rotates the ba
       organizationId: "org-24",
     });
     f.database.exec("DROP TRIGGER reject_selected_purges");
-    expect(await purgeDeletedOrganizations(f.bindings, "run-1", now)).toEqual({
+    expect(
+      await purgeDeletedOrganizations(f.bindings, testRun("run-1"), now),
+    ).toEqual({
       purged: 24,
       skipped: 0,
       failed: 0,

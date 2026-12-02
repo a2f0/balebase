@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { PDFDocument } from "pdf-lib";
+import { JobItemReport } from "../jobs/jobItems";
 import { purgeDeletedObjects } from "../library/deletedObjectCleanup";
 import {
   type Contract,
@@ -393,17 +394,22 @@ describe("contracts", () => {
     expect(
       await sendContractReminders(
         fixture.bindings,
+        new JobItemReport(),
         new Date(sentAt + 86_400_000),
       ),
     ).toBe(0);
     const later = new Date(sentAt + 2 * 86_400_000 + 3_600_000);
-    expect(await sendContractReminders(fixture.bindings, later)).toBe(2);
+    expect(
+      await sendContractReminders(fixture.bindings, new JobItemReport(), later),
+    ).toBe(2);
     expect(fixture.emails.map(({ subject }) => subject)).toEqual([
       "Reminder: please sign “Services agreement”",
       "Reminder: please sign “Services agreement”",
     ]);
     expect(tokenFrom(fixture.emails[0])).toBe(samToken);
-    expect(await sendContractReminders(fixture.bindings, later)).toBe(0);
+    expect(
+      await sendContractReminders(fixture.bindings, new JobItemReport(), later),
+    ).toBe(0);
 
     fixture.emails.length = 0;
     const throttled = await fixture.json<{ error: string }>(
@@ -428,6 +434,7 @@ describe("contracts", () => {
     expect(
       await sendContractReminders(
         fixture.bindings,
+        new JobItemReport(),
         new Date(sentAt + 30 * 86_400_000),
       ),
     ).toBe(0);
@@ -447,19 +454,52 @@ describe("contracts", () => {
     );
     expect(signed.body).toEqual({ completed: false, status: "signed" });
     const hour = (count: number) => new Date(Date.now() + count * 3_600_000);
-    expect(await resumeStalledContracts(fixture.bindings, hour(0))).toBe(0);
+    const failed = new JobItemReport();
+    expect(
+      await resumeStalledContracts(fixture.bindings, failed, hour(0)),
+    ).toBe(0);
     expect(await statusOf(fixture, id)).toBe("sent");
+    expect(failed.items).toEqual([
+      {
+        context: { attempt: 1, maxAttempts: 5 },
+        outcome: "failed",
+        reason: "unexpectedError",
+        subject: { id, type: "contract" },
+      },
+    ]);
     // An attempt is leased, so an overlapping run leaves it alone.
-    expect(await resumeStalledContracts(fixture.bindings, hour(0))).toBe(0);
+    const overlapping = new JobItemReport();
+    expect(
+      await resumeStalledContracts(fixture.bindings, overlapping, hour(0)),
+    ).toBe(0);
+    expect(overlapping.items).toEqual([
+      {
+        outcome: "skipped",
+        reason: "claimedElsewhere",
+        subject: { id, type: "contract" },
+      },
+    ]);
 
     fixture.storage.failWrites = false;
-    expect(await resumeStalledContracts(fixture.bindings, hour(1))).toBe(1);
+    expect(
+      await resumeStalledContracts(
+        fixture.bindings,
+        new JobItemReport(),
+        hour(1),
+      ),
+    ).toBe(1);
     expect(await statusOf(fixture, id)).toBe("completed");
     expect(fixture.emails.map(({ to }) => to.email)).toEqual([
       "sam@example.com",
       "owner@example.com",
     ]);
-    expect(await resumeStalledContracts(fixture.bindings, hour(2))).toBe(0);
+    expect(
+      await resumeStalledContracts(
+        fixture.bindings,
+        new JobItemReport(),
+        hour(2),
+      ),
+    ).toBe(0);
   });
 
   it("gives up on a contract that keeps failing to complete", async () => {
@@ -475,6 +515,7 @@ describe("contracts", () => {
     for (let hour = 1; hour <= 7; hour++) {
       await resumeStalledContracts(
         fixture.bindings,
+        new JobItemReport(),
         new Date(Date.now() + hour * 3_600_000),
       );
     }
@@ -548,7 +589,7 @@ describe("contracts", () => {
         .all(),
     ).toEqual([{ object_key: lostKey }]);
     const later = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-    await purgeDeletedObjects(fixture.bindings, {
+    await purgeDeletedObjects(fixture.bindings, new JobItemReport(), {
       abandonedClaimedBefore: later,
       deletedBefore: later,
     });
@@ -636,6 +677,7 @@ describe("contracts", () => {
     expect(
       await sendContractReminders(
         fixture.bindings,
+        new JobItemReport(),
         new Date(Date.now() + 30 * 86_400_000),
       ),
     ).toBe(0);

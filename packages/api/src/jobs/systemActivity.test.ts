@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { purgeExpiredFreeFormRuns } from "../billing/billingRetention";
 import { purgeDiscardedFormTemplates } from "../forms/discardedTemplatePurge";
 import { purgeTrashedEmails } from "../inbox/trashedEmailPurge";
+import { JobItemReport } from "../jobs/jobItems";
 import { purgeDeletedObjects } from "../library/deletedObjectCleanup";
 import { purgeDeletedOrganizations } from "../organizations/organizationPurge";
 import { findActivity } from "../shared/activity";
@@ -9,6 +10,7 @@ import {
   maintenanceActor,
   systemActivityStatement,
 } from "../shared/systemActivity";
+import { testRun } from "../testing/jobRun";
 import { fixture, now, post } from "../testing/maintenanceFixture";
 import { seedProject, seedUser } from "../testing/seed";
 import { purgeRequestedUsers } from "../users/userDeletion";
@@ -264,7 +266,9 @@ describe("account and organization purges", () => {
     });
     f.database.exec(`INSERT INTO organization (id, name, slug, createdAt) VALUES ('active', 'Active', 'active', '2026-01-01');
       INSERT INTO member (id, organizationId, userId, role, createdAt) VALUES ('m', 'active', 'kept', 'owner', '2026-01-01')`);
-    expect(await purgeRequestedUsers(f.bindings, "run-1", now)).toEqual({
+    expect(
+      await purgeRequestedUsers(f.bindings, testRun("run-1"), now),
+    ).toEqual({
       purged: 0,
       blocked: 2,
     });
@@ -274,7 +278,7 @@ describe("account and organization purges", () => {
     failing.insertUser("eligible", "2026-08-01");
     failHistory(failing);
     await expect(
-      purgeRequestedUsers(failing.bindings, "run-1", now),
+      purgeRequestedUsers(failing.bindings, testRun("run-1"), now),
     ).rejects.toThrow("history unavailable");
     expect(
       failing.database.query("SELECT id FROM user WHERE id = 'eligible'").get(),
@@ -306,7 +310,9 @@ describe("account and organization purges", () => {
         "UPDATE organization SET deletedAt = NULL WHERE id = 'restored'",
       );
     });
-    expect(await purgeDeletedOrganizations(f.bindings, "run-9", now)).toEqual({
+    expect(
+      await purgeDeletedOrganizations(f.bindings, testRun("run-9"), now),
+    ).toEqual({
       purged: 2,
       skipped: 1,
       failed: 0,
@@ -354,7 +360,7 @@ describe("account and organization purges", () => {
     insertOrganization(failing, "kept", "2026-08-01");
     failHistory(failing);
     await expect(
-      purgeDeletedOrganizations(failing.bindings, "run-1", now),
+      purgeDeletedOrganizations(failing.bindings, testRun("run-1"), now),
     ).rejects.toThrow();
     expect(failing.database.query("SELECT id FROM organization").all()).toEqual(
       [{ id: "kept" }],
@@ -395,7 +401,7 @@ describe("Free-plan retention", () => {
     form("other-old", "other", "2026-06-02");
     form("paid-old", "paid", "2026-06-01");
     expect(
-      await purgeExpiredFreeFormRuns(bindings, "run-r", "2026-07-27"),
+      await purgeExpiredFreeFormRuns(bindings, testRun("run-r"), "2026-07-27"),
     ).toBe(102);
     const purged = events(f, "organization.form_runs_purged");
     expect(
@@ -432,7 +438,7 @@ describe("Free-plan retention", () => {
       ],
     ]);
     expect(
-      await purgeExpiredFreeFormRuns(bindings, "run-s", "2026-07-27"),
+      await purgeExpiredFreeFormRuns(bindings, testRun("run-s"), "2026-07-27"),
     ).toBe(0);
     expect(events(f, "organization.form_runs_purged")).toHaveLength(3);
   });
@@ -442,7 +448,7 @@ describe("Free-plan retention", () => {
     form("free-old", "free", "2026-06-01");
     failHistory(f);
     await expect(
-      purgeExpiredFreeFormRuns(bindings, "run-r", "2026-07-27"),
+      purgeExpiredFreeFormRuns(bindings, testRun("run-r"), "2026-07-27"),
     ).rejects.toThrow("history unavailable");
     expect(f.database.query("SELECT id FROM forms").all()).toEqual([
       { id: "free-old" },
@@ -502,9 +508,9 @@ describe("discarded global template purge", () => {
   it("records the removal on each project that had the template, by the job", async () => {
     const f = templateFixture();
     const when = new Date("2026-10-30T12:00:00.000Z");
-    expect(await purgeDiscardedFormTemplates(f.bindings, "run-f", when)).toBe(
-      1,
-    );
+    expect(
+      await purgeDiscardedFormTemplates(f.bindings, testRun("run-f"), when),
+    ).toBe(1);
     const removed = events(f, "project.template_disabled");
     expect(
       removed.map(({ organization_id, root_id, root_label, details }) => [
@@ -540,14 +546,18 @@ describe("discarded global template purge", () => {
       VALUES ('purged-v4', 'purged', 4, 'Safety v1', '', '{}', 'published', 'root', '2026-10-01');
       UPDATE form_template_families SET current_version = 4 WHERE id = 'purged'`);
     expect(
-      await purgeDiscardedFormTemplates(restored.bindings, "run-f", when),
+      await purgeDiscardedFormTemplates(
+        restored.bindings,
+        testRun("run-f"),
+        when,
+      ),
     ).toBe(0);
     expect(events(restored, "project.template_disabled")).toEqual([]);
 
     const failing = templateFixture();
     failHistory(failing);
     await expect(
-      purgeDiscardedFormTemplates(failing.bindings, "run-f", when),
+      purgeDiscardedFormTemplates(failing.bindings, testRun("run-f"), when),
     ).rejects.toThrow("history unavailable");
     expect(
       failing.database
@@ -629,7 +639,7 @@ describe("trashed email purge", () => {
       },
     ]);
     expect(f.deletedKeys).toEqual([]);
-    await purgeDeletedObjects(f.bindings, {
+    await purgeDeletedObjects(f.bindings, new JobItemReport(), {
       abandonedClaimedBefore: "2100-01-01",
       deletedBefore: "2100-01-01",
     });
@@ -646,12 +656,12 @@ describe("trashed email purge", () => {
     f.database.exec(
       "UPDATE inbound_emails SET deleted_at = NULL WHERE id = 'old'",
     );
-    expect(await purgeTrashedEmails(f.bindings, "run-e", now)).toBe(0);
+    expect(await purgeTrashedEmails(f.bindings, testRun("run-e"), now)).toBe(0);
 
     const failing = emailFixture();
     failHistory(failing);
     await expect(
-      purgeTrashedEmails(failing.bindings, "run-e", now),
+      purgeTrashedEmails(failing.bindings, testRun("run-e"), now),
     ).rejects.toThrow("history unavailable");
     expect(
       failing.database

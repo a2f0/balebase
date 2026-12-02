@@ -1,3 +1,4 @@
+import type { MaintenanceRun } from "../jobs/jobItems";
 import type { ActivityCausation } from "../shared/systemActivity";
 import type { Bindings } from "../types";
 import {
@@ -177,9 +178,13 @@ export async function previewSubscriptionSeatReconciliation(
   };
 }
 
+/**
+ * Verifies the least recently reconciled paid subscriptions against Stripe,
+ * reporting each one that failed by its organization's ID.
+ */
 export async function reconcileSubscriptionSeats(
   environment: SeatEnvironment,
-  runId?: string,
+  run: MaintenanceRun,
 ) {
   const rows = await environment.DB.prepare(
     `SELECT billing.organization_id ${reconcilableSubscriptions}`,
@@ -188,15 +193,19 @@ export async function reconcileSubscriptionSeats(
     .all<{ organization_id: string }>();
   let firstFailure: unknown;
   for (const row of rows.results) {
+    const subject = { id: row.organization_id, type: "subscription" } as const;
+    let failed = false;
     try {
       await syncOrganizationSeats(
         environment,
         row.organization_id,
         true,
-        runId,
+        run.id,
       );
     } catch (cause) {
       firstFailure ??= cause;
+      failed = true;
+      run.report.threw(subject, cause);
     } finally {
       try {
         await environment.DB.prepare(
@@ -207,6 +216,7 @@ export async function reconcileSubscriptionSeats(
           .run();
       } catch (cause) {
         firstFailure ??= cause;
+        if (!failed) run.report.threw(subject, cause);
       }
     }
   }
