@@ -80,6 +80,8 @@ describes.
   employee forms, and billing.
 - [Deployment and maintenance](docs/operations.md): local secrets, Cloudflare
   provisioning, production and staging deploys, and data retention commands.
+- [Unfinished job items](docs/job-items.md): how maintenance runs report what
+  they left unfinished and why, and the reasons each job gives.
 - [Native apps](packages/app-capacitor/README.md): local iOS and Android
   builds, the staging app, and the store release lanes.
 - [Release readiness](docs/readiness.md): store candidate audits and the
