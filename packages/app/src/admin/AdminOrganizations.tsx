@@ -302,7 +302,7 @@ function OrganizationTableRow({
       <td data-label="Organization">
         <div className="adminIdentityText adminOrganization">
           <AppLink
-            className="adminOrganizationName adminOrganizationLink"
+            className="adminOrganizationName adminLink"
             href={adminOrganizationPath(organization.id)}
             onNavigate={onNavigate}
           >

@@ -441,8 +441,8 @@ Some histories are not organization activity:
   ran the script (`actor_kind = 'operator'`, no user ID).
 - `user_deletion_events` records account deletion requests and cancellations.
   Root admins read both, merged and newest first with each actor's snapshot and
-  kind, from **View history** on the Users page
-  (`GET /api/admin/users/:userId/history`).
+  kind, under **History** on the person's page, from **View details** on the
+  Users page (`GET /api/admin/users/:userId/history`).
 - `maintenance_requests` records every manual maintenance request, including
   one that joins an active run and each dry run (`dry_run`), with the
   requester's snapshot. It outlives the 30-day job history and the requester's

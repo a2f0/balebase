@@ -54,12 +54,12 @@
   overflow-wrap: break-word;
 }
 
-.adminOrganizationLink {
+.adminLink {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
-.adminOrganizationLink:hover {
+.adminLink:hover {
   color: var(--color-text-subtle);
 }
 

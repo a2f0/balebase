@@ -1,5 +1,6 @@
 import {
   type AdminUser,
+  type AdminUserOrganization,
   adminUsersRoutes,
 } from "@balebase/validators/adminUsers";
 import { Hono } from "hono";
@@ -86,6 +87,48 @@ adminUsers.get("/:userId/history", async (context) => {
   const history = await listUserHistory(context.env.DB, user.id, query.cursor);
   if (!history) return context.json({ error: "Invalid history cursor." }, 400);
   return respond(context, adminUsersRoutes.history, { ...history, user });
+});
+
+interface UserOrganizationRow extends Omit<AdminUserOrganization, "isDefault"> {
+  isDefault: number;
+}
+
+/** The organizations a person belongs to, leaving out those marked for deletion. */
+adminUsers.get("/:userId/organizations", async (context) => {
+  const userId = context.req.param("userId");
+  const [user, organizations] = await context.env.DB.batch([
+    context.env.DB.prepare(
+      "SELECT id, name, email FROM user WHERE id = ?",
+    ).bind(userId),
+    context.env.DB.prepare(
+      `SELECT organization.id, organization.name, organization.slug,
+              member.role, member.createdAt AS joinedAt,
+              COALESCE(organization.id = user.defaultOrganizationId, 0)
+                AS isDefault,
+              (SELECT COUNT(*) FROM member AS peer
+               WHERE peer.organizationId = organization.id) AS memberCount
+       FROM member
+       JOIN organization ON organization.id = member.organizationId
+       JOIN user ON user.id = member.userId
+       WHERE member.userId = ? AND organization.deletedAt IS NULL
+       ORDER BY isDefault DESC, organization.name COLLATE NOCASE,
+                organization.id`,
+    ).bind(userId),
+  ]);
+  const found = user?.results[0] as
+    | { email: string; id: string; name: string }
+    | undefined;
+  if (!found) return context.json({ error: "User not found." }, 404);
+  if (!organizations) throw new Error("Could not load organizations.");
+  return respond(context, adminUsersRoutes.organizations, {
+    organizations: (organizations.results as UserOrganizationRow[]).map(
+      (organization) => ({
+        ...organization,
+        isDefault: Boolean(organization.isDefault),
+      }),
+    ),
+    user: found,
+  });
 });
 
 adminUsers.post("/:userId/deletion", async (context) => {

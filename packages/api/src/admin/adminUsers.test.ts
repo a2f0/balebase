@@ -4,7 +4,7 @@ import { toD1 } from "../testing/d1";
 import { createTestDatabase } from "../testing/database";
 import { requester } from "../testing/http";
 import { fixture, origin, post } from "../testing/maintenanceFixture";
-import { seedUser } from "../testing/seed";
+import { seedMember, seedOrganization, seedUser } from "../testing/seed";
 import { testApp } from "../testing/session";
 import { purgeRequestedUsers } from "../users/userDeletion";
 import { adminUsers } from "./adminUsers";
@@ -391,4 +391,83 @@ it("refuses a deletion request without the user's email typed in", async () => {
       .query("SELECT COUNT(*) AS count FROM user_deletion_requests")
       .get(),
   ).toEqual({ count: 0 });
+});
+
+it("lists a person's organizations, default first, leaving out those marked for deletion", async () => {
+  const f = fixture();
+  for (const [id, name] of [
+    ["org-b", "bravo"],
+    ["org-a", "Alpha"],
+    ["org-home", "Zulu Home"],
+    ["org-gone", "Gone"],
+    ["org-other", "Other"],
+  ] as const) {
+    seedOrganization(f.database, { id, name, slug: id });
+  }
+  f.database
+    .query("UPDATE organization SET deletedAt = ? WHERE id = 'org-gone'")
+    .run("2026-09-20T00:00:00.000Z");
+  seedUser(f.database, { defaultOrganizationId: "org-home", id: "target" });
+  seedUser(f.database, { id: "peer" });
+  seedMember(f.database, {
+    createdAt: "2026-09-01T00:00:00.000Z",
+    organizationId: "org-b",
+    role: "admin,member",
+    userId: "target",
+  });
+  seedMember(f.database, { organizationId: "org-a", userId: "target" });
+  seedMember(f.database, {
+    organizationId: "org-home",
+    role: "owner",
+    userId: "target",
+  });
+  seedMember(f.database, { organizationId: "org-gone", userId: "target" });
+  seedMember(f.database, { organizationId: "org-b", userId: "peer" });
+  seedMember(f.database, { organizationId: "org-other", userId: "peer" });
+
+  const response = await f.request("/users/target/organizations");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    organizations: [
+      {
+        id: "org-home",
+        isDefault: true,
+        joinedAt: "2026-08-18T12:00:00.000Z",
+        memberCount: 1,
+        name: "Zulu Home",
+        role: "owner",
+        slug: "org-home",
+      },
+      {
+        id: "org-a",
+        isDefault: false,
+        joinedAt: "2026-08-18T12:00:00.000Z",
+        memberCount: 1,
+        name: "Alpha",
+        role: "member",
+        slug: "org-a",
+      },
+      {
+        id: "org-b",
+        isDefault: false,
+        joinedAt: "2026-09-01T00:00:00.000Z",
+        memberCount: 2,
+        name: "bravo",
+        role: "admin,member",
+        slug: "org-b",
+      },
+    ],
+    user: { email: "target@example.com", id: "target", name: "target" },
+  });
+
+  f.insertUser("loner");
+  expect(await (await f.request("/users/loner/organizations")).json()).toEqual({
+    organizations: [],
+    user: { email: "loner@example.com", id: "loner", name: "loner" },
+  });
+  expect((await f.request("/users/missing/organizations")).status).toBe(404);
+  for (const f2 of [fixture("user"), fixture("admin", "impersonator")]) {
+    f2.insertUser("target");
+    expect((await f2.request("/users/target/organizations")).status).toBe(403);
+  }
 });
