@@ -73,14 +73,19 @@ async function pastPageTimeout<T>(load: () => Promise<T>) {
     return 0;
   }) as unknown as typeof setTimeout);
   let loading: Promise<T>;
+  let earlyFailure: { cause: unknown } | undefined;
   try {
     loading = load();
-    // Keep a rejection before the timer assertion from surfacing as unhandled.
-    void loading.catch(() => undefined);
+    // Keep an early rejection from surfacing as unhandled, and rethrow it if
+    // the load failed before scheduling a 60-second timer.
+    void loading.catch((cause: unknown) => {
+      earlyFailure = { cause };
+    });
     await Bun.sleep(0);
   } finally {
     spy.mockRestore();
   }
+  if (due.length === 0 && earlyFailure !== undefined) throw earlyFailure.cause;
   // A load that set none would wait out the test runner instead.
   expect(due.length).toBeGreaterThan(0);
   for (const expire of due.splice(0)) expire();

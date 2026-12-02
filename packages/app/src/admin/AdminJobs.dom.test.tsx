@@ -227,7 +227,8 @@ it("keeps the replayed run read under StrictMode and drops the first", async () 
   expect(signals).toHaveLength(2);
   expect(signals[0]?.aborted).toBe(true);
   expect(signals[1]?.aborted).toBe(false);
-  // Even if the first mount's read answers after abort, the panel ignores it.
+  // Exercises the signal.aborted guard in useRunDetail; runDetailState.test.ts
+  // covers the reducer's request-tag guard.
   await act(async () =>
     responses[0]?.(
       Response.json({

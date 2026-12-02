@@ -206,7 +206,11 @@ describe("API requests", () => {
       "localhost:8787",
       "ftp://api.test",
       "https://api.test?tier=staging",
+      "https://api.test/a?",
+      "https://api.test/a//?",
       "https://api.test#top",
+      "https://api.test/a#",
+      "https://api.test/a//#",
       "https://user:secret@api.test",
     ]) {
       expect(() => new Balebase({ apiBaseUrl })).toThrow(

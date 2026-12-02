@@ -60,7 +60,16 @@ it("sends the key only to API routes, however a proxy reads the path", async () 
 });
 
 it("enforces ApiKeyScope.path shape and decodability", () => {
-  for (const path of ["/", "balebase", "/balebase/"]) {
+  for (const path of [
+    "/",
+    "balebase",
+    "/balebase/",
+    "/balebase/..",
+    "/a/%2e%2e",
+    "/a/./b",
+    "/a?x=1",
+    "/a#frag",
+  ]) {
     expect(() =>
       createApiFetch({
         apiKey: { origin: "https://api.test", path, value: "tlk_test_key" },
@@ -69,7 +78,7 @@ it("enforces ApiKeyScope.path shape and decodability", () => {
         nativeOrigin: undefined,
       }),
     ).toThrow(
-      'ApiKeyScope.path must be empty, or start with "/" with no trailing "/".',
+      'ApiKeyScope.path must be empty, or a canonical path starting with "/" with no trailing "/".',
     );
   }
   expect(() =>

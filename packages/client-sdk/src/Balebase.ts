@@ -106,6 +106,8 @@ export class Balebase {
  * with "localhost:" as its scheme, so the scheme is checked.
  */
 function isApiBase(url: string) {
+  // Reject bare `?` or `#` too: URL parses them with empty search and hash.
+  if (/[?#]/.test(url)) return false;
   try {
     const { hash, password, protocol, search, username } = new URL(url);
     return (
