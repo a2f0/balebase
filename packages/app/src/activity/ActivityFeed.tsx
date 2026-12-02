@@ -123,7 +123,7 @@ function ActivityList({
 }) {
   if (!events.length)
     return (
-      <EmptyState compact icon="layers" title="No activity yet">
+      <EmptyState compact icon="history" title="No activity yet">
         Saved changes will appear here.
       </EmptyState>
     );

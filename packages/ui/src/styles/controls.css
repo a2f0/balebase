@@ -29,13 +29,18 @@
     background-color var(--duration-fast) var(--ease),
     border-color var(--duration-fast) var(--ease),
     color var(--duration-fast) var(--ease),
-    box-shadow var(--duration-fast) var(--ease);
+    box-shadow var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
   user-select: none;
 }
 
 .button:hover:not(:disabled, [aria-disabled="true"]) {
   border-color: var(--button-border-hover);
   background: var(--button-bg-hover);
+}
+
+.button:active:not(.buttonLink, :disabled, [aria-disabled="true"]) {
+  transform: translateY(0.5px);
 }
 
 .button:disabled,
@@ -412,6 +417,12 @@
   .select,
   .textarea {
     font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button:active:not(.buttonLink, :disabled, [aria-disabled="true"]) {
+    transform: none;
   }
 }
 

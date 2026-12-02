@@ -122,6 +122,13 @@ hr {
   white-space: nowrap;
 }
 
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--popover-enter-y, -2px));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --duration: 0ms;

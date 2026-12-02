@@ -63,7 +63,7 @@ function jobMenuItems(
     ...(onViewHistory
       ? [
           {
-            icon: "list" as const,
+            icon: "history" as const,
             id: "history",
             label: "View history",
             onSelect: onViewHistory,

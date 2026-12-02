@@ -288,12 +288,12 @@ a.row:focus-visible {
   --row-radius-bottom: calc(var(--radius-lg) - 1px);
 }
 
-/* A title link or button looks the same, as `buttonLink` does. */
+/* A title link or button reads cleanly at rest and highlights on row hover. */
 .rowTarget {
   max-width: 100%;
   justify-self: start;
-  text-decoration-color: var(--color-border-strong);
-  text-decoration-thickness: 1px;
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease);
 }
 
 /*
@@ -307,7 +307,9 @@ button.rowTarget {
 
 .rowTarget:hover {
   color: var(--color-green-strong);
+  text-decoration: underline;
   text-decoration-color: currentColor;
+  text-decoration-thickness: 1px;
 }
 
 .rowTarget::after {
@@ -807,6 +809,8 @@ button.rowTarget {
   gap: var(--space-0-5);
   padding: 3px;
   overflow-x: auto;
+  scroll-padding-inline: var(--space-2);
+  scrollbar-width: none;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-paper-muted);
@@ -896,6 +900,7 @@ button.rowTarget {
   color: var(--color-text);
   background: var(--color-surface);
   box-shadow: var(--shadow-lg);
+  animation: popover-in var(--duration-fast) var(--ease);
 }
 
 .menuLabel {
@@ -1176,6 +1181,25 @@ button.rowTarget {
 
   .cardFooter {
     padding-inline: var(--space-4);
+  }
+}
+
+@media (max-width: 640px) {
+  .tab {
+    padding-inline: var(--space-2-5);
+  }
+
+  /* Let scrolling header tabs reach the viewport edge instead of clipping at the gutter. */
+  .pageTabs {
+    max-width: none;
+    margin-inline: calc(var(--page-gutter) * -1);
+    padding-inline: var(--page-gutter);
+    scroll-padding-inline: var(--page-gutter);
+  }
+
+  .segmented > button,
+  .segmented > a {
+    padding-inline: var(--space-2-5);
   }
 }
 

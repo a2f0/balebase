@@ -5,12 +5,14 @@ import {
   confirmDialog,
   cx,
   EmptyState,
+  Field,
   Icon,
   LoadingState,
   Page,
   PageBody,
   PageHeader,
   SectionTabs,
+  Select,
   Toast,
   useSectionTabs,
 } from "@balebase/ui/react";
@@ -286,10 +288,8 @@ function InboxView({
         <div className="stack">
           {context.canManage && <InboxRouting copyGate={actions.copyGate} />}
           {messages.mailboxes.length > 0 && (
-            <label className="field">
-              Mailbox
-              <select
-                className="input"
+            <Field className="inboxMailboxField" label="Mailbox">
+              <Select
                 disabled={Boolean(actions.workingId)}
                 value={model.mailbox ?? messages.listedMailbox}
                 onChange={(event) => {
@@ -304,8 +304,8 @@ function InboxView({
                     {box.connected ? "" : " (disconnected)"}
                   </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </Field>
           )}
           <InboxToolbar
             address={messages.inboundAddress}

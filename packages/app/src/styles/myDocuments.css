@@ -59,6 +59,19 @@
   background: var(--color-surface);
 }
 
+.myDocumentTitle {
+  color: var(--color-text);
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease);
+}
+
+.myDocumentTitle:hover {
+  color: var(--color-green-strong);
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1px;
+}
+
 .myDocumentIcon {
   display: grid;
   width: 2.25rem;

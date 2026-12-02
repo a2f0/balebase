@@ -82,7 +82,7 @@ export function OrganizationPaidFeatures({
         Enable paid features
       </label>
       {!canManage && (
-        <p className="muted">
+        <p className="textSm textMuted">
           Only organization owners and admins can change this setting.
         </p>
       )}
