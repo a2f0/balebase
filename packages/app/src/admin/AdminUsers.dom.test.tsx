@@ -329,6 +329,53 @@ it("opens a person's details from the row menu or their name", async () => {
   ]);
 });
 
+it("opens a person's details by clicking anywhere on their row", async () => {
+  respond(async () =>
+    Response.json({ total: 1, users: [user("target@example.com", null)] }),
+  );
+  const navigations: string[] = [];
+  ({ container } = await mount(
+    <AdminUsers
+      onNavigate={(pathname) => navigations.push(pathname)}
+      pathname="/root/users"
+    />,
+  ));
+  const row = container.querySelector("tbody tr");
+  expect(row?.classList.contains("adminRowLink")).toBeTrue();
+  const status = row?.querySelector('[data-label="Status"]');
+  const click = (target: Element | null | undefined, init = {}) =>
+    act(async () => {
+      target?.dispatchEvent(
+        new dom.MouseEvent("click", {
+          bubbles: true,
+          button: 0,
+          cancelable: true,
+          ...init,
+        }) as never,
+      );
+    });
+  await click(status);
+  expect(navigations).toEqual(["/root/users/target%40example.com"]);
+
+  // Modified and secondary clicks, and the row's own controls, do not.
+  await click(status, { metaKey: true });
+  await click(status, { ctrlKey: true });
+  await click(status, { button: 1 });
+  await click(row?.querySelector('[aria-haspopup="menu"]'));
+  expect(document.querySelector('[role="menu"]')).toBeTruthy();
+  expect(navigations).toHaveLength(1);
+
+  // Selecting text in the row, as when copying an email, does not either.
+  const email = row?.querySelector(".adminIdentityDetail");
+  const range = document.createRange();
+  if (email) range.selectNodeContents(email);
+  window.getSelection()?.addRange(range);
+  expect(window.getSelection()?.toString()).toBe("target@example.com");
+  await click(email);
+  window.getSelection()?.removeAllRanges();
+  expect(navigations).toHaveLength(1);
+});
+
 it("links a person without a name by their email", async () => {
   respond(async () =>
     Response.json({
