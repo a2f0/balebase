@@ -31,90 +31,90 @@ import { Transport } from "./transport";
  * built on first access so `withSignal` allocates only the areas a caller uses.
  */
 export class ApiClient extends Transport {
-  readonly #areas = new Map<string, unknown>();
+  readonly #areas = new Map<(transport: Transport) => unknown, unknown>();
 
-  #area<T>(name: string, build: (transport: Transport) => T): T {
-    const existing = this.#areas.get(name);
+  #area<T>(build: (transport: Transport) => T): T {
+    const existing = this.#areas.get(build);
     if (existing !== undefined) return existing as T;
     const created = build(this);
-    this.#areas.set(name, created);
+    this.#areas.set(build, created);
     return created;
   }
 
   get accountSettings() {
-    return this.#area("accountSettings", accountSettingsApi);
+    return this.#area(accountSettingsApi);
   }
   get activity() {
-    return this.#area("activity", activityApi);
+    return this.#area(activityApi);
   }
   get adminFormTemplates() {
-    return this.#area("adminFormTemplates", adminFormTemplatesApi);
+    return this.#area(adminFormTemplatesApi);
   }
   get adminJobs() {
-    return this.#area("adminJobs", adminJobsApi);
+    return this.#area(adminJobsApi);
   }
   get adminOrganizations() {
-    return this.#area("adminOrganizations", adminOrganizationsApi);
+    return this.#area(adminOrganizationsApi);
   }
   get adminUsers() {
-    return this.#area("adminUsers", adminUsersApi);
+    return this.#area(adminUsersApi);
   }
   get apiKeys() {
-    return this.#area("apiKeys", apiKeysApi);
+    return this.#area(apiKeysApi);
   }
   get billing() {
-    return this.#area("billing", billingApi);
+    return this.#area(billingApi);
   }
   get businesses() {
-    return this.#area("businesses", businessesApi);
+    return this.#area(businessesApi);
   }
   get contracts() {
-    return this.#area("contracts", contractsApi);
+    return this.#area(contractsApi);
   }
   get contractTemplates() {
-    return this.#area("contractTemplates", contractTemplatesApi);
+    return this.#area(contractTemplatesApi);
   }
   get employeeForms() {
-    return this.#area("employeeForms", employeeFormsApi);
+    return this.#area(employeeFormsApi);
   }
   get equipment() {
-    return this.#area("equipment", equipmentApi);
+    return this.#area(equipmentApi);
   }
   get finance() {
-    return this.#area("finance", financeApi);
+    return this.#area(financeApi);
   }
   get forms() {
-    return this.#area("forms", formsApi);
+    return this.#area(formsApi);
   }
   get inbox() {
-    return this.#area("inbox", inboxApi);
+    return this.#area(inboxApi);
   }
   get issues() {
-    return this.#area("issues", issuesApi);
+    return this.#area(issuesApi);
   }
   get libraryFolders() {
-    return this.#area("libraryFolders", libraryFoldersApi);
+    return this.#area(libraryFoldersApi);
   }
   get objects() {
-    return this.#area("objects", objectsApi);
+    return this.#area(objectsApi);
   }
   get offline() {
-    return this.#area("offline", offlineApi);
+    return this.#area(offlineApi);
   }
   get organizationGroups() {
-    return this.#area("organizationGroups", organizationGroupsApi);
+    return this.#area(organizationGroupsApi);
   }
   get organizationSettings() {
-    return this.#area("organizationSettings", organizationSettingsApi);
+    return this.#area(organizationSettingsApi);
   }
   get projects() {
-    return this.#area("projects", projectsApi);
+    return this.#area(projectsApi);
   }
   get session() {
-    return this.#area("session", sessionApi);
+    return this.#area(sessionApi);
   }
   get signing() {
-    return this.#area("signing", signingApi);
+    return this.#area(signingApi);
   }
 
   /**
