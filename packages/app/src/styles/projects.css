@@ -1,18 +1,24 @@
-/* Projects: quiet online device sync status strip. */
-.deviceSyncQuiet {
-  display: inline-flex;
+/* Projects: quiet steady-state device sync status strip. */
+.banner.deviceSyncQuiet {
   align-items: center;
   gap: var(--space-2);
   justify-self: start;
+  padding: 0;
+  border: 0;
   color: var(--color-text-subtle);
+  background: transparent;
   font-size: var(--text-sm);
-  line-height: var(--leading-snug);
 }
 
-.deviceSyncDot {
+.banner.deviceSyncQuiet > .icon {
+  display: none;
+}
+
+.banner.deviceSyncQuiet::before {
   width: 0.5rem;
   height: 0.5rem;
   flex: none;
   border-radius: var(--radius-full);
   background: var(--color-green);
+  content: "";
 }

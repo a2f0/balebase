@@ -163,19 +163,16 @@ function NewIssue({
     );
     onNavigate(issuePath(issueId));
   }
+  const backPath = transactionId
+    ? financeTransactionPath(transactionId)
+    : "/issues";
   return (
     <Page narrow>
       <PageHeader
         back={
           <Button
             icon="arrowLeft"
-            onClick={() =>
-              onNavigate(
-                transactionId
-                  ? financeTransactionPath(transactionId)
-                  : "/issues",
-              )
-            }
+            onClick={() => onNavigate(backPath)}
             size="sm"
             variant="ghost"
           >
@@ -185,19 +182,7 @@ function NewIssue({
         eyebrow={transactionId ? "Transaction issue" : "Workspace issue"}
         title="Raise issue"
         description={label}
-        actions={
-          <Button
-            onClick={() =>
-              onNavigate(
-                transactionId
-                  ? financeTransactionPath(transactionId)
-                  : "/issues",
-              )
-            }
-          >
-            Cancel
-          </Button>
-        }
+        actions={<Button onClick={() => onNavigate(backPath)}>Cancel</Button>}
       />
       <PageBody>
         {error ? (
@@ -324,7 +309,7 @@ function IssueDetail({
 }
 
 function IssueDetailEyebrow({ issue }: { issue: Issue | undefined }) {
-  if (!issue) return "Issues";
+  if (!issue) return "Issue";
   return (
     <>
       <span>Issue</span>

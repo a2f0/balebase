@@ -7,7 +7,6 @@ describe("issue badge tones", () => {
     expect(issuePriorityTone("high")).toBe("danger");
     expect(issuePriorityTone("medium")).toBe("warning");
     expect(issuePriorityTone("low")).toBe("neutral");
-    expect(issuePriorityTone("unknown")).toBe("neutral");
   });
 
   it("maps issue statuses consistently", () => {

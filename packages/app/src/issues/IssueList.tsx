@@ -5,13 +5,12 @@ import {
   Button,
   Card,
   EmptyState,
-  Icon,
   LoadingState,
 } from "@balebase/ui/react";
 import { useCallback } from "react";
 import { balebase } from "../balebase";
-import { AppLink } from "../shared/AppLink";
 import { InfiniteScroll } from "../shared/InfiniteScroll";
+import { ListRow } from "../shared/ListRow";
 import { formatLabel } from "../shared/labels";
 import { useCursorPages } from "../shared/useCursorPages";
 import { issuePath } from "../workspace/workspacePaths";
@@ -61,25 +60,15 @@ export function IssueList({
           <Card flush>
             <ul aria-label="Issues" className="rowList">
               {items.map((issue) => (
-                <li className="row rowInteractive issueRow" key={issue.id}>
-                  <span className="iconTile">
-                    <Icon name="issues" size={20} />
-                  </span>
-                  <div className="rowMain">
-                    <AppLink
-                      className="rowTitle rowTarget truncate"
-                      href={issuePath(issue.id)}
-                      onNavigate={onNavigate}
-                    >
-                      {issue.title}
-                    </AppLink>
-                    <span className="rowMeta truncate">
-                      {issue.target.label} ·{" "}
-                      {issue.assignedTo?.name ||
-                        issue.assignedTo?.email ||
-                        "Unassigned"}
-                    </span>
-                  </div>
+                <ListRow
+                  className="issueRow"
+                  icon="issues"
+                  key={issue.id}
+                  meta={`${issue.target.label} · ${issue.assignedTo?.name || issue.assignedTo?.email || "Unassigned"}`}
+                  open={{ href: issuePath(issue.id), onNavigate }}
+                  title={issue.title}
+                  wrap
+                >
                   <div className="cluster issueBadges">
                     <Badge tone={issuePriorityTone(issue.priority)}>
                       {formatLabel(issue.priority)}
@@ -88,7 +77,7 @@ export function IssueList({
                       {formatLabel(issue.status)}
                     </Badge>
                   </div>
-                </li>
+                </ListRow>
               ))}
             </ul>
           </Card>

@@ -29,14 +29,8 @@ export function DeviceSyncStatus() {
       : "Nothing waiting to sync",
     ...(open ? [`${countLabel(open, "form")} in progress on this device`] : []),
   ];
-  if (online && !waiting.length && !unsent && !problems.length && !error) {
-    return (
-      <p className="deviceSyncQuiet">
-        <span aria-hidden="true" className="deviceSyncDot" />
-        <span role="status">{parts.join(" · ")}.</span>
-      </p>
-    );
-  }
+  const quiet =
+    online && !waiting.length && !unsent && !problems.length && !error;
   return (
     <Banner
       actions={
@@ -56,6 +50,7 @@ export function DeviceSyncStatus() {
         )
       }
       announce={false}
+      className={quiet ? "deviceSyncQuiet" : undefined}
       icon={online ? "refresh" : "alert"}
       tone={
         problems.length || error ? "danger" : online ? "neutral" : "warning"
