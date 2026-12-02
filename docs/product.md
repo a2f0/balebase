@@ -333,7 +333,8 @@ status, or unexpected), never by its message. Reading why an item was left
 unfinished never fails it or stops the batch: when that read fails, the item
 keeps its general reason without context. A dry run reports the items it can
 predict without trying, worded as predictions. **Purge old billing receipts**
-deletes in one statement and leaves no item unfinished.
+deletes in one statement and leaves no item unfinished. [Unfinished job
+items](job-items.md) lists the reasons each job gives, with diagrams.
 Maintenance failures can have partial effects; interrupted maintenance is marked
 failed after its lease expires and requires review before a fresh manual run.
 Bank sync retains its existing checkpoint and automatic retry policy.

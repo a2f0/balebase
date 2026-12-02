@@ -225,7 +225,8 @@ context atomically with state changes. When a maintenance job leaves items
 unfinished, the run's details say why: counts by outcome and reason under
 **Left unfinished**, and one log line per item with its context, such as the
 retained records that keep an account from being purged and when their
-deleted organization's purge removes them. Start there before querying D1.
+deleted organization's purge removes them. Start there before querying D1;
+[unfinished job items](job-items.md) explains every reason.
 Provider cursors remain internal handler state. Failed maintenance can have
 partial effects. If its execution disappears, a 20-minute lease expires and the
 next five-minute scheduler marks it failed with `INTERRUPTED`; it is not

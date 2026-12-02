@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="840" viewBox="0 0 600 840" font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+  <title>Why the account purge keeps an account</title>
+  <desc>For an account whose deletion was requested, the purge checks in order: whether the account still exists, whether its request is still there, whether it was requested 30 or more days ago, whether it is an admin or system account, whether it belongs to an active organization, and whether contracts name it. The first check that keeps the account decides what the run reports: skipped with alreadyRemoved, deletionCanceled, or noLongerEligible, or blocked with protectedAccount, activeOrganizationMember, or contractAttribution. An account that passes every check is deleted unless a retained row refuses, which reports blocked with retainedRecords and the rows by table and organization; otherwise it is purged.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker>
+    <style>
+      .canvas,.box { fill: #fff; }
+      .box,.edge { stroke: #4b5563; stroke-width: 1.25; }
+      .edge { fill: none; }
+      .arrowhead { fill: #4b5563; }
+      .colhead { font-size: 13px; font-weight: 600; letter-spacing: .04em; }
+      .name { font-size: 15px; font-weight: 600; }
+      .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .colhead,.name { fill: #111827; }
+      .meta,.code { fill: #4b5563; font-size: 13px; }
+      @media (prefers-color-scheme: dark) {
+        .canvas,.box { fill: #18181b; }
+        .colhead,.name { fill: #fafafa; }
+        .meta,.code,.arrowhead { fill: #d4d4d8; }
+        .box,.edge { stroke: #d4d4d8; }
+      }
+    </style>
+  </defs>
+  <rect width="600" height="840" class="canvas"/>
+  <text x="16" y="24" class="colhead">THE PURGE'S CHECKS, IN ORDER</text>
+  <text x="332" y="24" class="colhead">WHAT THE RUN REPORTS</text>
+
+  <rect x="16" y="40" width="260" height="70" rx="4" class="box"/>
+  <text x="28" y="70" class="name">Does the account exist?</text>
+  <text x="28" y="89" class="meta">The purge read it a moment ago</text>
+  <path d="M276 75 H330" class="edge" marker-end="url(#arrow)"/>
+  <text x="303" y="67" text-anchor="middle" class="meta">no</text>
+  <rect x="332" y="40" width="252" height="70" rx="4" class="box"/>
+  <text x="344" y="61" class="name">Skipped</text>
+  <text x="344" y="80" class="code">alreadyRemoved</text>
+  <text x="344" y="98" class="meta">Something else removed it</text>
+  <path d="M146 110 V130" class="edge" marker-end="url(#arrow)"/>
+  <text x="156" y="125" class="meta">yes</text>
+
+  <rect x="16" y="132" width="260" height="70" rx="4" class="box"/>
+  <text x="28" y="162" class="name">Is its request still there?</text>
+  <text x="28" y="181" class="meta">The person can cancel it</text>
+  <path d="M276 167 H330" class="edge" marker-end="url(#arrow)"/>
+  <text x="303" y="159" text-anchor="middle" class="meta">no</text>
+  <rect x="332" y="132" width="252" height="70" rx="4" class="box"/>
+  <text x="344" y="153" class="name">Skipped</text>
+  <text x="344" y="172" class="code">deletionCanceled</text>
+  <text x="344" y="190" class="meta">Nothing is left to purge</text>
+  <path d="M146 202 V222" class="edge" marker-end="url(#arrow)"/>
+  <text x="156" y="217" class="meta">yes</text>
+
+  <rect x="16" y="224" width="260" height="70" rx="4" class="box"/>
+  <text x="28" y="254" class="name">Requested 30+ days ago?</text>
+  <text x="28" y="273" class="meta">A renewed request starts over</text>
+  <path d="M276 259 H330" class="edge" marker-end="url(#arrow)"/>
+  <text x="303" y="251" text-anchor="middle" class="meta">no</text>
+  <rect x="332" y="224" width="252" height="70" rx="4" class="box"/>
+  <text x="344" y="245" class="name">Skipped</text>
+  <text x="344" y="264" class="code">noLongerEligible</text>
+  <text x="344" y="282" class="meta">With when it was requested</text>
+  <path d="M146 294 V314" class="edge" marker-end="url(#arrow)"/>
+  <text x="156" y="309" class="meta">yes</text>
+
+  <rect x="16" y="316" width="260" height="70" rx="4" class="box"/>
+  <text x="28" y="346" class="name">Admin or system account?</text>
+  <text x="28" y="365" class="meta">These are never purged</text>
+  <path d="M276 351 H330" class="edge" marker-end="url(#arrow)"/>
+  <text x="303" y="343" text-anchor="middle" class="meta">yes</text>
+  <rect x="332" y="316" width="252" height="70" rx="4" class="box"/>
+  <text x="344" y="337" class="name">Blocked</text>
+  <text x="344" y="356" class="code">protectedAccount</text>
+  <text x="344" y="374" class="meta">With its role</text>
+  <path d="M146 386 V406" class="edge" marker-end="url(#arrow)"/>
+  <text x="156" y="401" class="meta">no</text>
+
+  <rect x="16" y="408" width="260" height="70" rx="4" class="box"/>
+  <text x="28" y="438" class="name">In an active organization?</text>
+  <text x="28" y="457" class="meta">Leaving or deleting it ends this</text>
+  <path d="M276 443 H330" class="edge" marker-end="url(#arrow)"/>
+  <text x="303" y="435" text-anchor="middle" class="meta">yes</text>
+  <rect x="332" y="408" width="252" height="70" rx="4" class="box"/>
+  <text x="344" y="429" class="name">Blocked</text>
+  <text x="344" y="448" class="code">activeOrganizationMember</text>
+  <text x="344" y="466" class="meta">With each organization and role</text>
+  <path d="M146 478 V498" class="edge" marker-end="url(#arrow)"/>
+  <text x="156" y="493" class="meta">no</text>
+
+  <rect x="16" y="500" width="260" height="70" rx="4" class="box"/>
+  <text x="28" y="530" class="name">Do contracts name it?</text>
+  <text x="28" y="549" class="meta">As creator, sender, or event actor</text>
+  <path d="M276 535 H330" class="edge" marker-end="url(#arrow)"/>
+  <text x="303" y="527" text-anchor="middle" class="meta">yes</text>
+  <rect x="332" y="500" width="252" height="70" rx="4" class="box"/>
+  <text x="344" y="521" class="name">Blocked</text>
+  <text x="344" y="540" class="code">contractAttribution</text>
+  <text x="344" y="558" class="meta">With contract and event counts</text>
+  <path d="M146 570 V590" class="edge" marker-end="url(#arrow)"/>
+  <text x="156" y="585" class="meta">no</text>
+
+  <rect x="16" y="592" width="260" height="70" rx="4" class="box"/>
+  <text x="28" y="622" class="name">Delete the account</text>
+  <text x="28" y="641" class="meta">A retained row can refuse</text>
+  <path d="M276 627 H330" class="edge" marker-end="url(#arrow)"/>
+  <text x="303" y="619" text-anchor="middle" class="meta">refused</text>
+  <rect x="332" y="592" width="252" height="106" rx="4" class="box"/>
+  <text x="344" y="613" class="name">Blocked</text>
+  <text x="344" y="632" class="code">retainedRecords</text>
+  <text x="344" y="650" class="meta">With the rows by table and</text>
+  <text x="344" y="668" class="meta">organization, and when a deleted</text>
+  <text x="344" y="686" class="meta">organization's purge removes them</text>
+  <path d="M146 662 V720" class="edge" marker-end="url(#arrow)"/>
+  <text x="156" y="695" class="meta">deleted</text>
+
+  <rect x="16" y="722" width="260" height="52" rx="4" class="box"/>
+  <text x="28" y="743" class="name">Purged</text>
+  <text x="28" y="762" class="meta">Counted in the run's purged total</text>
+
+  <text x="16" y="804" class="meta">The purge decides in one atomic delete; when it keeps an account, the run</text>
+  <text x="16" y="822" class="meta">reads these checks in this order and reports the first one that applies.</text>
+</svg>
