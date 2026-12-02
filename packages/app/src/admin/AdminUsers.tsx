@@ -251,9 +251,9 @@ function UserRow({
       <td data-label="User">
         <AdminIdentity
           avatar
-          detail={user.email}
+          detail={user.name ? user.email : undefined}
           link={{ href: adminUserPath(user.id), onNavigate }}
-          name={user.name}
+          name={user.name || user.email}
         />
       </td>
       <td data-label="Status">

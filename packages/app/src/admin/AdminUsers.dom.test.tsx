@@ -329,6 +329,21 @@ it("opens a person's details from the row menu or their name", async () => {
   ]);
 });
 
+it("links a person without a name by their email", async () => {
+  respond(async () =>
+    Response.json({
+      total: 1,
+      users: [{ ...user("nameless@example.com", null), name: "" }],
+    }),
+  );
+  ({ container } = await mount(
+    <AdminUsers onNavigate={() => undefined} pathname="/root/users" />,
+  ));
+  const link = container.querySelector<HTMLAnchorElement>("tbody .adminLink");
+  expect(link?.textContent).toBe("nameless@example.com");
+  expect(container.querySelector("tbody .adminIdentityDetail")).toBeNull();
+});
+
 it("offers a row's menu actions on right-click anywhere in the row", async () => {
   const target = user("target@example.com", null);
   respond(async () => Response.json({ total: 1, users: [target] }));
