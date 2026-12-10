@@ -13,6 +13,7 @@ import { throwIfRefused } from "../shared/errors";
 import { saveFile } from "../shared/saveFile";
 import { useAction } from "../shared/useAction";
 import { useClipboard } from "../shared/useClipboard";
+import { withAuthenticatorLogo } from "./authenticatorLink";
 
 interface TotpSetup {
   backupCodes: string[];
@@ -594,7 +595,7 @@ async function enableTotp(password: string): Promise<TotpSetup> {
   }
   return {
     backupCodes: result.data.backupCodes,
-    totpURI: result.data.totpURI,
+    totpURI: withAuthenticatorLogo(result.data.totpURI),
   };
 }
 
