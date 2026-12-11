@@ -821,3 +821,88 @@ for (const { width, fit, next, previous } of longRowPages) {
     }
   }, 30_000);
 }
+
+it("scrolls the home page's phone row freely on desktop without hijacking vertical wheel", async () => {
+  const page = await openSite(1440, longSite);
+  try {
+    await showHomeRow(page);
+    const desktop = await page.evaluate(() => {
+      const track = document.querySelector<HTMLElement>(
+        ".shots-carousel-track",
+      );
+      if (!track) throw new Error("Missing carousel track.");
+      const style = getComputedStyle(track);
+      return {
+        finePointer: matchMedia("(hover: hover) and (pointer: fine)").matches,
+        scrollSnapType: style.scrollSnapType,
+        scrollbarWidth: style.scrollbarWidth,
+        overflowY: style.overflowY,
+        scrollWidth: track.scrollWidth,
+        clientWidth: track.clientWidth,
+      };
+    });
+    expect(desktop).toMatchObject({
+      finePointer: true,
+      scrollSnapType: "none",
+      scrollbarWidth: "thin",
+      overflowY: "hidden",
+    });
+    expect(desktop.scrollWidth).toBeGreaterThan(desktop.clientWidth);
+
+    // Scrolling a small mid-slide distance rests where it stopped instead of
+    // snapping back to the first slide.
+    await page.evaluate(() => {
+      const track = document.querySelector<HTMLElement>(
+        ".shots-carousel-track",
+      );
+      if (!track) throw new Error("Missing carousel track.");
+      track.scrollIntoView({ block: "center" });
+      track.scrollLeft = 100;
+    });
+    await page.waitForSelector(`${previousStep}:not([aria-disabled])`);
+    await frames(page);
+    const midSlide = await page.evaluate(() => {
+      const track = document.querySelector<HTMLElement>(
+        ".shots-carousel-track",
+      );
+      if (!track) throw new Error("Missing carousel track.");
+      const rect = track.getBoundingClientRect();
+      return {
+        scrollLeft: Math.round(track.scrollLeft),
+        scrollY: window.scrollY,
+        centerX: rect.left + rect.width / 2,
+        centerY: rect.top + rect.height / 2,
+      };
+    });
+    expect(midSlide.scrollLeft).toBe(100);
+    expect(await carouselSteps(page)).toMatchObject({
+      resting: -1,
+      previous: null,
+      next: null,
+    });
+
+    // A plain vertical wheel over the track scrolls the page, not the row.
+    await page.mouse.move(midSlide.centerX, midSlide.centerY);
+    await page.mouse.wheel({ deltaX: 0, deltaY: 200 });
+    await page.waitForFunction(
+      (before) => window.scrollY > before,
+      { timeout: 5_000 },
+      midSlide.scrollY,
+    );
+    await frames(page);
+    const afterWheel = await page.evaluate(() => {
+      const track = document.querySelector<HTMLElement>(
+        ".shots-carousel-track",
+      );
+      if (!track) throw new Error("Missing carousel track.");
+      return {
+        scrollLeft: Math.round(track.scrollLeft),
+        scrollY: window.scrollY,
+      };
+    });
+    expect(afterWheel.scrollLeft).toBe(100);
+    expect(afterWheel.scrollY).toBeGreaterThan(midSlide.scrollY);
+  } finally {
+    await page.close();
+  }
+}, 30_000);
