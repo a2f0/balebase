@@ -12,7 +12,12 @@ import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
-import { type Browser, launch, type Page } from "puppeteer-core";
+import {
+  type Browser,
+  type CDPSession,
+  launch,
+  type Page,
+} from "puppeteer-core";
 import {
   chromeLaunchOptions,
   closeChrome,
@@ -163,6 +168,35 @@ async function buildSite({ dist, gallery }: Site) {
 }
 
 let browser: Browser | undefined;
+const pageSessions = new WeakMap<Page, CDPSession>();
+
+/**
+ * Sizes a page through `Emulation.setDeviceMetricsOverride` without sending
+ * `Emulation.setTouchEmulationEnabled(false)`, which `page.setViewport` calls
+ * and which resets Blink's `--blink-settings` pointer/hover capabilities to
+ * the host OS defaults (none on headless Linux). Pass `hasTouch: true` to
+ * explicitly emulate a coarse touch device.
+ */
+async function setPageViewport(
+  page: Page,
+  width: number,
+  { hasTouch = false }: { hasTouch?: boolean } = {},
+) {
+  let cdp = pageSessions.get(page);
+  if (!cdp) {
+    cdp = await page.createCDPSession();
+    pageSessions.set(page, cdp);
+  }
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  if (hasTouch) {
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  }
+}
 
 beforeAll(async () => {
   // One build at a time: both write the package's generated Astro files.
@@ -170,7 +204,19 @@ beforeAll(async () => {
     stageFixture(fixture);
     await buildSite(fixture);
   }
-  browser = await launch(chromeLaunchOptions());
+  browser = await launch({
+    ...chromeLaunchOptions({
+      args: [
+        // Headless Chrome on Linux without a physical mouse reports
+        // pointer: none and hover: none; configure desktop fine-pointer
+        // capabilities to match Playwright's headless defaults.
+        "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
+      ],
+    }),
+    // Keep Puppeteer from applying its default viewport via
+    // Emulation.setTouchEmulationEnabled(false) on every new page.
+    defaultViewport: null,
+  });
 }, 120_000);
 
 afterAll(async () => {
@@ -179,10 +225,14 @@ afterAll(async () => {
 }, 120_000);
 
 /** Serves a build, with its fixture as the staged gallery. */
-async function openSite(width: number, { dist, gallery }: Site = site) {
+async function openSite(
+  width: number,
+  { dist, gallery }: Site = site,
+  options?: { hasTouch?: boolean },
+) {
   const page = await browser?.newPage();
   if (!page) throw new Error("Chrome did not start.");
-  await page.setViewport({ width, height: 900 });
+  await setPageViewport(page, width, options);
   await page.emulateMediaFeatures([
     { name: "prefers-color-scheme", value: "light" },
   ]);
@@ -602,10 +652,17 @@ it("rows the phone captures on the home page, linking to the gallery", async () 
 }, 30_000);
 
 it("stops the home page's phone row at both ends on a phone", async () => {
-  const page = await openSite(375);
+  const page = await openSite(375, site, { hasTouch: true });
   try {
-    await page.setViewport({ width: 375, height: 900, hasTouch: true });
     await showHomeRow(page);
+    // Touch devices keep scroll-snap and hidden scrollbars; the desktop rule
+    // stays scoped to fine hover pointers.
+    expect(await carouselTrack(page)).toMatchObject({
+      finePointer: false,
+      scrollSnapType: "x mandatory",
+      scrollbarWidth: "none",
+      overflowY: "hidden",
+    });
     const requests = await recordScrollRequests(page);
     // An unavailable button stays visible, only dimmed, since it can hold focus.
     const start = await carouselSteps(page);
@@ -707,7 +764,7 @@ it("updates the phone row's buttons when the page resizes", async () => {
       next: "true",
     });
     // Narrowed without scrolling, the row overflows: only Next can move.
-    await page.setViewport({ width: 700, height: 900 });
+    await setPageViewport(page, 700);
     await page.waitForSelector(`${nextStep}:not([aria-disabled])`);
     expect(await carouselSteps(page)).toMatchObject({
       previous: "true",
@@ -715,7 +772,7 @@ it("updates the phone row's buttons when the page resizes", async () => {
       scrollLeft: 0,
     });
     // Widened again, every screen fits and neither button can move.
-    await page.setViewport({ width: 1440, height: 900 });
+    await setPageViewport(page, 1440);
     await page.waitForSelector(`${nextStep}[aria-disabled='true']`);
     expect(await carouselSteps(page)).toMatchObject({
       previous: "true",
@@ -725,7 +782,7 @@ it("updates the phone row's buttons when the page resizes", async () => {
 
     // Narrowed and stepped to the end, then widened: the row returns to its
     // start, and both buttons become unavailable.
-    await page.setViewport({ width: 700, height: 900 });
+    await setPageViewport(page, 700);
     await page.waitForSelector(`${nextStep}:not([aria-disabled])`);
     await page.focus(nextStep);
     await page.keyboard.press("Enter");
@@ -733,7 +790,7 @@ it("updates the phone row's buttons when the page resizes", async () => {
     const end = await carouselSteps(page);
     expect(end).toMatchObject({ previous: null, next: "true" });
     expect(end.scrollLeft).toBeGreaterThan(0);
-    await page.setViewport({ width: 1440, height: 900 });
+    await setPageViewport(page, 1440);
     await page.waitForSelector(`${previousStep}[aria-disabled='true']`);
     expect(await carouselSteps(page)).toMatchObject({
       previous: "true",
@@ -821,3 +878,77 @@ for (const { width, fit, next, previous } of longRowPages) {
     }
   }, 30_000);
 }
+
+/** Computed scroll styles, bounds, and scroll offsets of the carousel track. */
+function carouselTrack(page: Page) {
+  return page.evaluate(() => {
+    const track = document.querySelector<HTMLElement>(".shots-carousel-track");
+    if (!track) throw new Error("Missing carousel track.");
+    const style = getComputedStyle(track);
+    const rect = track.getBoundingClientRect();
+    return {
+      finePointer: matchMedia("(hover: hover) and (pointer: fine)").matches,
+      scrollSnapType: style.scrollSnapType,
+      scrollbarWidth: style.scrollbarWidth,
+      overflowY: style.overflowY,
+      scrollLeft: Math.round(track.scrollLeft),
+      scrollWidth: track.scrollWidth,
+      clientWidth: track.clientWidth,
+      scrollY: window.scrollY,
+      centerX: rect.left + rect.width / 2,
+      centerY: rect.top + rect.height / 2,
+    };
+  });
+}
+
+it("scrolls the home page's phone row freely on desktop without hijacking vertical wheel", async () => {
+  const page = await openSite(1440, longSite);
+  try {
+    await showHomeRow(page);
+    const desktop = await carouselTrack(page);
+    expect(desktop).toMatchObject({
+      finePointer: true,
+      scrollSnapType: "none",
+      scrollbarWidth: "thin",
+      overflowY: "hidden",
+    });
+    expect(desktop.scrollWidth).toBeGreaterThan(desktop.clientWidth);
+
+    // Scrolling a small mid-slide distance rests where it stopped instead of
+    // snapping back to the first slide.
+    await page.evaluate(() => {
+      const track = document.querySelector<HTMLElement>(
+        ".shots-carousel-track",
+      );
+      if (!track) throw new Error("Missing carousel track.");
+      track.scrollIntoView({ block: "center" });
+      track.scrollLeft = 100;
+    });
+    await page.waitForSelector(`${previousStep}:not([aria-disabled])`);
+    await frames(page);
+    const midSlide = await carouselTrack(page);
+    expect(midSlide.scrollLeft).toBe(100);
+    expect(await carouselSteps(page)).toMatchObject({
+      resting: -1,
+      previous: null,
+      next: null,
+    });
+
+    // A plain vertical wheel over the track scrolls the page, not the row.
+    await page.mouse.move(midSlide.centerX, midSlide.centerY);
+    await page.mouse.wheel({ deltaX: 0, deltaY: 200 });
+    await page
+      .waitForFunction(
+        (before) => window.scrollY > before,
+        { timeout: 2_000 },
+        midSlide.scrollY,
+      )
+      .catch(() => undefined);
+    await frames(page);
+    const afterWheel = await carouselTrack(page);
+    expect(afterWheel.scrollLeft).toBe(100);
+    expect(afterWheel.scrollY).toBeGreaterThan(midSlide.scrollY);
+  } finally {
+    await page.close();
+  }
+}, 30_000);
