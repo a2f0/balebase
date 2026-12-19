@@ -70,8 +70,8 @@ function Usage({
       {totals.unremoved > 0 && (
         <Banner tone="danger">
           {countLabel(totals.unremoved, "connection")} deleted here without
-          being removed at Plaid. Plaid keeps billing until its support removes
-          them.
+          being removed at Plaid. Plaid keeps billing until Plaid support
+          removes each one.
         </Banner>
       )}
       <PageSection title="This month">

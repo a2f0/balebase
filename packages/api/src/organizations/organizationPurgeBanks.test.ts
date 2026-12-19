@@ -138,6 +138,27 @@ it("never takes a token Plaid refuses from the start as a removed bank", async (
   expect(f.items()).toEqual([{ id: "bank-1", status: "active" }]);
 });
 
+it("keeps an organization whose bank token cannot be read", async () => {
+  const f = await bankFixture(["bank-1"]);
+  f.database.exec("UPDATE plaid_items SET access_token_ciphertext = 'AAAA'");
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await expect(f.purge()).rejects.toThrow();
+  } finally {
+    error.mockRestore();
+  }
+  expect(f.removed).toEqual([]);
+  expect(f.organizations()).toEqual([{ id: "gone" }]);
+  expect(f.items()).toEqual([{ id: "bank-1", status: "active" }]);
+  expect(f.run.report.items).toEqual([
+    {
+      outcome: "failed",
+      reason: "unexpectedError",
+      subject: { id: "gone", type: "organization" },
+    },
+  ]);
+});
+
 it("purges an organization whose bank is already gone at Plaid", async () => {
   const f = await bankFixture(["bank-1"]);
   f.answers.push(new PlaidApiError("Gone.", "ITEM_NOT_FOUND", 400));

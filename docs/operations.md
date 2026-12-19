@@ -879,6 +879,31 @@ Restoring an organization after a failed run leaves the banks already removed
 disconnected; its members connect them again. The purge no longer reaches a bank
 it left `disconnecting`, so a member finishes it with **Retry disconnect** first.
 
+An organization whose purge fails on every run has a bank that cannot be removed
+from here: its token cannot be decrypted (`failed.unexpectedError`, with no
+`plaid_request_failed` log), or Plaid always answers `INVALID_ACCESS_TOKEN`.
+First check that the Worker has the right `PLAID_TOKEN_ENCRYPTION_KEY` and Plaid
+environment. If it does, find the bank and have Plaid support remove its Item:
+
+```sql
+SELECT id, plaid_item_id, status, error_code FROM plaid_items
+WHERE organization_id = 'REPLACE_ORGANIZATION_ID' AND status <> 'disconnected';
+```
+
+Only once Plaid confirms the removal, mark it disconnected. The next run then
+purges the organization:
+
+```sql
+UPDATE plaid_items
+SET status = 'disconnected', access_token_ciphertext = '', access_token_iv = '',
+  cursor = NULL, daily_sync = 0,
+  disconnected_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+WHERE id = 'REPLACE_CONNECTION_ID'
+  AND organization_id = 'REPLACE_ORGANIZATION_ID'
+  AND status IN ('active', 'error');
+```
+
 Each organization's eligibility check, deletion, foreign-key cascades,
 file-cleanup tombstones, and purge record commit in one D1 batch. A restore
 committed first prevents the purge; a purged organization cannot be restored.
