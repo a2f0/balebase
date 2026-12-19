@@ -35,7 +35,14 @@ function usage(overrides: Partial<PlaidUsage> = {}): PlaidUsage {
         unremoved: 1,
       },
     ],
-    totals: { failing: 1, items: 5, live: 5, organizations: 3, unremoved: 1 },
+    totals: {
+      deleted: 2,
+      failing: 1,
+      items: 7,
+      live: 5,
+      organizations: 3,
+      unremoved: 1,
+    },
     ...overrides,
   };
 }
@@ -53,11 +60,12 @@ async function show(body: PlaidUsage) {
 
 it("estimates this month, each organization, and past months", async () => {
   const text = (await show(usage())).textContent ?? "";
-  expect(text).toContain("Estimated cost$1.50");
+  expect(text).toContain("Estimated cost$2.10");
   expect(text).toContain("$0.30 per connection per month");
   expect(text).toContain("Acme");
   expect(text).toContain("$1.20");
   expect(text).toContain("December 2026");
+  expect(text).toContain("2 billed connections since deleted");
   expect(text).toContain("1 organization with fewer connections not shown.");
 });
 
@@ -75,6 +83,7 @@ it("shows usage without costs until a rate is set", async () => {
     usage({
       monthlyRate: null,
       totals: {
+        deleted: 0,
         failing: 0,
         items: 4,
         live: 4,
@@ -88,4 +97,5 @@ it("shows usage without costs until a rate is set", async () => {
   expect(text).toContain("PLAID_TRANSACTIONS_MONTHLY_USD");
   expect(text).not.toContain("$");
   expect(text).not.toContain("deleted here without");
+  expect(text).not.toContain("since deleted");
 });

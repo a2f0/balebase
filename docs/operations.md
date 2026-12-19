@@ -876,7 +876,8 @@ on a later run. A bank that stays refused needs its error fixed: the Worker logs
 `plaid_request_failed` with Plaid's code and request ID. When Plaid gives no
 clear answer, the bank stays `disconnecting` and the next run finishes it.
 Restoring an organization after a failed run leaves the banks already removed
-disconnected; its members connect them again.
+disconnected; its members connect them again. The purge no longer reaches a bank
+it left `disconnecting`, so a member finishes it with **Retry disconnect** first.
 
 Each organization's eligibility check, deletion, foreign-key cascades,
 file-cleanup tombstones, and purge record commit in one D1 batch. A restore

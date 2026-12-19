@@ -147,11 +147,10 @@ export async function disconnectOrganizationItems(
 
 /** No answer, or a server error, now or in an attempt this one retries. */
 function mayBeRemoved(item: RemovableItem, error: unknown) {
-  return (
-    item.status === "disconnecting" ||
-    !(error instanceof PlaidApiError) ||
-    error.status >= 500
-  );
+  if (item.status === "disconnecting") return true;
+  if (!(error instanceof PlaidApiError)) return true;
+  // Missing credentials stop a request before it reaches Plaid.
+  return error.status >= 500 && error.code !== "NOT_CONFIGURED";
 }
 
 /** Lets the next attempt take over a removal that may have happened. */

@@ -17,7 +17,7 @@ const AdminPlaidUsageOrganizationSchema = z.object({
   // D1 returns this date as it was stored: ISO text or an epoch number.
   deletedAt: z.union([z.number(), z.string()]).nullable(),
   id: z.string(),
-  /** Null once the organization is purged. */
+  /** Null when a purged organization's connection is still at Plaid. */
   name: z.string().nullable(),
 });
 export type AdminPlaidUsageOrganization = z.infer<
@@ -34,7 +34,12 @@ const AdminPlaidUsageSchema = z.object({
   ),
   /** Organizations with a billed connection this month, the most first. */
   organizations: z.array(AdminPlaidUsageOrganizationSchema),
-  totals: z.object({ ...itemCounts, organizations: z.number() }),
+  totals: z.object({
+    ...itemCounts,
+    /** Billed connections since deleted, which no organization is named for. */
+    deleted: z.number(),
+    organizations: z.number(),
+  }),
 });
 export type AdminPlaidUsage = z.infer<typeof AdminPlaidUsageSchema>;
 

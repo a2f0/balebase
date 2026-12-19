@@ -167,6 +167,12 @@ function OrganizationUsage({
           </table>
         </div>
       )}
+      {totals.deleted > 0 && (
+        <p className="textSm textSubtle">
+          {countLabel(totals.deleted, "billed connection")} since deleted, and
+          no longer tied to an organization. The totals above include them.
+        </p>
+      )}
       {hidden > 0 && (
         <p className="textSm textSubtle">
           {countLabel(hidden, "organization")} with fewer connections not shown.

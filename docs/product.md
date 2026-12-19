@@ -302,10 +302,12 @@ months, with an estimated cost once
 connection that exists at any point in a UTC calendar month, in full, including
 those with sync errors. The page warns about connections deleted here without
 being removed at Plaid, which it keeps billing. The counts come from Balebase's
-own records (`plaid_item_usage`), which outlive a deleted connection and a
-purged organization; they leave out connections deleted before migration
-`0110_record_plaid_item_usage.sql`, and they still count a connection whose
-owner revoked access at Plaid or the bank.
+own records (`plaid_item_usage`). Deleting a connection's data or purging its
+organization leaves only the months the connection was billed for, with nothing
+that names it or its organization; a connection Plaid was never asked to remove
+also keeps its IDs, so that it can be. The counts leave out connections deleted
+before migration `0110_record_plaid_item_usage.sql`, and they still include one
+whose owner revoked access at Plaid or the bank.
 
 Root Admin → Jobs shows each job's run schedule. Production maintenance is
 queued hourly at 17 minutes past the hour (UTC); staging maintenance is manual

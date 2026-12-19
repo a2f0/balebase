@@ -73,6 +73,7 @@ it("bills each connection for every month it existed in", async () => {
     { items: 0, month: recentMonths(new Date())[3]?.month ?? "" },
   ]);
   expect(usage.totals).toEqual({
+    deleted: 0,
     failing: 1,
     items: 3,
     live: 2,
@@ -113,17 +114,46 @@ it("keeps billing a connection deleted without removing it at Plaid", async () =
   expect(usage.organizations).toMatchObject([
     { id: "org-a", name: null, unremoved: 1 },
   ]);
-  // Plaid's ID is kept only for the connection Plaid still has.
   expect(
     f.database
       .query(
-        "SELECT connection_id, plaid_item_id FROM plaid_item_usage ORDER BY connection_id",
+        "SELECT connection_id, plaid_item_id FROM plaid_item_usage WHERE removed_at IS NULL",
       )
       .all(),
-  ).toEqual([
-    { connection_id: "leaked", plaid_item_id: "plaid-leaked" },
-    { connection_id: "removed", plaid_item_id: null },
-  ]);
+  ).toEqual([{ connection_id: "leaked", plaid_item_id: "plaid-leaked" }]);
+});
+
+it("keeps only the billed months of a deleted connection", async () => {
+  const f = fixture();
+  const [current, previous] = recentMonths(new Date());
+  if (!previous) throw new Error("Missing months.");
+  const within = (start: string) => `${start.slice(0, 7)}-01T09:30:15.250Z`;
+  connect(f.database, "deleted", "org-a", within(previous.start));
+  disconnect(f.database, "deleted", within(current.start));
+  f.database.exec("DELETE FROM plaid_items WHERE id = 'deleted'");
+
+  const row = f.database
+    .query<Record<string, string | null>, []>("SELECT * FROM plaid_item_usage")
+    .get();
+  expect(row).toEqual({
+    connected_at: previous.start,
+    connection_id: expect.stringMatching(/^[0-9a-f]{32}$/),
+    deleted_at: null,
+    organization_id: null,
+    plaid_item_id: null,
+    removed_at: current.start,
+  });
+  const usage = await f.read();
+  expect(usage.months.slice(0, 3).map(({ items }) => items)).toEqual([1, 1, 0]);
+  expect(usage.organizations).toEqual([]);
+  expect(usage.totals).toEqual({
+    deleted: 1,
+    failing: 0,
+    items: 1,
+    live: 0,
+    organizations: 0,
+    unremoved: 0,
+  });
 });
 
 it("reads the configured rate, and none when it is not a price", async () => {

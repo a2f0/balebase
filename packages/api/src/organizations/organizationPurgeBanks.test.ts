@@ -47,9 +47,9 @@ async function bankFixture(banks: string[]) {
     run,
     usage: () =>
       f.database
-        .query(`SELECT connection_id AS id, plaid_item_id AS plaidItemId,
-            removed_at IS NOT NULL AS removed, deleted_at IS NOT NULL AS deleted
-          FROM plaid_item_usage ORDER BY connection_id`)
+        .query(`SELECT organization_id AS organizationId,
+            plaid_item_id AS plaidItemId, removed_at IS NOT NULL AS removed
+          FROM plaid_item_usage`)
         .all(),
   };
 }
@@ -61,8 +61,8 @@ it("removes each bank at Plaid before the purge deletes its token", async () => 
   expect(f.organizations()).toEqual([]);
   expect(f.items()).toEqual([]);
   expect(f.usage()).toEqual([
-    { deleted: 1, id: "bank-1", plaidItemId: null, removed: 1 },
-    { deleted: 1, id: "bank-2", plaidItemId: null, removed: 1 },
+    { organizationId: null, plaidItemId: null, removed: 1 },
+    { organizationId: null, plaidItemId: null, removed: 1 },
   ]);
 });
 
@@ -115,18 +115,22 @@ it("finishes a removal whose answer was lost, even past a server error", async (
   }
   expect(f.items()).toEqual([{ id: "bank-1", status: "disconnecting" }]);
   expect(await f.purge()).toEqual({ failed: 0, purged: 1, skipped: 0 });
-  expect(f.usage()).toMatchObject([{ id: "bank-1", removed: 1 }]);
+  expect(f.usage()).toMatchObject([{ removed: 1 }]);
 });
 
 it("never takes a token Plaid refuses from the start as a removed bank", async () => {
   const f = await bankFixture(["bank-1"]);
   const refusal = () =>
     new PlaidApiError("Wrong environment.", "INVALID_ACCESS_TOKEN", 400);
-  f.answers.push(refusal(), refusal());
+  f.answers.push(
+    new PlaidApiError("Plaid is not configured.", "NOT_CONFIGURED", 503),
+    refusal(),
+    refusal(),
+  );
   const error = spyOn(console, "error").mockImplementation(() => {});
   try {
-    await expect(f.purge()).rejects.toThrow();
-    await expect(f.purge()).rejects.toThrow();
+    for (let attempt = 0; attempt < 3; attempt++)
+      await expect(f.purge()).rejects.toThrow();
   } finally {
     error.mockRestore();
   }
@@ -138,7 +142,7 @@ it("purges an organization whose bank is already gone at Plaid", async () => {
   const f = await bankFixture(["bank-1"]);
   f.answers.push(new PlaidApiError("Gone.", "ITEM_NOT_FOUND", 400));
   expect(await f.purge()).toEqual({ failed: 0, purged: 1, skipped: 0 });
-  expect(f.usage()).toMatchObject([{ id: "bank-1", removed: 1 }]);
+  expect(f.usage()).toMatchObject([{ removed: 1 }]);
 });
 
 it("leaves an organization whose bank is still being disconnected", async () => {

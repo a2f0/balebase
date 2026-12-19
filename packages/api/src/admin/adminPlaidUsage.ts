@@ -53,12 +53,14 @@ adminPlaidUsage.get("/", async (context) => {
       .all<{ items: number; month: string }>(),
     database
       .prepare(
-        `SELECT ${counts}, COUNT(DISTINCT usage.organization_id) AS organizations
+        `SELECT ${counts}, COUNT(DISTINCT usage.organization_id) AS organizations,
+                COALESCE(SUM(usage.organization_id IS NULL), 0) AS deleted
          FROM ${usageRows} WHERE ${billed}`,
       )
       .bind(current.end, current.start)
       .first<
         Omit<AdminPlaidUsageOrganization, "deletedAt" | "id" | "name"> & {
+          deleted: number;
           organizations: number;
         }
       >(),
@@ -68,7 +70,7 @@ adminPlaidUsage.get("/", async (context) => {
                 organization.deletedAt AS deletedAt, ${counts}
          FROM ${usageRows}
          LEFT JOIN organization ON organization.id = usage.organization_id
-         WHERE ${billed}
+         WHERE ${billed} AND usage.organization_id IS NOT NULL
          GROUP BY usage.organization_id
          ORDER BY items DESC, organization.name, usage.organization_id
          LIMIT ${organizationLimit}`,
@@ -82,6 +84,7 @@ adminPlaidUsage.get("/", async (context) => {
     months: months.results,
     organizations: organizations.results,
     totals: totals ?? {
+      deleted: 0,
       failing: 0,
       items: 0,
       live: 0,
