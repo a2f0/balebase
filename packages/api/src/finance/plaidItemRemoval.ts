@@ -98,8 +98,9 @@ export function disconnectedStatement(
 /**
  * Disconnects every bank an organization still has at Plaid, for a purge that
  * is about to delete their tokens. Each is claimed only while `condition`
- * holds. It stops at a bank something else holds, so check that none is left
- * before deleting them.
+ * holds. One that fails does not keep the others connected: the first failure
+ * is thrown after all were tried. A bank something else holds is passed over,
+ * so check that none is left before deleting them.
  */
 export async function disconnectOrganizationItems(
   env: Bindings,
@@ -115,34 +116,52 @@ export async function disconnectOrganizationItems(
   )
     .bind(organizationId)
     .all<RemovableItem>();
+  const failures: unknown[] = [];
   for (const item of results) {
-    const removal = await removeItem(env, requestPlaid, organizationId, item, {
-      condition,
-      keepUnanswered: true,
-    });
-    if (removal === "busy") return;
-    const now = new Date().toISOString();
-    await env.DB.batch([
-      disconnectedStatement(env.DB, organizationId, item.id, now),
-      systemActivityStatement(
-        env.DB,
-        actor,
-        {
-          action: "finance.connection_disconnected",
-          details: { dailySync: false },
-          occurredAt: now,
-          organizationId,
-          root: {
-            id: item.id,
-            label: item.institution_name ?? "Bank connection",
-            type: "finance_connection",
-          },
-          subject: { id: item.id, type: "finance_connection" },
-        },
-        { bindings: [], sql: "changes() > 0" },
-      ),
-    ]);
+    try {
+      const removal = await removeItem(
+        env,
+        requestPlaid,
+        organizationId,
+        item,
+        { condition, keepUnanswered: true },
+      );
+      if (removal === "removed")
+        await recordPurgeDisconnection(env.DB, actor, organizationId, item);
+    } catch (error) {
+      failures.push(error);
+    }
   }
+  if (failures.length) throw failures[0];
+}
+
+async function recordPurgeDisconnection(
+  database: D1Database,
+  actor: SystemActor,
+  organizationId: string,
+  item: RemovableItem,
+) {
+  const now = new Date().toISOString();
+  await database.batch([
+    disconnectedStatement(database, organizationId, item.id, now),
+    systemActivityStatement(
+      database,
+      actor,
+      {
+        action: "finance.connection_disconnected",
+        details: { dailySync: false },
+        occurredAt: now,
+        organizationId,
+        root: {
+          id: item.id,
+          label: item.institution_name ?? "Bank connection",
+          type: "finance_connection",
+        },
+        subject: { id: item.id, type: "finance_connection" },
+      },
+      { bindings: [], sql: "changes() > 0" },
+    ),
+  ]);
 }
 
 /** No answer, or a server error, now or in an attempt this one retries. */

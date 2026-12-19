@@ -896,12 +896,13 @@ purges the organization:
 ```sql
 UPDATE plaid_items
 SET status = 'disconnected', access_token_ciphertext = '', access_token_iv = '',
-  cursor = NULL, daily_sync = 0,
+  cursor = NULL, daily_sync = 0, disconnect_lease_until = NULL,
   disconnected_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 WHERE id = 'REPLACE_CONNECTION_ID'
   AND organization_id = 'REPLACE_ORGANIZATION_ID'
-  AND status IN ('active', 'error');
+  AND (status IN ('active', 'error') OR (status = 'disconnecting'
+    AND disconnect_lease_until <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')));
 ```
 
 Each organization's eligibility check, deletion, foreign-key cascades,

@@ -80,6 +80,23 @@ it("keeps the organization and its token when Plaid refuses, then retries", asyn
     { id: "bank-1", status: "disconnected" },
     { id: "bank-2", status: "disconnecting" },
   ]);
+  // The bank the failed run did remove stays on the organization's record.
+  expect(
+    f.database
+      .query(`SELECT root_id, organization_id, actor_type, actor_source,
+          causation_type, causation_id
+        FROM activity_events WHERE action = 'finance.connection_disconnected'`)
+      .all(),
+  ).toEqual([
+    {
+      actor_source: "purgeDeletedOrganizations",
+      actor_type: "system",
+      causation_id: "run-1",
+      causation_type: "job_run",
+      organization_id: "gone",
+      root_id: "bank-1",
+    },
+  ]);
   expect(f.run.report.items).toEqual([
     {
       context: { provider: "plaid", status: 500 },
@@ -138,18 +155,23 @@ it("never takes a token Plaid refuses from the start as a removed bank", async (
   expect(f.items()).toEqual([{ id: "bank-1", status: "active" }]);
 });
 
-it("keeps an organization whose bank token cannot be read", async () => {
-  const f = await bankFixture(["bank-1"]);
-  f.database.exec("UPDATE plaid_items SET access_token_ciphertext = 'AAAA'");
+it("keeps an organization whose bank token cannot be read, but removes its other banks", async () => {
+  const f = await bankFixture(["bank-1", "bank-2"]);
+  f.database.exec(
+    "UPDATE plaid_items SET access_token_ciphertext = 'AAAA' WHERE id = 'bank-1'",
+  );
   const error = spyOn(console, "error").mockImplementation(() => {});
   try {
     await expect(f.purge()).rejects.toThrow();
   } finally {
     error.mockRestore();
   }
-  expect(f.removed).toEqual([]);
+  expect(f.removed).toEqual(["access-bank-2"]);
   expect(f.organizations()).toEqual([{ id: "gone" }]);
-  expect(f.items()).toEqual([{ id: "bank-1", status: "active" }]);
+  expect(f.items()).toEqual([
+    { id: "bank-1", status: "active" },
+    { id: "bank-2", status: "disconnected" },
+  ]);
   expect(f.run.report.items).toEqual([
     {
       outcome: "failed",
