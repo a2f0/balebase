@@ -366,7 +366,8 @@ WHERE removed_at IS NULL AND deleted_at IS NOT NULL;
 ```
 
 After support removes it, record the removal and reduce the row to the months it
-was billed for, as deleting a removed connection does:
+was billed for, as deleting a removed connection does. Give the date as
+`YYYY-MM-DD`; without a valid one, the statement changes nothing:
 
 ```sql
 UPDATE plaid_item_usage
@@ -375,7 +376,8 @@ SET removed_at = strftime('%Y-%m-01T00:00:00.000Z', 'REPLACE_REMOVAL_DATE'),
   connection_id = lower(hex(randomblob(16))),
   organization_id = NULL, plaid_item_id = NULL, deleted_at = NULL
 WHERE plaid_item_id = 'REPLACE_PLAID_ITEM_ID'
-  AND removed_at IS NULL AND deleted_at IS NOT NULL;
+  AND removed_at IS NULL AND deleted_at IS NOT NULL
+  AND date('REPLACE_REMOVAL_DATE') IS NOT NULL;
 ```
 
 ## Deploy production
