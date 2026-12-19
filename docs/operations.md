@@ -873,7 +873,10 @@ Before that, the job removes each of the organization's remaining banks at Plaid
 bills an Item until it is removed. If Plaid refuses, the organization is kept
 with its remaining tokens, reported as `failed.providerError`, and tried again
 on a later run. A bank that stays refused needs its error fixed: the Worker logs
-`plaid_request_failed` with Plaid's code and request ID.
+`plaid_request_failed` with Plaid's code and request ID. When Plaid gives no
+clear answer, the bank stays `disconnecting` and the next run finishes it.
+Restoring an organization after a failed run leaves the banks already removed
+disconnected; its members connect them again.
 
 Each organization's eligibility check, deletion, foreign-key cascades,
 file-cleanup tombstones, and purge record commit in one D1 batch. A restore

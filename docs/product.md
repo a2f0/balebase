@@ -288,7 +288,9 @@ and retries storage failures. File cleanup removes 25 objects per run, so a larg
 backlog can take days to drain; root admins can start additional cleanup runs.
 User accounts are retained and follow the separate account-deletion policy. The
 organization's banks are disconnected at Plaid before its records go; if Plaid
-refuses, the organization fails and a later run tries again. Each
+refuses, the organization fails and a later run tries again. Restoring it
+between those runs does not bring back banks already disconnected, which must
+be connected again. Each
 purge records `organization.purged` in **Root Admin → Jobs → Purge history**
 with who deleted the organization and how (owner or root admin), but not its
 name; the organization's own activity is removed with it.

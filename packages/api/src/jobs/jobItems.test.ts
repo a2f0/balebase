@@ -1,6 +1,7 @@
 import { expect, it, spyOn } from "bun:test";
 import { StripeApiError } from "../billing/stripe";
 import { CheckrRequestError } from "../employeeForms/checkr";
+import { PlaidApiError } from "../finance/plaid";
 import { fixture } from "../testing/maintenanceFixture";
 import {
   explainItem,
@@ -42,16 +43,21 @@ it("keeps only the kind of a thrown error, never its message", () => {
   report.threw(subject, new Error("FOREIGN KEY constraint failed: secret"));
   report.threw(subject, new StripeApiError("card 4242 declined", 402));
   report.threw(subject, new CheckrRequestError("ssn rejected", 422, "ssn"));
+  report.threw(
+    subject,
+    new PlaidApiError("secret token refused", "INVALID_ACCESS_TOKEN", 400),
+  );
   report.threw(subject, new Error("token=secret"), { attempt: 2 });
   expect(report.items.map(({ context, reason }) => [reason, context])).toEqual([
     ["retainedRecords", undefined],
     ["providerError", { provider: "stripe", status: 402 }],
     ["providerError", { provider: "checkr", status: 422 }],
+    ["providerError", { provider: "plaid", status: 400 }],
     ["unexpectedError", { attempt: 2 }],
   ]);
   expect(JSON.stringify(report.items)).not.toContain("secret");
   expect(report.counts()).toEqual({
-    "failed.providerError": 2,
+    "failed.providerError": 3,
     "failed.retainedRecords": 1,
     "failed.unexpectedError": 1,
   });

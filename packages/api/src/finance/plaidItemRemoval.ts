@@ -21,19 +21,33 @@ interface Condition {
   sql: string;
 }
 
+interface RemovalOptions {
+  /** The claim is taken only while this holds. */
+  condition?: Condition;
+  /**
+   * Keeps a bank `disconnecting` when Plaid's answer does not say whether the
+   * Item is gone, so a retry that finds its token invalid can finish. Without
+   * it, the bank goes back to the status it had.
+   */
+  keepUnanswered?: boolean;
+}
+
 /**
  * Claims a connection and removes its Item at Plaid, which ends the bank's
  * access and Plaid's monthly charge. The caller then records the
  * disconnection. `busy` means a sync or another disconnect holds it, or
- * `condition` no longer does; Plaid was not called. A refusal from Plaid
- * releases the claim and is thrown.
+ * `condition` no longer does; Plaid was not called. A failure ends the claim
+ * and is thrown.
  */
 export async function removeItem(
   env: Bindings,
   requestPlaid: PlaidRequest,
   organizationId: string,
   item: RemovableItem,
-  condition: Condition = { bindings: [], sql: "1 = 1" },
+  {
+    condition = { bindings: [], sql: "1 = 1" },
+    keepUnanswered = false,
+  }: RemovalOptions = {},
 ): Promise<"busy" | "removed"> {
   const accessToken = await decryptToken(
     {
@@ -55,7 +69,9 @@ export async function removeItem(
         (item.status === "disconnecting" &&
           error.code === "INVALID_ACCESS_TOKEN"));
     if (!alreadyRemoved) {
-      await releaseDisconnectionClaim(env.DB, item, error);
+      if (keepUnanswered && mayBeRemoved(item, error))
+        await expireDisconnectionClaim(env.DB, item.id);
+      else await releaseDisconnectionClaim(env.DB, item, error);
       throw error;
     }
   }
@@ -100,13 +116,10 @@ export async function disconnectOrganizationItems(
     .bind(organizationId)
     .all<RemovableItem>();
   for (const item of results) {
-    const removal = await removeItem(
-      env,
-      requestPlaid,
-      organizationId,
-      item,
+    const removal = await removeItem(env, requestPlaid, organizationId, item, {
       condition,
-    );
+      keepUnanswered: true,
+    });
     if (removal === "busy") return;
     const now = new Date().toISOString();
     await env.DB.batch([
@@ -130,6 +143,26 @@ export async function disconnectOrganizationItems(
       ),
     ]);
   }
+}
+
+/** No answer, or a server error, now or in an attempt this one retries. */
+function mayBeRemoved(item: RemovableItem, error: unknown) {
+  return (
+    item.status === "disconnecting" ||
+    !(error instanceof PlaidApiError) ||
+    error.status >= 500
+  );
+}
+
+/** Lets the next attempt take over a removal that may have happened. */
+async function expireDisconnectionClaim(database: D1Database, id: string) {
+  await database
+    .prepare(
+      `UPDATE plaid_items SET disconnect_lease_until = ?
+       WHERE id = ? AND status = 'disconnecting'`,
+    )
+    .bind(new Date().toISOString(), id)
+    .run();
 }
 
 async function releaseDisconnectionClaim(

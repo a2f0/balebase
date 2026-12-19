@@ -78,7 +78,7 @@ it("keeps the organization and its token when Plaid refuses, then retries", asyn
   expect(f.organizations()).toEqual([{ id: "gone" }]);
   expect(f.items()).toEqual([
     { id: "bank-1", status: "disconnected" },
-    { id: "bank-2", status: "active" },
+    { id: "bank-2", status: "disconnecting" },
   ]);
   expect(f.run.report.items).toEqual([
     {
@@ -97,6 +97,41 @@ it("keeps the organization and its token when Plaid refuses, then retries", asyn
     "access-bank-2",
   ]);
   expect(f.organizations()).toEqual([]);
+});
+
+it("finishes a removal whose answer was lost, even past a server error", async () => {
+  const f = await bankFixture(["bank-1"]);
+  f.answers.push(
+    new Error("Response lost after removal"),
+    new PlaidApiError("Down.", "API_ERROR", 500),
+    new PlaidApiError("Unknown token.", "INVALID_ACCESS_TOKEN", 400),
+  );
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await expect(f.purge()).rejects.toThrow();
+    await expect(f.purge()).rejects.toThrow();
+  } finally {
+    error.mockRestore();
+  }
+  expect(f.items()).toEqual([{ id: "bank-1", status: "disconnecting" }]);
+  expect(await f.purge()).toEqual({ failed: 0, purged: 1, skipped: 0 });
+  expect(f.usage()).toMatchObject([{ id: "bank-1", removed: 1 }]);
+});
+
+it("never takes a token Plaid refuses from the start as a removed bank", async () => {
+  const f = await bankFixture(["bank-1"]);
+  const refusal = () =>
+    new PlaidApiError("Wrong environment.", "INVALID_ACCESS_TOKEN", 400);
+  f.answers.push(refusal(), refusal());
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await expect(f.purge()).rejects.toThrow();
+    await expect(f.purge()).rejects.toThrow();
+  } finally {
+    error.mockRestore();
+  }
+  expect(f.organizations()).toEqual([{ id: "gone" }]);
+  expect(f.items()).toEqual([{ id: "bank-1", status: "active" }]);
 });
 
 it("purges an organization whose bank is already gone at Plaid", async () => {
