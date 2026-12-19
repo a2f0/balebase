@@ -40,6 +40,9 @@
     "INBOUND_EMAIL_DOMAIN": "inbox.balebase.com",
     "PLAID_ENV": "production",
     "PLAID_REDIRECT_URI": "https://app.balebase.com/finance",
+    // Our Plaid agreement's price per connection per month, such as "0.30".
+    // Empty shows usage at Root Admin > Plaid usage without a cost estimate.
+    "PLAID_TRANSACTIONS_MONTHLY_USD": "",
     "STRIPE_PORTAL_CONFIGURATION_ID": "bpc_1U8gHBB19gR8AJxmNFLm8BVk",
     "STRIPE_PRO_LEGACY_PRICE_IDS": "",
     "STRIPE_PRO_PRICE_ID": "price_1U8fg7B19gR8AJxmpcqsWGg8",

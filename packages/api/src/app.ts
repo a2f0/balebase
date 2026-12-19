@@ -6,6 +6,7 @@ import { activity } from "./activity/activity";
 import { adminFormTemplates } from "./admin/adminFormTemplates";
 import { adminJobs } from "./admin/adminJobs";
 import { adminOrganizations } from "./admin/adminOrganizations";
+import { adminPlaidUsage } from "./admin/adminPlaidUsage";
 import { adminUsers } from "./admin/adminUsers";
 import type { ApiEnv } from "./auth/apiEnv";
 import { apiKeys, mcpToolRequest } from "./auth/apiKeys";
@@ -156,6 +157,7 @@ app.get("/api/admin", (context) =>
 app.route("/api/admin/jobs", adminJobs);
 app.route("/api/admin/form-templates", adminFormTemplates);
 app.route("/api/admin/organizations", adminOrganizations);
+app.route("/api/admin/plaid-usage", adminPlaidUsage);
 app.route("/api/admin/users", adminUsers);
 
 app.use("/api/account-settings/*", requireAuth);

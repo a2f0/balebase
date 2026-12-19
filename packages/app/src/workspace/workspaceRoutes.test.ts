@@ -85,6 +85,7 @@ describe("workspace routes", () => {
       "/root/global-templates/form-1": "rootGlobalTemplates",
       "/root/jobs": "rootJobs",
       "/root/organizations/org-1": "rootOrganizations",
+      "/root/plaid-usage": "rootPlaidUsage",
       "/root/users": "rootUsers",
     };
     for (const [pathname, page] of Object.entries(pages)) {

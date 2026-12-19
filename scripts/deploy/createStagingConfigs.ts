@@ -54,6 +54,8 @@ api.vars = {
   INBOUND_EMAIL_DOMAIN: "inbox-staging.balebase.com",
   PLAID_ENV: "sandbox",
   PLAID_REDIRECT_URI: "https://app-staging.balebase.com/finance",
+  // Sandbox connections are free.
+  PLAID_TRANSACTIONS_MONTHLY_USD: "0",
   STRIPE_PORTAL_CONFIGURATION_ID:
     Reflect.get(process.env, "STAGING_STRIPE_PORTAL_CONFIGURATION_ID") ?? "",
   STRIPE_PRO_LEGACY_PRICE_IDS: "",

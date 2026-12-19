@@ -3,6 +3,7 @@ import { activityRoutes } from "./activity";
 import { adminFormTemplatesRoutes } from "./adminFormTemplates";
 import { adminJobsRoutes } from "./adminJobs";
 import { adminOrganizationsRoutes } from "./adminOrganizations";
+import { adminPlaidUsageRoutes } from "./adminPlaidUsage";
 import { adminUsersRoutes } from "./adminUsers";
 import { apiKeysRoutes } from "./apiKeys";
 import { billingRoutes } from "./billing";
@@ -32,6 +33,7 @@ export const routes: Record<string, Record<string, Route>> = {
   adminFormTemplates: adminFormTemplatesRoutes,
   adminJobs: adminJobsRoutes,
   adminOrganizations: adminOrganizationsRoutes,
+  adminPlaidUsage: adminPlaidUsageRoutes,
   adminUsers: adminUsersRoutes,
   apiKeys: apiKeysRoutes,
   forms: formsRoutes,

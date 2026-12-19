@@ -274,12 +274,14 @@ describe("workspace paths", () => {
       "/root/global-templates",
       "/root/global-templates/nfpa70e_global",
       "/root/jobs",
+      "/root/plaid-usage",
       "/invite",
     ]) {
       expect(organizationPathRequiresAccess(path)).toBeFalse();
     }
     expect(organizationPathRequiresAccess("/admin")).toBeTrue();
     expect(isRootAdminPath("/root/jobs")).toBeTrue();
+    expect(isRootAdminPath("/root/plaid-usage")).toBeTrue();
     expect(isRootAdminPath("/root/users")).toBeTrue();
     expect(isRootAdminPath("/root/organizations")).toBeTrue();
     expect(

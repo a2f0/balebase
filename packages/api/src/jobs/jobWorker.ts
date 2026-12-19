@@ -16,7 +16,11 @@ export async function consumeJobs(
       if (job && isSyncJob(job)) {
         await runSyncPage(env, job, requestPlaid);
       } else if (job) {
-        await runMaintenanceJob(env.DB, job, maintenanceTask(env, job));
+        await runMaintenanceJob(
+          env.DB,
+          job,
+          maintenanceTask(env, job, requestPlaid),
+        );
       }
       message.ack();
     } catch (error) {

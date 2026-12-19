@@ -318,8 +318,8 @@ it("purges an organization whose transactions, notes, and email links advance it
     INSERT INTO organization (id, name, slug, createdAt, deletedAt)
       VALUES ('purge', 'Purge', 'purge', '2020-01-01', '2020-02-01');
     INSERT INTO plaid_items (id, organization_id, plaid_item_id,
-      access_token_ciphertext, access_token_iv, created_by, created_at, updated_at)
-      VALUES ('bank', 'purge', 'bank', 'c', 'iv', 'actor', '2020-01-01', '2020-01-01');
+      access_token_ciphertext, access_token_iv, status, created_by, created_at, updated_at)
+      VALUES ('bank', 'purge', 'bank', '', '', 'disconnected', 'actor', '2020-01-01', '2020-01-01');
     INSERT INTO plaid_accounts (id, plaid_account_id, organization_id,
       plaid_item_record_id, name, type, updated_at)
       VALUES ('account', 'account', 'purge', 'bank', 'Checking', 'depository', '2020-01-01');

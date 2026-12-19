@@ -342,6 +342,44 @@ After deployment, enable daily sync on a Sandbox connection, start a manual sync
 close the page, then reopen it and verify the completed status. Confirm only one
 job per opted-in connection and UTC day and verify failures can be retried.
 
+## Plaid usage and cost
+
+**Root Admin → Plaid usage** counts the bank connections Plaid bills, from
+Balebase's own records. Plaid has no API for charges or invoices; its Dashboard
+and monthly invoice are the final word. To show an estimated cost, set
+`PLAID_TRANSACTIONS_MONTHLY_USD` in `packages/api/wrangler.jsonc` to the price
+per connection per month in our Plaid agreement, such as `"0.30"`, and deploy
+the API. Leave it empty to show counts only, or set `"0"` on a free plan.
+Staging uses Plaid's Sandbox, which is free.
+
+Balebase requests only the Transactions product. Adding another billed product,
+or calling a per-request endpoint such as `/transactions/refresh`, makes this
+estimate too low until the page accounts for it.
+
+A connection marked **not removed at Plaid** was deleted here while Plaid still
+had its Item, so nothing here can remove it. Give Plaid support its Item ID:
+
+```sql
+SELECT plaid_item_id, organization_id, connected_at, deleted_at
+FROM plaid_item_usage
+WHERE removed_at IS NULL AND deleted_at IS NOT NULL;
+```
+
+After support removes it, record the removal and reduce the row to the months it
+was billed for, as deleting a removed connection does. Give the date as
+`YYYY-MM-DD`; without a valid one, the statement changes nothing:
+
+```sql
+UPDATE plaid_item_usage
+SET removed_at = strftime('%Y-%m-01T00:00:00.000Z', 'REPLACE_REMOVAL_DATE'),
+  connected_at = substr(connected_at, 1, 7) || '-01T00:00:00.000Z',
+  connection_id = lower(hex(randomblob(16))),
+  organization_id = NULL, plaid_item_id = NULL, deleted_at = NULL
+WHERE plaid_item_id = 'REPLACE_PLAID_ITEM_ID'
+  AND removed_at IS NULL AND deleted_at IS NOT NULL
+  AND date('REPLACE_REMOVAL_DATE') IS NOT NULL;
+```
+
 ## Deploy production
 
 The full deployment checks the repository, applies D1 migrations, deploys the
@@ -842,6 +880,43 @@ failed organization IDs.
 The purge queues the organization's uploads, raw messages and attachments,
 contract documents, templates, employee forms, and screening consents for file
 cleanup.
+
+Before that, the job removes each of the organization's remaining banks at Plaid
+(`/item/remove`), because the purge deletes the only tokens that can, and Plaid
+bills an Item until it is removed. If Plaid refuses, the organization is kept
+with its remaining tokens, reported as `failed.providerError`, and tried again
+on a later run. A bank that stays refused needs its error fixed: the Worker logs
+`plaid_request_failed` with Plaid's code and request ID. When Plaid gives no
+clear answer, the bank stays `disconnecting` and the next run finishes it.
+Restoring an organization after a failed run leaves the banks already removed
+disconnected; its members connect them again. The purge no longer reaches a bank
+it left `disconnecting`, so a member finishes it with **Retry disconnect** first.
+
+An organization whose purge fails on every run has a bank that cannot be removed
+from here: its token cannot be decrypted (`failed.unexpectedError`, with no
+`plaid_request_failed` log), or Plaid always answers `INVALID_ACCESS_TOKEN`.
+First check that the Worker has the right `PLAID_TOKEN_ENCRYPTION_KEY` and Plaid
+environment. If it does, find the bank and have Plaid support remove its Item:
+
+```sql
+SELECT id, plaid_item_id, status, error_code FROM plaid_items
+WHERE organization_id = 'REPLACE_ORGANIZATION_ID' AND status <> 'disconnected';
+```
+
+Only once Plaid confirms the removal, mark it disconnected. The next run then
+purges the organization:
+
+```sql
+UPDATE plaid_items
+SET status = 'disconnected', access_token_ciphertext = '', access_token_iv = '',
+  cursor = NULL, daily_sync = 0, disconnect_lease_until = NULL,
+  disconnected_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+WHERE id = 'REPLACE_CONNECTION_ID'
+  AND organization_id = 'REPLACE_ORGANIZATION_ID'
+  AND (status IN ('active', 'error') OR (status = 'disconnecting'
+    AND disconnect_lease_until <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')));
+```
 
 Each organization's eligibility check, deletion, foreign-key cascades,
 file-cleanup tombstones, and purge record commit in one D1 batch. A restore

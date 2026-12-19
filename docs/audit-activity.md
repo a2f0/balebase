@@ -77,7 +77,9 @@ keep each event's subject distinct per deletion so later batches of the same
 run are not taken for redeliveries.
 
 Maintenance jobs record their changes this way: the purges of accounts and
-organizations (as platform purge history, below), the Free-plan retention purge
+organizations (as platform purge history, below), each bank the organization
+purge disconnects first (`finance.connection_disconnected`, which stays visible
+only if the purge then fails), the Free-plan retention purge
 (`organization.form_runs_purged` on the organization, with the number of forms
 removed), the discarded global template purge (`project.template_disabled`
 with `reason: template_purged` on each project that had the template), and the

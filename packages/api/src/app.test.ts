@@ -69,6 +69,7 @@ describe("api", () => {
   it("requires authentication for maintenance and account deletion routes", async () => {
     for (const [path, method] of [
       ["/api/admin/jobs", "GET"],
+      ["/api/admin/plaid-usage", "GET"],
       ["/api/admin/users", "GET"],
       ["/api/admin/users/user-id/deletion", "POST"],
       ["/api/admin/users/user-id/deletion", "DELETE"],
