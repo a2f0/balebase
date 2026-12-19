@@ -342,6 +342,31 @@ After deployment, enable daily sync on a Sandbox connection, start a manual sync
 close the page, then reopen it and verify the completed status. Confirm only one
 job per opted-in connection and UTC day and verify failures can be retried.
 
+## Plaid usage and cost
+
+**Root Admin → Plaid usage** counts the bank connections Plaid bills, from
+Balebase's own records. Plaid has no API for charges or invoices; its Dashboard
+and monthly invoice are the final word. To show an estimated cost, set
+`PLAID_TRANSACTIONS_MONTHLY_USD` in `packages/api/wrangler.jsonc` to the price
+per connection per month in our Plaid agreement, such as `"0.30"`, and deploy
+the API. Leave it empty to show counts only, or set `"0"` on a free plan.
+Staging uses Plaid's Sandbox, which is free.
+
+Balebase requests only the Transactions product. Adding another billed product,
+or calling a per-request endpoint such as `/transactions/refresh`, makes this
+estimate too low until the page accounts for it.
+
+A connection marked **not removed at Plaid** was deleted here while Plaid still
+had its Item, so nothing here can remove it. Give Plaid support its Item ID:
+
+```sql
+SELECT plaid_item_id, organization_id, connected_at, deleted_at
+FROM plaid_item_usage
+WHERE removed_at IS NULL AND deleted_at IS NOT NULL;
+```
+
+After support removes it, set that row's `removed_at` to the removal time.
+
 ## Deploy production
 
 The full deployment checks the repository, applies D1 migrations, deploys the
@@ -842,6 +867,13 @@ failed organization IDs.
 The purge queues the organization's uploads, raw messages and attachments,
 contract documents, templates, employee forms, and screening consents for file
 cleanup.
+
+Before that, the job removes each of the organization's remaining banks at Plaid
+(`/item/remove`), because the purge deletes the only tokens that can, and Plaid
+bills an Item until it is removed. If Plaid refuses, the organization is kept
+with its remaining tokens, reported as `failed.providerError`, and tried again
+on a later run. A bank that stays refused needs its error fixed: the Worker logs
+`plaid_request_failed` with Plaid's code and request ID.
 
 Each organization's eligibility check, deletion, foreign-key cascades,
 file-cleanup tombstones, and purge record commit in one D1 batch. A restore

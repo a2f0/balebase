@@ -10,6 +10,7 @@ import {
 } from "@balebase/validators/jobItems";
 import { StripeApiError } from "../billing/stripe";
 import { CheckrRequestError } from "../employeeForms/checkr";
+import { PlaidApiError } from "../finance/plaid";
 import { captureApiError } from "../shared/diagnostics";
 import type { JobRow } from "./jobRuns";
 
@@ -143,6 +144,11 @@ function failureReason(cause: unknown): {
   if (cause instanceof CheckrRequestError)
     return {
       context: { provider: "checkr", status: cause.status },
+      reason: "providerError",
+    };
+  if (cause instanceof PlaidApiError)
+    return {
+      context: { provider: "plaid", status: cause.status },
       reason: "providerError",
     };
   return { reason: "unexpectedError" };

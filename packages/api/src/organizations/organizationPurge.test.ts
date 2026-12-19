@@ -306,6 +306,9 @@ it("removes job history with its bank connection and with a purged organization"
     insertRun.run(`${item}-sync`, "syncFinanceConnection", item, organization);
     insertLog.run(`${item}-sync`);
   }
+  f.database.exec(
+    "UPDATE plaid_items SET status = 'disconnected' WHERE id = 'purge-bank'",
+  );
   insertRun.run("purge-org-run", "purgeRequestedUsers", null, "purge");
   insertLog.run("purge-org-run");
   const remaining = () => ({

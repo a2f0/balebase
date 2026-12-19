@@ -21,6 +21,8 @@ export interface Bindings {
   PLAID_REDIRECT_URI?: string;
   PLAID_SECRET?: string;
   PLAID_TOKEN_ENCRYPTION_KEY?: string;
+  /** What Plaid charges per connection per month, such as "0.30". */
+  PLAID_TRANSACTIONS_MONTHLY_USD?: string;
   STRIPE_PRO_PRICE_ID?: string;
   STRIPE_PRO_LEGACY_PRICE_IDS?: string;
   STRIPE_PORTAL_CONFIGURATION_ID?: string;

@@ -31,9 +31,9 @@ unfinished.](diagrams/job-item-reporting.svg)
   fails an item or stops the batch.
 - The logs are written only while the run still holds its lease, so a run
   that recovery already marked interrupted adds nothing.
-- A thrown error is reported by kind: a retained-record constraint, a Stripe
-  or Checkr request with its HTTP status, or unexpected. Its message never
-  reaches the report, the logs, or the admin page.
+- A thrown error is reported by kind: a retained-record constraint, a Stripe,
+  Checkr, or Plaid request with its HTTP status, or unexpected. Its message
+  never reaches the report, the logs, or the admin page.
 
 ## Outcomes
 
@@ -51,7 +51,7 @@ and **Would fail**.
 
 | Job | Item | Skipped | Blocked | Failed |
 | --- | --- | --- | --- | --- |
-| Purge deleted organizations | organization | `alreadyRemoved`, `restored`, `noLongerEligible` | | thrown |
+| Purge deleted organizations | organization | `alreadyRemoved`, `restored`, `noLongerEligible`, `claimedElsewhere` | | thrown |
 | Purge requested user accounts | account | `alreadyRemoved`, `deletionCanceled`, `noLongerEligible` | `protectedAccount`, `activeOrganizationMember`, `contractAttribution`, `retainedRecords` | thrown |
 | Purge expired Free form history | form | `noLongerEligible` | | |
 | Purge discarded global templates | global template | `noLongerEligible` | | |

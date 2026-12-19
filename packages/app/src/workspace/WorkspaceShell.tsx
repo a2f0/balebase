@@ -24,7 +24,11 @@ import { AppLink } from "../shared/AppLink";
 import { useAction } from "../shared/useAction";
 import { SidebarResizeHandle } from "./SidebarResizeHandle";
 import { readSidebarWidth } from "./sidebarWidth";
-import { backgroundCheckPath, financeOverviewPath } from "./workspacePaths";
+import {
+  adminPlaidUsagePath,
+  backgroundCheckPath,
+  financeOverviewPath,
+} from "./workspacePaths";
 
 export interface WorkspaceUser {
   email: string;
@@ -54,6 +58,7 @@ export type WorkspacePage =
   | "rootGlobalTemplates"
   | "rootJobs"
   | "rootOrganizations"
+  | "rootPlaidUsage"
   | "rootUsers";
 
 interface WorkspaceShellProps {
@@ -380,6 +385,12 @@ function navigationFor({
           icon: "refresh",
           label: "Jobs",
           page: "rootJobs",
+        },
+        {
+          href: adminPlaidUsagePath(),
+          icon: "finance",
+          label: "Plaid usage",
+          page: "rootPlaidUsage",
         },
       ],
       label: "Root Admin",

@@ -1,3 +1,5 @@
+import { type PlaidRequest, plaidRequest } from "../finance/plaid";
+import { disconnectOrganizationItems } from "../finance/plaidItemRemoval";
 import { explainItem, type MaintenanceRun } from "../jobs/jobItems";
 import { MaintenanceFailure } from "../jobs/maintenanceFailure";
 import {
@@ -18,6 +20,16 @@ const purgeable = `organization.id = ? AND organization.deletedAt IS NOT NULL
   AND julianday(organization.deletedAt) <= julianday(?)`;
 
 /**
+ * An organization with no bank left at Plaid. Deleting a connection deletes
+ * the only token that can remove its Item, which Plaid would bill forever.
+ */
+const banksRemoved = `NOT EXISTS (SELECT 1 FROM plaid_items
+  WHERE plaid_items.organization_id = organization.id
+    AND plaid_items.status <> 'disconnected')`;
+
+/**
+ * Each organization's banks are disconnected at Plaid first; one that Plaid
+ * refuses to remove fails the organization, which a later run tries again.
  * Each organization's cascades, durable file cleanup, and purge record commit
  * together. The record (`organization.purged`, platform activity that root
  * admins read) outlives the organization's own activity: it keeps who asked
@@ -25,9 +37,10 @@ const purgeable = `organization.id = ? AND organization.deletedAt IS NOT NULL
  * but not the organization's name.
  */
 export async function purgeDeletedOrganizations(
-  environment: Pick<Bindings, "DB">,
+  environment: Bindings,
   run: MaintenanceRun,
   now = new Date(),
+  requestPlaid: PlaidRequest = plaidRequest,
 ) {
   const actor = maintenanceActor("purgeDeletedOrganizations", run.id);
   const cutoff = new Date(now.getTime() - retentionMilliseconds).toISOString();
@@ -48,12 +61,16 @@ export async function purgeDeletedOrganizations(
       )
         .bind(now.toISOString(), id)
         .run();
+      await disconnectOrganizationItems(environment, requestPlaid, actor, id, {
+        bindings: [id, cutoff],
+        sql: `EXISTS (SELECT 1 FROM organization WHERE ${purgeable})`,
+      });
       // Recheck eligibility atomically with this organization's cascades. A
       // restore committed first wins, and no R2 writes precede this decision.
       const [, result] = await environment.DB.batch<{ id: string }>([
         purgeRecord(environment.DB, actor, now, id, cutoff),
         environment.DB.prepare(
-          `DELETE FROM organization WHERE ${purgeable} RETURNING id`,
+          `DELETE FROM organization WHERE ${purgeable} AND ${banksRemoved} RETURNING id`,
         ).bind(id, cutoff),
       ]);
       if (result?.results.length) {
@@ -62,7 +79,7 @@ export async function purgeDeletedOrganizations(
       } else {
         output.skipped++;
         const { context, reason } = await explainItem(
-          () => skippedOrganization(environment.DB, id),
+          () => skippedOrganization(environment.DB, id, cutoff),
           { reason: "noLongerEligible" as const },
         );
         run.report.skipped({ id, type: "organization" }, reason, context);
@@ -98,13 +115,18 @@ export async function previewDeletedOrganizationPurge(
 }
 
 // Why the purge's recheck kept an organization it selected: it changed after
-// it was selected.
+// it was selected, or one of its banks is still being disconnected.
 async function skippedOrganization(
   database: D1Database,
   id: string,
+  cutoff: string,
 ): Promise<{
   context?: { deletedAt: string };
-  reason: "alreadyRemoved" | "noLongerEligible" | "restored";
+  reason:
+    | "alreadyRemoved"
+    | "claimedElsewhere"
+    | "noLongerEligible"
+    | "restored";
 }> {
   const current = await database
     .prepare(`SELECT "deletedAt" AS deletedAt FROM organization WHERE id = ?`)
@@ -112,6 +134,12 @@ async function skippedOrganization(
     .first<{ deletedAt: string | null }>();
   if (!current) return { reason: "alreadyRemoved" };
   if (!current.deletedAt) return { reason: "restored" };
+  // Still due, so a bank that something else was disconnecting kept it.
+  const due = await database
+    .prepare(`SELECT id FROM organization WHERE ${purgeable}`)
+    .bind(id, cutoff)
+    .first();
+  if (due) return { reason: "claimedElsewhere" };
   return {
     context: { deletedAt: current.deletedAt },
     reason: "noLongerEligible",
@@ -143,6 +171,6 @@ function purgeRecord(
                    'deletedByEmail', ${fromDeletion("event.actor_email")},
                    'via', ${fromDeletion("json_extract(event.details, '$.via')")}
                  ) AS details
-          FROM organization WHERE ${purgeable}`,
+          FROM organization WHERE ${purgeable} AND ${banksRemoved}`,
   });
 }

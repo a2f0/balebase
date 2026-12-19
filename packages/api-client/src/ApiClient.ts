@@ -3,6 +3,7 @@ import { activityApi } from "./activity";
 import { adminFormTemplatesApi } from "./adminFormTemplates";
 import { adminJobsApi } from "./adminJobs";
 import { adminOrganizationsApi } from "./adminOrganizations";
+import { adminPlaidUsageApi } from "./adminPlaidUsage";
 import { adminUsersApi } from "./adminUsers";
 import { apiKeysApi } from "./apiKeys";
 import { billingApi } from "./billing";
@@ -55,6 +56,9 @@ export class ApiClient extends Transport {
   }
   get adminOrganizations() {
     return this.#area(adminOrganizationsApi);
+  }
+  get adminPlaidUsage() {
+    return this.#area(adminPlaidUsageApi);
   }
   get adminUsers() {
     return this.#area(adminUsersApi);

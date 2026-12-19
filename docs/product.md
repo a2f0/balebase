@@ -286,10 +286,24 @@ for each organization are removed together and their files are queued for
 **Purge deleted files**, which waits at least 15 minutes for uploads to finish
 and retries storage failures. File cleanup removes 25 objects per run, so a large
 backlog can take days to drain; root admins can start additional cleanup runs.
-User accounts are retained and follow the separate account-deletion policy. Each
+User accounts are retained and follow the separate account-deletion policy. The
+organization's banks are disconnected at Plaid before its records go; if Plaid
+refuses, the organization fails and a later run tries again. Each
 purge records `organization.purged` in **Root Admin → Jobs → Purge history**
 with who deleted the organization and how (owner or root admin), but not its
 name; the organization's own activity is removed with it.
+
+**Root Admin → Plaid usage** (`/root/plaid-usage`) shows how many bank
+connections Plaid bills this month, by organization and over the last 12
+months, with an estimated cost once
+[a rate is set](operations.md#plaid-usage-and-cost). Plaid bills every
+connection that exists at any point in a UTC calendar month, in full, including
+those with sync errors. The page warns about connections deleted here without
+being removed at Plaid, which it keeps billing. The counts come from Balebase's
+own records (`plaid_item_usage`), which outlive a deleted connection and a
+purged organization; they leave out connections deleted before migration
+`0110_record_plaid_item_usage.sql`, and they still count a connection whose
+owner revoked access at Plaid or the bank.
 
 Root Admin → Jobs shows each job's run schedule. Production maintenance is
 queued hourly at 17 minutes past the hour (UTC); staging maintenance is manual

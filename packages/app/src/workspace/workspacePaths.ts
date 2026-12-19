@@ -317,6 +317,7 @@ export function isRootAdminPath(pathname: string) {
     isWithin(pathname, adminJobPath()) ||
     isWithin(pathname, adminUserPath()) ||
     isWithin(pathname, adminOrganizationPath()) ||
+    isWithin(pathname, adminPlaidUsagePath()) ||
     isWithin(pathname, globalTemplatesPath())
   );
 }
@@ -355,6 +356,11 @@ export function adminOrganizationPath(organizationId?: string) {
 
 export function adminOrganizationIdForPath(pathname: string) {
   return recordIdForPath(pathname, adminOrganizationPath());
+}
+
+/** What Plaid bills the platform for, for root admins. */
+export function adminPlaidUsagePath() {
+  return "/root/plaid-usage";
 }
 
 /** Global templates, or one global template being managed there. */

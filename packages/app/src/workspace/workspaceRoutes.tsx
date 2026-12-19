@@ -5,6 +5,7 @@ import { Activity } from "../activity/Activity";
 import { AdminGlobalTemplates } from "../admin/AdminGlobalTemplates";
 import { AdminJobs } from "../admin/AdminJobs";
 import { AdminOrganizations } from "../admin/AdminOrganizations";
+import { AdminPlaidUsage } from "../admin/AdminPlaidUsage";
 import { AdminUsers } from "../admin/AdminUsers";
 import { BackgroundChecks } from "../backgroundChecks/BackgroundChecks";
 import { Businesses } from "../businesses/Businesses";
@@ -31,6 +32,7 @@ import type { WorkspacePage } from "./WorkspaceShell";
 import {
   adminJobPath,
   adminOrganizationPath,
+  adminPlaidUsagePath,
   adminUserPath,
   globalTemplatesPath,
   isWithin,
@@ -226,6 +228,11 @@ const routes: WorkspaceRoute[] = [
     render: ({ navigate, pathname }) => (
       <AdminOrganizations onNavigate={navigate} pathname={pathname} />
     ),
+  },
+  {
+    matches: exactly(adminPlaidUsagePath()),
+    page: "rootPlaidUsage",
+    render: ({ navigate }) => <AdminPlaidUsage onNavigate={navigate} />,
   },
   {
     matches: exactly("/account", "/account/security"),

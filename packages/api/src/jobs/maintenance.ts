@@ -19,6 +19,7 @@ import {
   previewCheckrScreeningRefresh,
   refreshActiveCheckrScreenings,
 } from "../employeeForms/checkrSync";
+import { type PlaidRequest, plaidRequest } from "../finance/plaid";
 import {
   previewDiscardedFormTemplatePurge,
   purgeDiscardedFormTemplates,
@@ -58,7 +59,7 @@ export const maintenanceJobs = [
     id: "purgeDeletedOrganizations",
     name: "Purge deleted organizations",
     description:
-      "Permanently deletes up to 25 organizations deleted at least 30 days ago and their workspace records. Files are queued for the Purge deleted files job after its upload grace period. Restoration is no longer possible after the purge.",
+      "Permanently deletes up to 25 organizations deleted at least 30 days ago and their workspace records, after disconnecting their banks at Plaid. Files are queued for the Purge deleted files job after its upload grace period. Restoration is no longer possible after the purge.",
   },
   {
     id: "purgeRequestedUsers",
@@ -138,10 +139,13 @@ type RunSource =
   | { trigger: "manual"; actorUserId: string; dryRun?: boolean }
   | { trigger: "scheduled"; cron: string; scheduledTime: number };
 
-function maintenanceTasks(environment: Bindings): MaintenanceTasks {
+function maintenanceTasks(
+  environment: Bindings,
+  requestPlaid: PlaidRequest,
+): MaintenanceTasks {
   return {
     purgeDeletedOrganizations: (run) =>
-      purgeDeletedOrganizations(environment, run),
+      purgeDeletedOrganizations(environment, run, new Date(), requestPlaid),
     purgeRequestedUsers: (run) => purgeRequestedUsers(environment, run),
     purgeDeletedObjects: async (run) => ({
       purged: await purgeDeletedObjects(environment, run.report),
@@ -211,11 +215,16 @@ export function maintenanceDryRuns(environment: Bindings): MaintenanceTasks {
 }
 
 /** The task a claimed maintenance run performs: the job, or its dry run. */
-export function maintenanceTask(environment: Bindings, job: JobRow) {
+export function maintenanceTask(
+  environment: Bindings,
+  job: JobRow,
+  requestPlaid: PlaidRequest = plaidRequest,
+) {
   if (!isMaintenanceJobId(job.job_id)) return undefined;
-  return (job.dry_run ? maintenanceDryRuns : maintenanceTasks)(environment)[
-    job.job_id
-  ];
+  const tasks = job.dry_run
+    ? maintenanceDryRuns(environment)
+    : maintenanceTasks(environment, requestPlaid);
+  return tasks[job.job_id];
 }
 
 /**

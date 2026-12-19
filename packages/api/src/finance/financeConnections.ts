@@ -9,8 +9,9 @@ import { readBody, respond } from "../shared/respond";
 import type { FinanceContext } from "./financeContext";
 import { requireEncryptionKey } from "./financeLinkTokens";
 import type { PlaidItemRow } from "./financeSync";
-import { PlaidApiError, type PlaidRequest } from "./plaid";
-import { decryptToken, encryptToken } from "./plaidCrypto";
+import type { PlaidRequest } from "./plaid";
+import { encryptToken } from "./plaidCrypto";
+import { disconnectedStatement, removeItem } from "./plaidItemRemoval";
 
 interface ExchangeResponse {
   access_token: string;
@@ -68,15 +69,13 @@ export async function disconnectConnection(
   const organizationId = context.get("organizationId");
   const item = await findItem(context.env.DB, organizationId, connectionId);
   if (!item) return context.json({ error: "Connection not found." }, 404);
-  const accessToken = await decryptToken(
-    {
-      ciphertext: item.access_token_ciphertext,
-      iv: item.access_token_iv,
-    },
-    requireEncryptionKey(context.env),
-    `${organizationId}:${item.id}`,
+  const removal = await removeItem(
+    context.env,
+    requestPlaid,
+    organizationId,
+    item,
   );
-  if (!(await claimDisconnection(context.env.DB, item.id)))
+  if (removal === "busy")
     return context.json(
       {
         error:
@@ -84,23 +83,6 @@ export async function disconnectConnection(
       },
       409,
     );
-  try {
-    await requestPlaid(context.env, "/item/remove", {
-      access_token: accessToken,
-    });
-  } catch (error) {
-    // The earlier request may have removed the remote Item before its local
-    // commit was interrupted. An expired claim can finish that disconnection.
-    const alreadyRemoved =
-      error instanceof PlaidApiError &&
-      (error.code === "ITEM_NOT_FOUND" ||
-        (item.status === "disconnecting" &&
-          error.code === "INVALID_ACCESS_TOKEN"));
-    if (!alreadyRemoved) {
-      await releaseDisconnectionClaim(context.env.DB, item, error);
-      throw error;
-    }
-  }
   if (!(await recordDisconnection(context, item)))
     return context.json(
       { error: "Connection changed. Reload and try again." },
@@ -109,65 +91,18 @@ export async function disconnectConnection(
   return context.body(null, 204);
 }
 
-async function releaseDisconnectionClaim(
-  database: D1Database,
-  item: { id: string; status: string },
-  error: unknown,
-) {
-  await database
-    .prepare(
-      `UPDATE plaid_items SET status = ?, disconnect_lease_until = NULL,
-        error_code = CASE WHEN ? THEN ? ELSE error_code END,
-        error_message = CASE WHEN ? THEN ? ELSE error_message END
-        WHERE id = ? AND status = 'disconnecting'`,
-    )
-    .bind(
-      item.status === "disconnecting" ? "error" : item.status,
-      item.status === "disconnecting" ? 1 : 0,
-      error instanceof PlaidApiError ? error.code : "DISCONNECT_FAILED",
-      item.status === "disconnecting" ? 1 : 0,
-      error instanceof PlaidApiError
-        ? error.message
-        : "Could not disconnect this bank. Try again.",
-      item.id,
-    )
-    .run();
-}
-
-/** Waiting jobs must not prevent revoking bank access during an outage. Only a
- * live consumer blocks the claim; the same transaction cancels all other work. */
-async function claimDisconnection(database: D1Database, id: string) {
-  const now = new Date().toISOString();
-  const [claimed] = await database.batch([
-    database
-      .prepare(`UPDATE plaid_items SET status = 'disconnecting', disconnect_lease_until = ?
-      WHERE id = ? AND (status IN ('active', 'error') OR
-        (status = 'disconnecting' AND disconnect_lease_until <= ?)) AND NOT EXISTS
-        (SELECT 1 FROM job_runs WHERE connection_id = ?
-          AND status = 'running' AND lease_until > ?)`)
-      .bind(new Date(Date.now() + 20 * 60_000).toISOString(), id, now, id, now),
-    database
-      .prepare(`UPDATE job_runs SET status = 'cancelled', finished_at = ?,
-      lease_until = NULL, error_code = 'SYNC_CANCELLED',
-      error_message = 'Cancelled by a disconnect request.'
-      WHERE connection_id = ? AND status IN ('queued', 'running') AND changes() > 0`)
-      .bind(now, id),
-  ]);
-  return Boolean(claimed?.meta.changes);
-}
-
 async function recordDisconnection(
   context: FinanceContext,
   item: NonNullable<Awaited<ReturnType<typeof findItem>>>,
 ) {
   const now = new Date().toISOString();
   const [result] = await activityBatch(context.env.DB, context.get("apiKey"), [
-    context.env.DB.prepare(
-      `UPDATE plaid_items SET access_token_ciphertext = '', access_token_iv = '', cursor = NULL,
-      status = 'disconnected', daily_sync = 0, disconnect_lease_until = NULL,
-      error_code = NULL, error_message = NULL, disconnected_at = ?, updated_at = ?
-      WHERE id = ? AND organization_id = ? AND status = 'disconnecting'`,
-    ).bind(now, now, item.id, context.get("organizationId")),
+    disconnectedStatement(
+      context.env.DB,
+      context.get("organizationId"),
+      item.id,
+      now,
+    ),
     activityStatement(
       context.env.DB,
       {
