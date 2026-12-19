@@ -819,6 +819,28 @@ it.each(["queued", "backoff", "expired"])(
   },
 );
 
+it("lets an unfinished disconnect be retried after Plaid fails again", async () => {
+  const fixture = await queuedFixture();
+  fixture.database
+    .query(`UPDATE plaid_items SET status = 'disconnecting',
+      disconnect_lease_until = ?`)
+    .run(new Date(Date.now() - 60_000).toISOString());
+  let calls = 0;
+  const app = testApp("org_user-1", async () => {
+    throw ++calls === 1
+      ? new PlaidApiError("Unavailable", "INTERNAL_SERVER_ERROR", 500)
+      : new PlaidApiError("Already removed", "INVALID_ACCESS_TOKEN", 400);
+  });
+  const disconnect = () =>
+    jsonRequest(app, fixture.bindings, `/connections/${fixture.id}`, "DELETE");
+  const status = () =>
+    fixture.database.query("SELECT status FROM plaid_items").get();
+  expect((await disconnect()).status).toBe(502);
+  expect(status()).toEqual({ status: "disconnecting" });
+  expect((await disconnect()).status).toBe(204);
+  expect(status()).toEqual({ status: "disconnected" });
+});
+
 it("finishes disconnecting after a lost Plaid removal response", async () => {
   const fixture = await queuedFixture();
   let calls = 0;

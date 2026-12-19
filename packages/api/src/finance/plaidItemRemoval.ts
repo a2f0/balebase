@@ -27,7 +27,8 @@ interface RemovalOptions {
   /**
    * Keeps a bank `disconnecting` when Plaid's answer does not say whether the
    * Item is gone, so a retry that finds its token invalid can finish. Without
-   * it, the bank goes back to the status it had.
+   * it, the bank goes back to the status it had. A bank that was already
+   * `disconnecting` always stays so.
    */
   keepUnanswered?: boolean;
 }
@@ -69,9 +70,12 @@ export async function removeItem(
         (item.status === "disconnecting" &&
           error.code === "INVALID_ACCESS_TOKEN"));
     if (!alreadyRemoved) {
-      if (keepUnanswered && mayBeRemoved(item, error))
+      if (
+        item.status === "disconnecting" ||
+        (keepUnanswered && isUnanswered(error))
+      )
         await expireDisconnectionClaim(env.DB, item.id);
-      else await releaseDisconnectionClaim(env.DB, item, error);
+      else await releaseDisconnectionClaim(env.DB, item);
       throw error;
     }
   }
@@ -164,9 +168,8 @@ async function recordPurgeDisconnection(
   ]);
 }
 
-/** No answer, or a server error, now or in an attempt this one retries. */
-function mayBeRemoved(item: RemovableItem, error: unknown) {
-  if (item.status === "disconnecting") return true;
+/** No answer, or a server error: Plaid may have removed the Item. */
+function isUnanswered(error: unknown) {
   if (!(error instanceof PlaidApiError)) return true;
   // Missing credentials stop a request before it reaches Plaid.
   return error.status >= 500 && error.code !== "NOT_CONFIGURED";
@@ -183,28 +186,17 @@ async function expireDisconnectionClaim(database: D1Database, id: string) {
     .run();
 }
 
+/** Puts a connection Plaid refused to remove back to the status it had. */
 async function releaseDisconnectionClaim(
   database: D1Database,
-  item: { id: string; status: string },
-  error: unknown,
+  item: RemovableItem,
 ) {
   await database
     .prepare(
-      `UPDATE plaid_items SET status = ?, disconnect_lease_until = NULL,
-        error_code = CASE WHEN ? THEN ? ELSE error_code END,
-        error_message = CASE WHEN ? THEN ? ELSE error_message END
-        WHERE id = ? AND status = 'disconnecting'`,
+      `UPDATE plaid_items SET status = ?, disconnect_lease_until = NULL
+       WHERE id = ? AND status = 'disconnecting'`,
     )
-    .bind(
-      item.status === "disconnecting" ? "error" : item.status,
-      item.status === "disconnecting" ? 1 : 0,
-      error instanceof PlaidApiError ? error.code : "DISCONNECT_FAILED",
-      item.status === "disconnecting" ? 1 : 0,
-      error instanceof PlaidApiError
-        ? error.message
-        : "Could not disconnect this bank. Try again.",
-      item.id,
-    )
+    .bind(item.status, item.id)
     .run();
 }
 
