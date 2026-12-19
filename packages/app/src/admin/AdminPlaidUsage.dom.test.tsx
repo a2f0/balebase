@@ -66,7 +66,7 @@ it("estimates this month, each organization, and past months", async () => {
   expect(text).toContain("$1.20");
   expect(text).toContain("December 2026");
   expect(text).toContain("2 billed connections since deleted");
-  expect(text).toContain("1 organization with fewer connections not shown.");
+  expect(text).toContain("1 more organization not shown.");
 });
 
 it("warns about connections Plaid still bills after they were deleted", async () => {

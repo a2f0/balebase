@@ -108,16 +108,20 @@ it("keeps billing a connection deleted without removing it at Plaid", async () =
   connect(f.database, "removed", "org-a", "2026-01-01T00:00:00.000Z");
   disconnect(f.database, "removed", "2026-02-01T00:00:00.000Z");
   f.database.exec("DELETE FROM organization WHERE id = 'org-a'");
+  for (const id of ["busy-1", "busy-2"])
+    connect(f.database, id, "org-b", "2026-01-01T00:00:00.000Z");
 
   const usage = await f.read();
-  expect(usage.totals).toMatchObject({ items: 1, live: 1, unremoved: 1 });
+  expect(usage.totals).toMatchObject({ items: 3, live: 3, unremoved: 1 });
+  // First despite having fewer connections, so the limit cannot hide it.
   expect(usage.organizations).toMatchObject([
-    { id: "org-a", name: null, unremoved: 1 },
+    { id: "org-a", items: 1, name: null, unremoved: 1 },
+    { id: "org-b", items: 2, name: "org-b", unremoved: 0 },
   ]);
   expect(
     f.database
       .query(
-        "SELECT connection_id, plaid_item_id FROM plaid_item_usage WHERE removed_at IS NULL",
+        "SELECT connection_id, plaid_item_id FROM plaid_item_usage WHERE deleted_at IS NOT NULL",
       )
       .all(),
   ).toEqual([{ connection_id: "leaked", plaid_item_id: "plaid-leaked" }]);

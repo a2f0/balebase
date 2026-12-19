@@ -72,7 +72,7 @@ adminPlaidUsage.get("/", async (context) => {
          LEFT JOIN organization ON organization.id = usage.organization_id
          WHERE ${billed} AND usage.organization_id IS NOT NULL
          GROUP BY usage.organization_id
-         ORDER BY items DESC, organization.name, usage.organization_id
+         ORDER BY unremoved DESC, items DESC, organization.name, usage.organization_id
          LIMIT ${organizationLimit}`,
       )
       .bind(current.end, current.start)

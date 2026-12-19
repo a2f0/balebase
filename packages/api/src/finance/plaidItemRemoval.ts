@@ -74,7 +74,7 @@ export async function removeItem(
         item.status === "disconnecting" ||
         (keepUnanswered && isUnanswered(error))
       )
-        await expireDisconnectionClaim(env.DB, item.id);
+        await expireDisconnectionClaim(env.DB, item.id, error);
       else await releaseDisconnectionClaim(env.DB, item);
       throw error;
     }
@@ -175,14 +175,27 @@ function isUnanswered(error: unknown) {
   return error.status >= 500 && error.code !== "NOT_CONFIGURED";
 }
 
-/** Lets the next attempt take over a removal that may have happened. */
-async function expireDisconnectionClaim(database: D1Database, id: string) {
+/** Lets the next attempt take over a removal that may have happened, and
+ * saves why this one did not finish. */
+async function expireDisconnectionClaim(
+  database: D1Database,
+  id: string,
+  error: unknown,
+) {
+  const failure =
+    error instanceof PlaidApiError
+      ? error
+      : {
+          code: "DISCONNECT_FAILED",
+          message: "Could not disconnect this bank. Try again.",
+        };
   await database
     .prepare(
-      `UPDATE plaid_items SET disconnect_lease_until = ?
+      `UPDATE plaid_items SET disconnect_lease_until = ?, error_code = ?,
+         error_message = ?
        WHERE id = ? AND status = 'disconnecting'`,
     )
-    .bind(new Date().toISOString(), id)
+    .bind(new Date().toISOString(), failure.code, failure.message, id)
     .run();
 }
 

@@ -124,9 +124,13 @@ it("finishes a removal whose answer was lost, even past a server error", async (
     new PlaidApiError("Unknown token.", "INVALID_ACCESS_TOKEN", 400),
   );
   const error = spyOn(console, "error").mockImplementation(() => {});
+  const savedError = () =>
+    f.database.query("SELECT error_code AS code FROM plaid_items").get();
   try {
     await expect(f.purge()).rejects.toThrow();
+    expect(savedError()).toEqual({ code: "DISCONNECT_FAILED" });
     await expect(f.purge()).rejects.toThrow();
+    expect(savedError()).toEqual({ code: "API_ERROR" });
   } finally {
     error.mockRestore();
   }

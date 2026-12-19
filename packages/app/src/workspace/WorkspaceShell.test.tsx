@@ -94,11 +94,13 @@ describe("workspace navigation", () => {
     expect(admin).not.toContain('href="/root/users"');
     expect(admin).not.toContain('href="/root/organizations"');
     expect(admin).not.toContain('href="/root/global-templates"');
+    expect(admin).not.toContain('href="/root/plaid-usage"');
     expect(rootAdmin).toContain('href="/root/users"');
     expect(rootAdmin).toContain('href="/root/organizations"');
     expect(rootAdmin).toContain('href="/root/global-templates"');
     expect(rootAdmin).toContain("Global templates");
     expect(rootAdmin).toContain('href="/root/jobs"');
+    expect(rootAdmin).toContain('href="/root/plaid-usage"');
     expect(rootAdmin).not.toContain('href="/organization"');
     expect(rootAdmin).not.toContain('href="/admin"');
   });

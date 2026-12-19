@@ -837,6 +837,14 @@ it("lets an unfinished disconnect be retried after Plaid fails again", async () 
     fixture.database.query("SELECT status FROM plaid_items").get();
   expect((await disconnect()).status).toBe(502);
   expect(status()).toEqual({ status: "disconnecting" });
+  expect(
+    fixture.database
+      .query("SELECT error_code, error_message FROM plaid_items")
+      .get(),
+  ).toEqual({
+    error_code: "INTERNAL_SERVER_ERROR",
+    error_message: "Unavailable",
+  });
   expect((await disconnect()).status).toBe(204);
   expect(status()).toEqual({ status: "disconnected" });
 });

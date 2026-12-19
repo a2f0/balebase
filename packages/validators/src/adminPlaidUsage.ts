@@ -32,7 +32,10 @@ const AdminPlaidUsageSchema = z.object({
   months: z.array(
     z.object({ items: z.number(), month: z.string().regex(/^\d{4}-\d{2}$/) }),
   ),
-  /** Organizations with a billed connection this month, the most first. */
+  /**
+   * Organizations with a billed connection this month: those with one not
+   * removed at Plaid first, then those with the most.
+   */
   organizations: z.array(AdminPlaidUsageOrganizationSchema),
   totals: z.object({
     ...itemCounts,

@@ -175,8 +175,8 @@ function OrganizationUsage({
       )}
       {hidden > 0 && (
         <p className="textSm textSubtle">
-          {countLabel(hidden, "organization")} with fewer connections not shown.
-          The totals above include them.
+          {countLabel(hidden, "more organization")} not shown. The totals above
+          include them.
         </p>
       )}
     </PageSection>
