@@ -32,13 +32,18 @@ RELEASE_PLAY_ASSET_PATHS = [
   RELEASE_NATIVE_DEBUG_SYMBOLS_PATH
 ].freeze
 ANDROID_RELEASE_VERSION_CODE_PROPERTY = 'balebaseVersionCode'
-# What the readiness lane expects the App Bundle to hold. The merged manifest
-# asks only for INTERNET, which the WebView needs, and AndroidX's permission for
-# its own unexported receivers. R8 minifies release builds, so the bundle must
-# carry the mapping.
+# What the readiness lane expects the App Bundle to hold. R8 minifies release
+# builds, so the bundle must carry the mapping.
 ANDROID_READINESS_EXPECTATIONS = {
   identifier: NATIVE_APP_IDENTIFIER,
-  permissions: %W[android.permission.INTERNET #{NATIVE_APP_IDENTIFIER}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION],
+  permissions: [
+    # The WebView and native HTTP requests.
+    'android.permission.INTERNET',
+    # @capacitor/network reads the connection state for offline work.
+    'android.permission.ACCESS_NETWORK_STATE',
+    # AndroidX protects its own unexported receivers with it.
+    "#{NATIVE_APP_IDENTIFIER}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+  ],
   minified: true
 }.freeze
 
