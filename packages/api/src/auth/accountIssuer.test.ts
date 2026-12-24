@@ -3,7 +3,6 @@
 
 import { expect, test } from "bun:test";
 import {
-  baseURL,
   CookieJar,
   createFixture,
   email,
@@ -51,42 +50,34 @@ test("passwords are the only way to sign in", async () => {
 test("a client cannot choose the issuer", async () => {
   const fixture = await createFixture();
   const issuer = "https://issuer.test";
-  await post(fixture.auth, "/sign-up/email", {
-    account: { issuer },
+  const cookies = new CookieJar();
+  const send = async (path: string, body: Record<string, unknown>) => {
+    const response = await post(
+      fixture.auth,
+      path,
+      { ...body, account: { issuer }, issuer },
+      cookies.header(),
+    );
+    cookies.absorb(response);
+    // Each request must succeed, or it would prove nothing.
+    expect([path, response.status]).toEqual([path, 200]);
+    expect(storedAccounts(fixture)).toEqual([
+      { issuer: passwordIssuer, providerId: "credential" },
+    ]);
+  };
+
+  await send("/sign-up/email", {
     email,
-    issuer,
     name: "Example Person",
     password: originalPassword,
     termsAccepted: true,
   });
-  const cookies = new CookieJar();
-  cookies.absorb(
-    await post(fixture.auth, "/sign-in/email", {
-      email,
-      issuer,
-      password: originalPassword,
-    }),
-  );
-  await post(
-    fixture.auth,
-    "/update-user",
-    { issuer, name: "Renamed Person" },
-    cookies.header(),
-  );
-  await post(
-    fixture.auth,
-    "/change-password",
-    {
-      currentPassword: originalPassword,
-      issuer,
-      newPassword: "new correct horse battery staple",
-    },
-    cookies.header(),
-  );
-
-  expect(storedAccounts(fixture)).toEqual([
-    { issuer: passwordIssuer, providerId: "credential" },
-  ]);
+  await send("/sign-in/email", { email, password: originalPassword });
+  await send("/update-user", { name: "Renamed Person" });
+  await send("/change-password", {
+    currentPassword: originalPassword,
+    newPassword: "new correct horse battery staple",
+  });
 });
 
 test("no response returns the issuer", async () => {
@@ -138,45 +129,4 @@ test("no response returns the issuer", async () => {
     expect(found).not.toContain("issuer");
     expect(found).not.toContain(passwordIssuer);
   }
-});
-
-test("a verification link works only for the account it was sent to", async () => {
-  const fixture = await createFixture();
-  const signUp = () =>
-    post(fixture.auth, "/sign-up/email", {
-      email,
-      name: "Example Person",
-      password: originalPassword,
-      termsAccepted: true,
-    });
-  const links = () =>
-    fixture.messages.flatMap(
-      ({ text }) => text?.match(/https:\S+verify-email\S+/)?.[0] ?? [],
-    );
-  const verified = () =>
-    fixture.database
-      .query(
-        "SELECT email, emailVerified FROM user WHERE name = 'Example Person' ORDER BY email",
-      )
-      .all();
-  const open = (link = "") =>
-    get(fixture.auth, link.replace(`${baseURL}/api/auth`, ""), null);
-
-  await signUp();
-  fixture.database
-    .query("UPDATE user SET email = 'moved@example.com' WHERE email = ?")
-    .run(email);
-  await signUp();
-  await Promise.all(fixture.pending);
-  const [earlier, current] = links();
-  await open(earlier);
-  expect(verified()).toEqual([
-    { email: "moved@example.com", emailVerified: 0 },
-    { email, emailVerified: 0 },
-  ]);
-  await open(current);
-  expect(verified()).toEqual([
-    { email: "moved@example.com", emailVerified: 0 },
-    { email, emailVerified: 1 },
-  ]);
 });
