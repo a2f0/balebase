@@ -63,14 +63,25 @@ See the [catalog][permission-catalog] and [cleanup guards][cleanup-guards].
 - Follow the [Astro major upgrade guide][astro] when changing compiler,
   Markdown, whitespace, or API behavior; verify image handling against the
   [AVIF advisory][astro-advisory] and the selected release.
+- Sentry CLI stays on 3.x. Version 4 is a new implementation from another
+  repository, and only an upload with real credentials can prove its source map
+  handling. Move to it when a staging release can be uploaded and checked.
+- fastlane stays on 2.241.2. From 2.242.0 its keychain actions call the
+  `security` gem directly, so the lane test that stubs only `sh_control_output`
+  would change the machine's default keychain. Make that test stub
+  `Security::Command.run` and fail on any other call before updating.
+- `rexml` stays on 3.4.4: from 3.4.5, CFPropertyList 3.0.8 crashes when it
+  writes a plist. Update gems by name, never with a bare `bundle update`.
 - [Commitlint 21][commitlint] runs on Bun here; this repository does not
   parse its diagnostics.
 - [Lint-staged 17][lint-staged] runs on Bun here and requires Git 2.32.0.
   Configuration is in package.json, so the optional YAML dependency is not
   needed to load the staged-file rules.
-- [Knip][knip] reports exports used only in their declaring file. Keep
-  those declarations private, preserve both full and production analysis,
-  and include CSS in project patterns for the font import compiler.
+- [Knip][knip] treats a plugin's config file, such as `astro.config.ts`, as
+  development code in production mode, so a package used only there belongs in
+  `devDependencies`. It also reports exports used only in their declaring
+  file. Keep those declarations private, preserve both full and production
+  analysis, and include CSS in project patterns for the font import compiler.
 - The web shell's `packages/app-web/browser/chromium.ts` repeats the
   features Playwright disables (its `chromiumSwitches`), because Chrome reads
   only the last `--disable-features`. Its `chromium.test.ts` fails when a
@@ -117,24 +128,9 @@ Android release lint can resolve it independently of orientation qualifiers.
 
 ## Security fixes and remaining constraints
 
-Markdownlint CLI now supplies the fixed smol-toml parser for
-[GHSA-r4xh-jqrq-34v2][toml-advisory], so its exact-parent override is no longer
-needed. The parser's null-prototype objects still expose Markdownlint's
-`instanceof Object` incompatibility: nested TOML rule options, disabled rules,
-and warning severity are silently lost. Carry the Bun-generated behavioral
-patch forward when upgrading Markdownlint; `bun run test:markdownlint`
-exercises the actual CLI with TOML, JSON, and the repository JSONC configuration.
-Remove the patch only when the unpatched owner passes every regression case;
-confirm removal with a fresh audit.
-
-Markdownlint 0.42.0 pins RE2JS 2.8.6, affected by
-[quadratic repeated lookbehind matching][re2js-advisory]. Its exact-parent
-override selects the first patched release, 2.8.7, which retains the same
-module exports and matching API; its Node 20 floor is below the CLI's Node 22
-floor, and the repository runs it on Bun. `test:markdownlint` checks actual
-CLI front-matter processing and the resolved owner's repeated lookbehind
-matching in a time-bounded child. Remove the override when Markdownlint
-selects a fixed release and both checks plus the fresh audit pass.
+`bun run test:markdownlint` runs the actual Markdownlint CLI with TOML, JSON,
+and the repository JSONC configuration, and checks its RE2JS dependency's
+lookbehind matching. Run it when upgrading Markdownlint.
 
 Capacitor CLI's Xcode owner now uses `crypto.randomUUID()` instead of the
 vulnerable UUID package, so the exact-parent UUID override is retired.
@@ -199,7 +195,6 @@ review, merge, and deployment results there; promote only ongoing procedures
 or active constraints into this guide.
 
 [arrow]: https://registry.npmjs.org/apache-arrow/21.2.0
-[re2js-advisory]: https://github.com/le0pard/re2js/security/advisories/GHSA-gg6h-894w-4m9c
 [xcode]: https://github.com/apache/cordova-node-xcode/blob/4.0.0/RELEASENOTES.md
 [stripe-js]: https://github.com/stripe/stripe-js/releases/tag/v10.0.0
 [better-auth]: https://www.better-auth.com/docs/guides/1-7-upgrade-guide
@@ -210,7 +205,7 @@ or active constraints into this guide.
 [android-local-network]: https://developer.android.com/privacy-and-security/local-network-permission
 [android-ct]: https://developer.android.com/privacy-and-security/security-config#CertificateTransparencySummary
 [android-messagequeue]: https://developer.android.com/about/versions/17/changes/messagequeue
-[gradle-parent-lookup]: https://docs.gradle.org/9.9.1/userguide/upgrading_version_9.html#deprecated_implicit_lookup_in_parent_projects
+[gradle-parent-lookup]: https://docs.gradle.org/9.9.4/userguide/upgrading_version_9.html#deprecated_implicit_lookup_in_parent_projects
 [typescript]: https://www.typescriptlang.org/docs/handbook/release-notes/typescript-6-0.html
 [astro]: https://docs.astro.build/en/guides/upgrade-to/v7/
 [astro-advisory]: https://github.com/withastro/astro/security/advisories/GHSA-26w7-cxv4-gfx2
@@ -218,7 +213,6 @@ or active constraints into this guide.
 [lint-staged]: https://github.com/lint-staged/lint-staged/releases/tag/v17.0.0
 [knip]: https://github.com/webpro-nl/knip/releases/tag/knip%406.40.0
 
-[toml-advisory]: https://github.com/advisories/GHSA-r4xh-jqrq-34v2
 [braces-advisory]: https://github.com/advisories/GHSA-vfj7-8cjw-p6xm
 
 [cache-advisory]: https://github.com/advisories/GHSA-ch52-4w7c-c8xp
