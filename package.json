@@ -99,7 +99,7 @@
     "tar": "8.2.0",
     "turbo": "2.11.17",
     "typescript": "7.1.2",
-    "wrangler": "4.157.0",
+    "wrangler": "4.177.0",
     "zod": "4.6.7"
   },
   "engines": {

@@ -15,6 +15,7 @@ export default {
         to: req.headers.get("X-Recipient") ?? "",
         raw: new Blob([bytes]).stream(),
         headers: new Headers(),
+        canBeForwarded: false,
         async forward() {
           throw new Error("Unexpected forwarding");
         },
