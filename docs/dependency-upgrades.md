@@ -29,10 +29,12 @@ See the [catalog][permission-catalog] and [cleanup guards][cleanup-guards].
 
 ## Compatibility
 
-- TypeScript stays on 6.0.3 because `@astrojs/check` supports TypeScript 5/6.
-  The native TypeScript 7 release removes APIs used by language tooling.
-  Explicit Bun types in the workspace tsconfigs account for TypeScript 6's
-  new default type inclusion. See the [TypeScript 6 release notes][typescript].
+- TypeScript includes no `@types` packages by default, so the workspace
+  tsconfigs list Bun's types explicitly. See the
+  [TypeScript 6 release notes][typescript].
+- `tsc` checks the website's `.astro` files through
+  `@astrojs/ts-content-mapper`, which it starts with `node`. `bunx --bun`
+  supplies Bun under that name, so keep it in the website's `check` script.
 - Bun's Node declarations resolve through the dependency graph: the Azure
   Storage tooling's [Apache Arrow][arrow] requires Node 25 types while
   `bun-types` accepts `*`. No direct Node type pin is declared; retain the

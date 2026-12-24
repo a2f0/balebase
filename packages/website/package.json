@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "bun --bun run images && bun --bun run screenshots && bunx --bun --no-install astro build",
-    "check": "bunx --bun --no-install astro check",
+    "check": "bunx --bun --no-install astro sync && bunx --bun --no-install tsc --noEmit --runExternalCode",
     "deploy": "bun --bun run build && bunx --bun --no-install wrangler deploy",
     "dev": "bun --bun run images && bun --bun run screenshots && bunx --bun --no-install astro dev",
     "images": "bunx --bun --no-install agent-tool --repo ../.. images build favicons --out packages/website/public && bunx --bun --no-install agent-tool --repo ../.. images build social --out packages/website/public",
@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@a2f0/agent-tool": "0.1.107",
-    "@astrojs/check": "0.9.12",
+    "@astrojs/ts-content-mapper": "0.2.1",
     "@types/bun": "1.4.4",
     "puppeteer-core": "25.16.0"
   }

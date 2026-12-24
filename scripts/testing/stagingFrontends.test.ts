@@ -10,8 +10,8 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import ts from "typescript";
 import { prepareStagingFrontends } from "../deploy/prepareStagingFrontends";
+import { parseJsoncObject } from "../lib/parseJsonc";
 
 const roots: string[] = [];
 const domains = [
@@ -77,11 +77,10 @@ test("frontend configs are refreshed from current JSONC for verified domains", a
 test("every Worker serves only its custom domain", async () => {
   for (const pkg of ["api", "app-web", "website"]) {
     const file = join(repo, "packages", pkg, "wrangler.jsonc");
-    const { config } = ts.parseConfigFileTextToJson(
-      file,
-      await readFile(file, "utf8"),
-    );
-    expect(config).toMatchObject({ workers_dev: false, preview_urls: false });
+    expect(parseJsoncObject(await readFile(file, "utf8"))).toMatchObject({
+      workers_dev: false,
+      preview_urls: false,
+    });
   }
 });
 
@@ -121,6 +120,63 @@ test("unexpected or missing domains and non-frontend bindings fail before writin
   await expect(prepareStagingFrontends(root, domains)).rejects.toThrow(
     "asset-only",
   );
+});
+
+const malformedConfigs = {
+  "an unclosed object": '{ "name": "balebase-client"',
+  "a missing comma": '{ "name": "balebase-client" "assets": {} }',
+  "a brace closed too early": '{ "name": "balebase-client" }, "assets": {} }',
+  "a second value": '{ "name": "balebase-client" }, { "assets": {} }',
+  "an extra closing bracket": '{ "name": "balebase-client" }]',
+  "a root that is not an object": '["balebase-client"]',
+  "a null root": "null",
+  "an empty file": "",
+};
+
+test.each(Object.entries(malformedConfigs))(
+  "%s stops the frontend configs before writing",
+  async (_, text) => {
+    const root = await fixture();
+    const file = join(root, "packages/app-web/wrangler.jsonc");
+    await writeFile(file, text);
+    await expect(prepareStagingFrontends(root, domains)).rejects.toThrow(
+      `Invalid JSONC: ${file}`,
+    );
+    for (const pkg of ["app-web", "website"])
+      expect(
+        await readFile(
+          join(root, "packages", pkg, "wrangler.staging.jsonc"),
+          "utf8",
+        ),
+      ).toBe("stale");
+  },
+);
+
+test("malformed JSONC stops the full staging configs before writing", async () => {
+  const root = await fixture();
+  for (const dir of ["scripts/deploy", "scripts/lib", "packages/api"])
+    await mkdir(join(root, dir), { recursive: true });
+  for (const script of ["deploy/createStagingConfigs.ts", "lib/parseJsonc.ts"])
+    await copyFile(
+      join(repo, "scripts", script),
+      join(root, "scripts", script),
+    );
+  const file = join(root, "packages/api/wrangler.jsonc");
+  await writeFile(file, '{ "name": "balebase-api" }, "vars": {} }');
+  const child = Bun.spawn(
+    [process.execPath, join(root, "scripts/deploy/createStagingConfigs.ts")],
+    { stdout: "ignore", stderr: "pipe" },
+  );
+  const [code, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stderr).text(),
+  ]);
+  expect(code).not.toBe(0);
+  expect(stderr).toContain("error: Could not parse ");
+  expect(stderr).toContain("packages/api/wrangler.jsonc");
+  expect(
+    await Bun.file(join(root, "packages/api/wrangler.staging.jsonc")).exists(),
+  ).toBe(false);
 });
 
 async function shellFixture() {

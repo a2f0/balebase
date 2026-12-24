@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import ts from "typescript";
+import { parseJsoncObject } from "../lib/parseJsonc";
 
 const root = resolve(import.meta.dir, "../..");
 const required = (name: string) => {
@@ -28,14 +28,9 @@ interface WorkerConfig extends Record<string, unknown> {
 
 async function config(app: string): Promise<WorkerConfig> {
   const source = resolve(root, "packages", app, "wrangler.jsonc");
-  const parsed = ts.parseConfigFileTextToJson(
-    source,
-    await readFile(source, "utf8"),
-  );
-  if (parsed.error || !parsed.config) {
-    throw new Error(`Could not parse ${source}`);
-  }
-  return parsed.config as WorkerConfig;
+  const parsed = parseJsoncObject(await readFile(source, "utf8"));
+  if (!parsed) throw new Error(`Could not parse ${source}`);
+  return parsed as WorkerConfig;
 }
 
 async function save(app: string, value: Record<string, unknown>) {
