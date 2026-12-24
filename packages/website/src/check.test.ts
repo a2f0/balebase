@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 
 // `tsc` reads `.astro` files only through the content mapper that
 // tsconfig.json names. Without that entry it skips them and still succeeds, so
-// these run the real `check` script on a copy of the package with one added
+// this runs the real `check` script on a copy of the package with one added
 // page. The copy keeps its place under the workspace root, where `tsc` is
 // installed.
 const source = resolve(import.meta.dir, "..");
@@ -44,31 +44,12 @@ beforeAll(() => {
 
 afterAll(() => rmSync(root, { force: true, recursive: true }));
 
-function check(page: string) {
-  writeFileSync(join(copy, "src/pages/probe.astro"), page);
-  const { exitCode, stderr, stdout } = Bun.spawnSync(
-    [process.execPath, "run", "check"],
-    { cwd: copy, stderr: "pipe", stdout: "pipe" },
-  );
-  return { exitCode, output: `${stdout}${stderr}` };
-}
-
-test("the check accepts a correct page", () => {
-  const { exitCode, output } = check(`---
-import BaseLayout from "../layouts/BaseLayout.astro";
-const count: number = 1;
----
-<BaseLayout description="Probe" title="Probe">{count}</BaseLayout>
-<script>
-  const count: number = 1;
-  console.log(count);
-</script>
-`);
-  expect(exitCode, output).toBe(0);
-}, 60_000);
-
+// One run covers both directions, since it takes seconds of every core while
+// other packages' tests run: each planted error is reported, and nothing else.
 test("the check reports type errors in each part of a page", () => {
-  const { exitCode, output } = check(`---
+  writeFileSync(
+    join(copy, "src/pages/probe.astro"),
+    `---
 import BaseLayout from "../layouts/BaseLayout.astro";
 const count: number = "frontmatter";
 ---
@@ -77,12 +58,20 @@ const count: number = "frontmatter";
   const count: number = "script";
   console.log(count);
 </script>
-`);
+`,
+  );
+  const { exitCode, stderr, stdout } = Bun.spawnSync(
+    [process.execPath, "run", "check"],
+    { cwd: copy, stderr: "pipe", stdout: "pipe" },
+  );
+  const output = `${stdout}${stderr}`;
   expect(exitCode, output).not.toBe(0);
-  const lines = [
-    ...output.matchAll(
-      /^src\/pages\/probe\.astro\((\d+),\d+\): error TS2322/gm,
-    ),
-  ].map(([, line]) => Number(line));
-  expect(lines, output).toEqual([3, 5, 7]);
+  const errors = [
+    ...output.matchAll(/^(.+)\((\d+),\d+\): error (TS\d+)/gm),
+  ].map(([, file, line, code]) => `${file}:${line} ${code}`);
+  expect(errors, output).toEqual([
+    "src/pages/probe.astro:3 TS2322",
+    "src/pages/probe.astro:5 TS2322",
+    "src/pages/probe.astro:7 TS2322",
+  ]);
 }, 60_000);
