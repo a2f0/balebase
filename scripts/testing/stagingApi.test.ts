@@ -48,6 +48,7 @@ const live = {
   databaseIdField: "database_id",
   databaseName: "balebase-db-staging",
   bucket: "balebase-objects-staging",
+  extraBindings: [] as { type: string; name: string; bucket_name: string }[],
   applied: ["0001_first.sql", "0002_second.sql"],
 };
 
@@ -68,6 +69,7 @@ function cloudflare(state: Partial<typeof live> = {}) {
           [current.databaseIdField]: current.databaseId,
         },
         { type: "r2_bucket", name: "STORAGE", bucket_name: current.bucket },
+        ...current.extraBindings,
       ],
     },
     [`d1/database/${current.databaseId}`]: { name: current.databaseName },
@@ -133,6 +135,27 @@ test.each<[string, Partial<typeof live>, string]>([
   "%s stops the deploy before a config is written",
   async (_, state, message) => {
     cloudflare(state);
+    await expect(prepareStagingApi(root)).rejects.toThrow(message);
+    expect(await written().exists()).toBe(false);
+  },
+);
+
+test.each<[Response, string]>([
+  [
+    Response.json(
+      { success: false, errors: [{ message: "Authentication error" }] },
+      { status: 403 },
+    ),
+    "workers/domains (403, Authentication error)",
+  ],
+  [
+    new Response("<html>Bad gateway</html>", { status: 502 }),
+    "workers/domains (502)",
+  ],
+])(
+  "a failed Cloudflare request %# names its status",
+  async (response, message) => {
+    globalThis.fetch = (async () => response) as unknown as typeof fetch;
     await expect(prepareStagingApi(root)).rejects.toThrow(message);
     expect(await written().exists()).toBe(false);
   },

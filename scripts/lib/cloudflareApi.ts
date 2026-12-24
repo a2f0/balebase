@@ -23,8 +23,17 @@ export async function cloudflareResult<T>(
       signal: AbortSignal.timeout(10_000),
     },
   );
-  const body = (await response.json()) as { success?: boolean; result?: T };
-  if (!response.ok || !body.success || !body.result)
-    throw new Error(`Cloudflare API request failed: ${path}`);
+  // An error page from the edge is not JSON; its status still says enough.
+  const body = (await response.json().catch(() => ({}))) as {
+    success?: boolean;
+    result?: T;
+    errors?: { message?: string }[];
+  };
+  if (!response.ok || !body.success || !body.result) {
+    const reasons = body.errors?.map(({ message }) => message).join("; ");
+    throw new Error(
+      `Cloudflare API request failed: ${path} (${response.status}${reasons ? `, ${reasons}` : ""})`,
+    );
+  }
   return body.result;
 }

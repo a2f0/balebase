@@ -507,10 +507,10 @@ bun run deploy:staging:frontends      # deploy the app and website Workers
 `deploy:staging:api` binds the Worker to the D1 database and R2 bucket it
 already uses. It stops if the checkout has local changes, if
 `api-staging.balebase.com` belongs to another Worker, or if either resource is
-production's. Use the full `deploy:staging` for the first deployment and
-whenever `terraform/` changed, because only it applies Terraform.
+production's. Use the full `deploy:staging` for the first deployment, or when
+one release changes both code and `terraform/`.
 
-For later infrastructure changes, use `bun run terraform:staging:plan` and
+For later infrastructure-only changes, use `bun run terraform:staging:plan` and
 `bun run terraform:staging:apply`. Cloudflare Email Routing subaddressing must
 be enabled once for the zone, as described in the inbound email setup above.
 
