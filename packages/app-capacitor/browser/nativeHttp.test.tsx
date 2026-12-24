@@ -16,7 +16,7 @@ it("preserves native CSRF markers through Capacitor's real browser fetch patch",
       createRequire(import.meta.url).resolve("@capacitor/ios/package.json"),
     );
     const bridge = await readFile(
-      join(iosRoot, "Capacitor/Capacitor/assets/native-bridge.js"),
+      join(iosRoot, "Sources/Capacitor/assets/native-bridge.js"),
       "utf8",
     );
     const bundle = await Bun.build({
@@ -116,7 +116,7 @@ it("preserves native CSRF markers through Capacitor's real browser fetch patch",
         method: "POST",
         body: form,
       });
-      // Capacitor 8 sends GET downloads through its local native HTTP proxy,
+      // Capacitor sends GET downloads through its local native HTTP proxy,
       // which streams raw bytes. Its nativePromise/base64 path is for mutations.
       // Exercise the actual fetch patch, not a replacement fetch implementation.
       const downloads = [];

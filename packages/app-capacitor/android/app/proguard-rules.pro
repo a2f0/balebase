@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Before Android 14, Credential Manager loads its Play services provider by
+# name. credentials-play-services-auth 1.6.0 ships the keep rule for it. After
+# changing its version, check build/outputs/mapping/release/configuration.txt.

@@ -16,6 +16,7 @@ import {
   SystemBarType,
 } from "@capacitor/core";
 import { Window } from "happy-dom";
+import capacitorConfig from "../capacitor.config.ts";
 import { syncSystemBars } from "./systemBars";
 
 const dom = new Window();
@@ -61,6 +62,12 @@ const navigation = (style: SystemBarsStyle) => ({
 });
 
 describe("system bar styles", () => {
+  it("have Capacitor write the inset variables they follow", () => {
+    expect(capacitorConfig.plugins?.SystemBars).toMatchObject({
+      insetsHandling: "css",
+    });
+  });
+
   it("match what Android draws under the bars", async () => {
     platform.mockReturnValue("android");
     const { root, setStyle } = start();
