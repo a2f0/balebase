@@ -2,7 +2,7 @@
   "name": "balebase",
   "private": true,
   "license": "UNLICENSED",
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.5.0",
   "scripts": {
     "agent-tool": "agent-tool",
     "agent:logs": "bunx --bun --no-install agent-tool logs",
@@ -84,7 +84,7 @@
     "*.md": "bun --bun x markdownlint-cli2 --fix"
   },
   "devDependencies": {
-    "@a2f0/agent-tool": "0.1.107",
+    "@a2f0/agent-tool": "0.1.109",
     "@azure/storage-blob": "12.34.0",
     "@biomejs/biome": "2.6.12",
     "@commitlint/cli": "21.3.0",
@@ -92,7 +92,7 @@
     "@ls-lint/ls-lint": "2.3.2",
     "@sentry/cli": "3.8.4",
     "@tsconfig/strictest": "2.0.9",
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.5.0",
     "knip": "6.58.0",
     "lint-staged": "17.7.1",
     "markdownlint-cli2": "0.25.0",
