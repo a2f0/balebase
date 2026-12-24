@@ -29,6 +29,10 @@ See the [catalog][permission-catalog] and [cleanup guards][cleanup-guards].
 
 ## Compatibility
 
+- The `typescript` package exports no compiler API since version 7, so scripts
+  here must not import it, and a tool that loads it must support version 7. The
+  pinned Capacitor CLI does: it reads `capacitor.config.ts` through Bun's own
+  import instead. `bun run mobile:sync` covers that after an upgrade of either.
 - TypeScript includes no `@types` packages by default, so the workspace
   tsconfigs list Bun's types explicitly. See the
   [TypeScript 6 release notes][typescript].
