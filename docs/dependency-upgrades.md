@@ -49,12 +49,17 @@ See the [catalog][permission-catalog] and [cleanup guards][cleanup-guards].
 - SQLite migration snapshots must prepare fresh `SELECT *` statements after
   schema changes and assert the new columns' defaults alongside unchanged
   legacy fields. Older Bun statement metadata could hide those new columns.
-- Better Auth and `@better-auth/core` stay aligned on 1.7.2 while the
-  database has the 1.7.0 `account.issuer NOT NULL` column and issuer unique
-  index. Releases from 1.7.3 stop writing that field; sign-up then fails. The
-  [1.7 upgrade guide][better-auth] requires manual index and column cleanup.
-  Revisit only after reviewing a non-destructive migration against both real
-  environments and passing the complete authentication and API-key tests.
+- Keep Better Auth and `@better-auth/core` on the same version. The database
+  still has the `account.issuer NOT NULL` column and issuer unique index from
+  1.7.0, which releases from 1.7.3 never write, so `auth.ts` declares the
+  column as an additional field with the value 1.7.2 stored for passwords.
+  That default is right only while passwords are the only way to sign in, and
+  `accountIssuer.test.ts` fails when a social or OAuth provider is added.
+  Before adding one, remove the field and apply the [1.7 upgrade
+  guide][better-auth]'s SQLite cleanup, which drops the index and then the
+  column. Plan that release: the deploy script migrates first, a Worker that
+  still writes the column cannot create accounts after it is dropped, and
+  1.7.2 cannot sign anyone in without it.
 - Stripe.js stays on 9.17.0, the newest Dahlia release, while the server pins
   Stripe API `2026-06-24.dahlia`. [Stripe.js 10][stripe-js] selects the Endive
   release. Revisit this pair only after testing a real sandbox Checkout Session

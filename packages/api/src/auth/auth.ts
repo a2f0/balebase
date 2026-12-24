@@ -81,6 +81,20 @@ const userAdditionalFields = {
   },
 } as const;
 
+// Better Auth 1.7.0 to 1.7.2 required `account.issuer`; later releases never
+// write it, but the column is still NOT NULL. This is the value 1.7.2 stored
+// for passwords, so either version can sign in every account. It is wrong for
+// any other sign-in method: drop the column before adding one.
+const accountAdditionalFields = {
+  issuer: {
+    defaultValue: "local:credential",
+    input: false,
+    required: true,
+    returned: false,
+    type: "string",
+  },
+} as const;
+
 const sessionAdditionalFields = {
   twoFactorVerified: {
     defaultValue: false,
@@ -133,6 +147,7 @@ const disabledPaths = [
 
 export function createAuth(env: Bindings, waitUntil: WaitUntil) {
   return betterAuth({
+    account: { additionalFields: accountAdditionalFields },
     advanced: {
       database: { generateId: "uuid" },
       ipAddress: {
