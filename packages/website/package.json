@@ -18,7 +18,7 @@
   "dependencies": {
     "@balebase/diagnostics": "workspace:*",
     "@balebase/ui": "workspace:*",
-    "astro": "7.4.5"
+    "astro": "7.5.3"
   },
   "devDependencies": {
     "@a2f0/agent-tool": "0.1.107",
