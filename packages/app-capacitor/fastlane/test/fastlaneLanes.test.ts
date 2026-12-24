@@ -332,6 +332,7 @@ test("readiness lanes report offline, honor strict mode, and protect their artif
         identifier: app,
         permissions: [
           "android.permission.INTERNET",
+          "android.permission.ACCESS_NETWORK_STATE",
           `${app}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`,
         ],
         minified: true,
