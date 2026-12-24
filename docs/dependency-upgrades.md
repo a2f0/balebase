@@ -39,6 +39,8 @@ See the [catalog][permission-catalog] and [cleanup guards][cleanup-guards].
 - `tsc` checks the website's `.astro` files through
   `@astrojs/ts-content-mapper`, which it starts with `node`. `bunx --bun`
   supplies Bun under that name, so keep it in the website's `check` script.
+  Without the `contentMappers` entry in its tsconfig, `tsc` skips those files
+  and still succeeds; `src/check.test.ts` fails then.
 - Bun's Node declarations resolve through the dependency graph: the Azure
   Storage tooling's [Apache Arrow][arrow] requires Node 25 types while
   `bun-types` accepts `*`. No direct Node type pin is declared; retain the
