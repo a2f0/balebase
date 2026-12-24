@@ -115,9 +115,9 @@
   text-decoration: underline;
 }
 
+.fileActions:has([aria-expanded="true"]),
 .fileCard:hover .fileActions,
-.fileCard:focus-within .fileActions,
-.fileActions:has([aria-expanded="true"]) {
+.fileCard:focus-within .fileActions {
   opacity: 1;
 }
 

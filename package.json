@@ -86,31 +86,23 @@
   "devDependencies": {
     "@a2f0/agent-tool": "0.1.107",
     "@azure/storage-blob": "12.34.0",
-    "@biomejs/biome": "2.6.4",
-    "@commitlint/cli": "21.2.4",
-    "@commitlint/config-conventional": "21.2.4",
+    "@biomejs/biome": "2.6.12",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@ls-lint/ls-lint": "2.3.2",
-    "@sentry/cli": "3.8.2",
-    "@tsconfig/strictest": "2.0.8",
+    "@sentry/cli": "3.8.4",
+    "@tsconfig/strictest": "2.0.9",
     "@types/bun": "1.4.4",
-    "knip": "6.44.1",
-    "lint-staged": "17.6.0",
-    "markdownlint-cli2": "0.24.0",
-    "tar": "7.5.22",
-    "turbo": "2.11.10",
+    "knip": "6.58.0",
+    "lint-staged": "17.7.1",
+    "markdownlint-cli2": "0.25.0",
+    "tar": "8.2.0",
+    "turbo": "2.11.17",
     "typescript": "7.1.2",
-    "wrangler": "4.157.0",
+    "wrangler": "4.177.0",
     "zod": "4.6.7"
   },
   "engines": {
     "bun": ">=1.4.2"
-  },
-  "overrides": {
-    "markdownlint@0.42.0": {
-      "re2js": "2.8.7"
-    }
-  },
-  "patchedDependencies": {
-    "markdownlint@0.42.0": "patches/markdownlint@0.42.0.patch"
   }
 }

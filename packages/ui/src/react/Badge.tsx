@@ -2,12 +2,7 @@ import type { ReactNode } from "react";
 import { cx } from "./cx";
 
 export type BadgeTone =
-  | "accent"
-  | "danger"
-  | "info"
-  | "neutral"
-  | "success"
-  | "warning";
+  "accent" | "danger" | "info" | "neutral" | "success" | "warning";
 
 const toneClass: Record<BadgeTone, string | undefined> = {
   accent: "badgeAccent",

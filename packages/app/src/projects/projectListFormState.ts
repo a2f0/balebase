@@ -13,9 +13,7 @@ export interface ProjectEditForm {
  * was cancelled.
  */
 export type ProjectListForm =
-  | { status: "closed" }
-  | { status: "adding" }
-  | ProjectEditForm;
+  { status: "closed" } | { status: "adding" } | ProjectEditForm;
 
 export type ProjectListFormEvent =
   | { type: "addOpened" }

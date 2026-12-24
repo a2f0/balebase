@@ -4,9 +4,7 @@
  * and a delete cannot start from the editor.
  */
 export type BusinessRowState =
-  | { status: "viewing" }
-  | { status: "editing" }
-  | { status: "deleting" };
+  { status: "viewing" } | { status: "editing" } | { status: "deleting" };
 
 export type BusinessRowEvent =
   | { type: "editOpened" }

@@ -1,6 +1,6 @@
 {
   "name": "@balebase/api",
-  "version": "0.1.138",
+  "version": "0.1.139",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
@@ -19,17 +19,17 @@
     "@balebase/ui": "workspace:*",
     "@balebase/validators": "workspace:*",
     "@better-auth/core": "1.7.2",
-    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "better-auth": "1.7.2",
-    "hono": "4.13.16",
+    "hono": "5.0.5",
     "pdf-lib": "1.17.1",
-    "postal-mime": "4.2.0",
+    "postal-mime": "4.3.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@a2f0/balebase-continuity": "github:a2f0/balebase-continuity#20fe9ba1dc97051d018bc3a29ae48267639bc8f8",
-    "@cloudflare/workers-types": "5.20261103.1",
+    "@cloudflare/workers-types": "5.20261217.1",
     "@types/bun": "1.4.4",
-    "miniflare": "5.20261103.0-beta"
+    "miniflare": "5.20261217.1"
   }
 }

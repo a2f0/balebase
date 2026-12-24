@@ -108,7 +108,7 @@ const packageWorkspaces: Record<string, PackageWorkspace> = {
   "packages/website": {
     entry: ["src/pages/**/*.astro", "browser/**/*.test.ts"],
     project: ["src/**/*.{astro,css,ts}", "browser/**/*.ts"],
-    production: ["astro.config.ts!", "src/**/*.{astro,ts}!"],
+    production: ["src/**/*.{astro,ts}!"],
   },
 };
 

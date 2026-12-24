@@ -70,7 +70,7 @@ export async function extractArchive(
   const rejected: string[] = [];
   await t({
     file,
-    onReadEntry: (entry) => {
+    onEntry: (entry) => {
       if (!safeArchiveEntry(entry.path, entry.type)) rejected.push(entry.path);
     },
   });
@@ -83,7 +83,7 @@ export async function extractArchive(
     cwd: target,
     strict: true,
     preservePaths: false,
-    noChmod: true,
+    chmod: false,
   });
 }
 

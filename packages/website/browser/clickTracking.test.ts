@@ -48,13 +48,7 @@ afterAll(async () => {
 });
 
 type Guard =
-  | "none"
-  | "dnt"
-  | "gpc"
-  | "extension"
-  | "local"
-  | "storage"
-  | "webdriver";
+  "none" | "dnt" | "gpc" | "extension" | "local" | "storage" | "webdriver";
 
 async function fixture(
   origin: string,

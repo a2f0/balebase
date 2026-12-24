@@ -134,10 +134,7 @@ function productHealth(value: unknown): InstitutionProductHealth | null {
 }
 
 type BreakdownKey =
-  | "error_institution"
-  | "error_plaid"
-  | "refresh_interval"
-  | "success";
+  "error_institution" | "error_plaid" | "refresh_interval" | "success";
 
 function breakdown(value: unknown): Partial<Record<BreakdownKey, unknown>> {
   return isRecord<"breakdown">(value) && isRecord<BreakdownKey>(value.breakdown)

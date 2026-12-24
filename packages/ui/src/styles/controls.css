@@ -34,15 +34,6 @@
   user-select: none;
 }
 
-.button:hover:not(:disabled, [aria-disabled="true"]) {
-  border-color: var(--button-border-hover);
-  background: var(--button-bg-hover);
-}
-
-.button:active:not(.buttonLink, :disabled, [aria-disabled="true"]) {
-  transform: translateY(0.5px);
-}
-
 .button:disabled,
 .button[aria-disabled="true"] {
   cursor: not-allowed;
@@ -51,6 +42,15 @@
 
 .button[aria-busy="true"] {
   cursor: progress;
+}
+
+.button:hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--button-border-hover);
+  background: var(--button-bg-hover);
+}
+
+.button:active:not(.buttonLink, :disabled, [aria-disabled="true"]) {
+  transform: translateY(0.5px);
 }
 
 .button > .icon {
@@ -107,6 +107,12 @@
   text-decoration-thickness: 1px;
 }
 
+.onDark .buttonLink {
+  --button-fg: var(--color-text-inverse);
+
+  text-decoration-color: var(--color-ink-line);
+}
+
 .buttonLink:hover:not(:disabled, [aria-disabled="true"]) {
   color: var(--color-green-strong);
   text-decoration-color: currentColor;
@@ -131,12 +137,6 @@
 
 .onDark .buttonGhost:hover:not(:disabled, [aria-disabled="true"]) {
   color: var(--color-text-inverse);
-}
-
-.onDark .buttonLink {
-  --button-fg: var(--color-text-inverse);
-
-  text-decoration-color: var(--color-ink-line);
 }
 
 .onDark .buttonLink:hover:not(:disabled, [aria-disabled="true"]) {
@@ -253,12 +253,6 @@
   opacity: 1;
 }
 
-.input:hover:not(:disabled, :focus),
-.select:hover:not(:disabled, :focus),
-.textarea:hover:not(:disabled, :focus) {
-  border-color: var(--color-text-subtle);
-}
-
 .input:focus,
 .select:focus,
 .textarea:focus {
@@ -300,23 +294,6 @@
   background-size: 14px;
 }
 
-.onDark .input,
-.onDark .select {
-  border-color: var(--color-ink-line);
-  color: var(--color-text-inverse);
-  background-color: var(--color-ink-raised);
-}
-
-.onDark .input:hover:not(:disabled, :focus),
-.onDark .select:hover:not(:disabled, :focus) {
-  border-color: var(--color-ink-line-strong);
-}
-
-.onDark .input:focus,
-.onDark .select:focus {
-  border-color: var(--color-lime);
-}
-
 /* A password input leaves room at its end for the show/hide toggle. */
 .passwordInput {
   position: relative;
@@ -347,6 +324,29 @@
 
 .passwordToggle:focus-visible {
   outline-offset: -3px;
+}
+
+.onDark .input,
+.onDark .select {
+  border-color: var(--color-ink-line);
+  color: var(--color-text-inverse);
+  background-color: var(--color-ink-raised);
+}
+
+.input:hover:not(:disabled, :focus),
+.select:hover:not(:disabled, :focus),
+.textarea:hover:not(:disabled, :focus) {
+  border-color: var(--color-text-subtle);
+}
+
+.onDark .input:focus,
+.onDark .select:focus {
+  border-color: var(--color-lime);
+}
+
+.onDark .input:hover:not(:disabled, :focus),
+.onDark .select:hover:not(:disabled, :focus) {
+  border-color: var(--color-ink-line-strong);
 }
 
 .check {

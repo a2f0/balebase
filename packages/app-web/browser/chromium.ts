@@ -6,27 +6,26 @@
 import { type Browser, chromium } from "playwright";
 
 /**
- * The features Playwright 1.64 disables (its `chromiumSwitches`). Chrome reads
+ * The features Playwright 1.66 disables (its `chromiumSwitches`). Chrome reads
  * only the last `--disable-features`, so ours repeats them;
  * `chromium.test.ts` fails when Playwright's list changes.
  */
 export const PLAYWRIGHT_DISABLED_FEATURES = [
   "AvoidUnnecessaryBeforeUnloadCheckSync",
   "DestroyProfileOnBrowserClose",
-  "DialMediaRouteProvider",
-  "GlobalMediaControls",
   "HttpsUpgrades",
+  "HttpsFirstBalancedModeAutoEnable",
   "LensOverlay",
   "MediaRouter",
   "PaintHolding",
+  "SuppressFullscreenFromUnfocusedView",
   "ThirdPartyStoragePartitioning",
-  "BlockOriginHeaderModificationOnRedirect",
   "AvoidCorsURLLoaderRestartOnRedirect",
-  "Translate",
-  "AutoDeElevate",
+  "TcpPortRandomizationWin",
   "OptimizationHints",
   "NetworkTimeServiceQuerying",
   "AimEnabled",
+  "PreconnectToSearch",
   "msForceBrowserSignIn",
   "msEdgeUpdateLaunchServicesPreferredVersion",
 ];
