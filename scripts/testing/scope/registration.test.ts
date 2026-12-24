@@ -183,12 +183,9 @@ for (const existing of [false, true]) {
       let source = "";
       await t({
         file: join(context.directory, "balebase.tar.gz"),
-        onReadEntry(entry) {
+        async onEntry(entry) {
           entries.push(entry.path);
-          if (entry.path === "README.md")
-            entry.on("data", (chunk) => {
-              source += chunk.toString();
-            });
+          if (entry.path === "README.md") source = await entry.text();
         },
       });
       expect(entries.sort()).toEqual([".gitignore", "README.md"]);

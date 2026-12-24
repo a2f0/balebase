@@ -96,7 +96,7 @@
     "knip": "6.44.1",
     "lint-staged": "17.6.0",
     "markdownlint-cli2": "0.24.0",
-    "tar": "7.5.22",
+    "tar": "8.2.0",
     "turbo": "2.11.10",
     "typescript": "7.1.2",
     "wrangler": "4.157.0",
