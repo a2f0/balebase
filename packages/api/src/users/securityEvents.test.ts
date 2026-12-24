@@ -307,9 +307,26 @@ async function enrolled(fixture: Fixture) {
   return { cookies, enable };
 }
 
+/** Replaces a working secret, as Better Auth 1.7.2 did on enrolling again. */
+function replaceSecret(fixture: Fixture) {
+  fixture.database.query("UPDATE twoFactor SET secret = 'replaced'").run();
+}
+
+it("refuses to enroll again over a working authenticator", async () => {
+  const fixture = await createFixture();
+  const { enable } = await enrolled(fixture);
+  const original = twoFactorRow(fixture);
+  fixture.database.exec("DELETE FROM rateLimit WHERE key IS NOT NULL");
+  const again = await enable();
+  expect(again.status).toBe(400);
+  expect(await again.json()).toMatchObject({ code: "TOTP_ALREADY_ENABLED" });
+  expect(twoFactorRow(fixture)).toEqual(original);
+  expect(recorded(fixture)).toEqual([{ email, action: "two_factor_enabled" }]);
+});
+
 it("records replacing the authenticator and regenerating backup codes, not using one", async () => {
   const fixture = await createFixture();
-  const { cookies, enable } = await enrolled(fixture);
+  const { cookies } = await enrolled(fixture);
   const regenerate = (password: string) =>
     post(
       fixture.auth,
@@ -335,10 +352,8 @@ it("records replacing the authenticator and regenerating backup codes, not using
   const allowRequests = () =>
     fixture.database.exec("DELETE FROM rateLimit WHERE key IS NOT NULL");
   allowRequests();
-  const original = twoFactorRow(fixture);
-  expect((await enable()).status).toBe(200);
+  replaceSecret(fixture);
   const replaced = twoFactorRow(fixture);
-  expect(replaced.secret).not.toBe(original.secret);
   expect(replaced.verified).toBe(1);
   const regenerated = await regenerate(originalPassword);
   expect(regenerated.status).toBe(200);
@@ -378,10 +393,10 @@ it("records replacing the authenticator and regenerating backup codes, not using
 
 it("keeps the old authenticator and backup codes when the change cannot be recorded", async () => {
   const fixture = await createFixture();
-  const { cookies, enable } = await enrolled(fixture);
+  const { cookies } = await enrolled(fixture);
   const original = twoFactorRow(fixture);
   rejectHistory(fixture);
-  expect((await enable()).status).not.toBe(200);
+  expect(() => replaceSecret(fixture)).toThrow("history unavailable");
   expect(
     (
       await post(

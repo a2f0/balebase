@@ -246,10 +246,12 @@ before deploying. `auth:set-role` changes record `role_set` events with an
 operator actor (migration `0082_record_account_history.sql`).
 
 **Account settings → Security** lists the person's latest 50 security and
-profile changes: turning two-factor authentication on or off, replacing the
-authenticator app, regenerating backup codes, changing or resetting their
-password, and changing their name (with the old and new name) or picture
-(`GET /api/account-settings/security-events`). Database triggers record
+profile changes: turning two-factor authentication on or off, regenerating
+backup codes, changing or resetting their password, and changing their name
+(with the old and new name) or picture
+(`GET /api/account-settings/security-events`). Moving to another authenticator
+app means turning two-factor off and setting it up again, so it lists both;
+"Authenticator app replaced" appears only in older history. Database triggers record
 each change in `user_security_events` in the statement that makes it, so a
 failed verification, a wrong password, or a change that cannot be recorded
 changes nothing. Every remaining path to these changes is the person's own

@@ -20,6 +20,48 @@ import { withNativeOrigin } from "./nativeRequest";
 const replacementPassword = "new correct horse battery staple";
 
 describe("password authentication", () => {
+  it("verifies only the account a link was sent to", async () => {
+    const fixture = await createFixture();
+    const signUp = () =>
+      post(fixture.auth, "/sign-up/email", {
+        email,
+        name: "Example Person",
+        password: originalPassword,
+        termsAccepted: true,
+      });
+    const verified = () =>
+      fixture.database
+        .query(
+          `SELECT email, emailVerified FROM user
+           WHERE name = 'Example Person' ORDER BY email`,
+        )
+        .all();
+    const open = (link = "") =>
+      get(fixture.auth, link.replace(`${baseURL}/api/auth`, ""), null);
+
+    // The address moves to a second account while the first link is live.
+    await signUp();
+    fixture.database
+      .query("UPDATE user SET email = 'moved@example.com' WHERE email = ?")
+      .run(email);
+    await signUp();
+    await Promise.all(fixture.pending);
+    const [earlier, current] = fixture.messages.flatMap(
+      ({ text }) => text?.match(/https:\S+verify-email\S+/)?.[0] ?? [],
+    );
+
+    await open(earlier);
+    expect(verified()).toEqual([
+      { email: "moved@example.com", emailVerified: 0 },
+      { email, emailVerified: 0 },
+    ]);
+    await open(current);
+    expect(verified()).toEqual([
+      { email: "moved@example.com", emailVerified: 0 },
+      { email, emailVerified: 1 },
+    ]);
+  });
+
   it.each(["sign-out", "expiry"])(
     "opens the saved default after session %s on web and native",
     async (endSession) => {
