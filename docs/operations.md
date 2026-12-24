@@ -494,6 +494,22 @@ manual. Configure the Stripe test-mode webhook at
 `https://api-staging.balebase.com/api/billing/webhook` and put that endpoint's
 signing secret in `STRIPE_WEBHOOK_SECRET`.
 
+Once staging exists, release code without Terraform. These lanes match
+production's `deploy:api`, `deploy:app`, and `deploy:website`. Run them after
+the normal repository checks, API first:
+
+```sh
+DRY_RUN=1 bun run deploy:staging:api  # list pending migrations and package
+bun run deploy:staging:api            # migrate D1 and deploy the API Worker
+bun run deploy:staging:frontends      # deploy the app and website Workers
+```
+
+`deploy:staging:api` binds the Worker to the D1 database and R2 bucket it
+already uses. It stops if the checkout has local changes, if
+`api-staging.balebase.com` belongs to another Worker, or if either resource is
+production's. Use the full `deploy:staging` for the first deployment and
+whenever `terraform/` changed, because only it applies Terraform.
+
 For later infrastructure changes, use `bun run terraform:staging:plan` and
 `bun run terraform:staging:apply`. Cloudflare Email Routing subaddressing must
 be enabled once for the zone, as described in the inbound email setup above.

@@ -1,11 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { cloudflareResult, type WorkerDomain } from "../lib/cloudflareApi";
 import { parseJsoncObject } from "../lib/parseJsonc";
 
-interface Domain {
-  hostname: string;
-  service: string;
-}
 interface FrontendConfig extends Record<string, unknown> {
   name?: unknown;
   assets?: unknown;
@@ -23,7 +20,10 @@ const frontends = [
   },
 ];
 
-export async function prepareStagingFrontends(root: string, domains: Domain[]) {
+export async function prepareStagingFrontends(
+  root: string,
+  domains: WorkerDomain[],
+) {
   const configs = await Promise.all(
     frontends.map(async (frontend) => {
       const name = `${frontend.worker}-staging`;
@@ -82,23 +82,8 @@ export async function prepareStagingFrontends(root: string, domains: Domain[]) {
 }
 
 if (import.meta.main) {
-  const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } =
-    process.env;
-  if (!account || !token)
-    throw new Error("Cloudflare credentials are required");
-  const response = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${account}/workers/domains`,
-    {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(10_000),
-    },
+  await prepareStagingFrontends(
+    resolve(import.meta.dir, "../.."),
+    await cloudflareResult<WorkerDomain[]>("workers/domains"),
   );
-  const body = (await response.json()) as {
-    success?: boolean;
-    result?: Domain[];
-  };
-  if (!response.ok || !body.success || !Array.isArray(body.result)) {
-    throw new Error("Could not verify staging frontend domains");
-  }
-  await prepareStagingFrontends(resolve(import.meta.dir, "../.."), body.result);
 }
