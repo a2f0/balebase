@@ -131,6 +131,16 @@ test.each<[string, Partial<typeof live>, string]>([
     { bucket: "balebase-objects" },
     "not bound to staging",
   ],
+  ["a Worker without a database", { databaseId: "" }, "must have one D1"],
+  [
+    "a second bucket",
+    {
+      extraBindings: [
+        { type: "r2_bucket", name: "OTHER", bucket_name: "balebase-objects" },
+      ],
+    },
+    "must have one D1",
+  ],
 ])(
   "%s stops the deploy before a config is written",
   async (_, state, message) => {
