@@ -66,12 +66,13 @@ See the [catalog][permission-catalog] and [cleanup guards][cleanup-guards].
 - Sentry CLI stays on 3.x. Version 4 is a new implementation from another
   repository, and only an upload with real credentials can prove its source map
   handling. Move to it when a staging release can be uploaded and checked.
-- fastlane stays on 2.241.2. From 2.242.0 its keychain actions call the
-  `security` gem directly, so the lane test that stubs only `sh_control_output`
-  would change the machine's default keychain. Make that test stub
-  `Security::Command.run` and fail on any other call before updating.
-- `rexml` stays on 3.4.4: from 3.4.5, CFPropertyList 3.0.8 crashes when it
-  writes a plist. Update gems by name, never with a bare `bundle update`.
+- The Gemfile holds fastlane below 2.242. From that release its keychain
+  actions call the `security` gem directly, so the lane test that stubs only
+  `sh_control_output` would change the machine's default keychain. Make that
+  test stub `Security::Command.run` and fail on any other call before updating.
+- The Gemfile pins `rexml` to 3.4.4: from 3.4.5, CFPropertyList 3.0.8 crashes
+  when it writes a plist. Update gems by name, never with a bare
+  `bundle update`.
 - [Commitlint 21][commitlint] runs on Bun here; this repository does not
   parse its diagnostics.
 - [Lint-staged 17][lint-staged] runs on Bun here and requires Git 2.32.0.

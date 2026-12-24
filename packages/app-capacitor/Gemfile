@@ -4,5 +4,7 @@ source 'https://rubygems.org'
 
 ruby file: '../../.ruby-version'
 
-gem 'fastlane', '~> 2.239'
+# Held below 2.242 and at 3.4.4: see docs/dependency-upgrades.md.
+gem 'fastlane', '~> 2.239', '< 2.242'
+gem 'rexml', '3.4.4'
 gem 'rubocop', '~> 1.90'
