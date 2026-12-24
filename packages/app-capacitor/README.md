@@ -258,7 +258,8 @@ with read-only `match` into a temporary keychain, and builds
 `ios/App/output/Balebase.ipa`. Signing requires a Developer Team ID via
 `IOS_TEAM_ID`, `APPLE_TEAM_ID`, `DEVELOPMENT_TEAM`, `FASTLANE_TEAM_ID`,
 `TEAM_ID`, or `team_id:<id>`, and the `MATCH_*` repository settings. The archive
-resolves Swift packages only from the committed `Package.resolved`. The
+resolves downloaded Swift packages only from the committed `Package.resolved`;
+`bun.lock` pins Capacitor and its plugins, which compile from `node_modules`. The
 marketing version is this package's version, as Android's version name is.
 `Info.plist` declares that the app uses no non-exempt encryption, so builds
 skip the export compliance question.
