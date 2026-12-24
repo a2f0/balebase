@@ -308,7 +308,7 @@ async function enrolled(fixture: Fixture) {
 }
 
 /** Replaces a working secret, as Better Auth 1.7.2 did on enrolling again. */
-function replaceSecret(fixture: Awaited<ReturnType<typeof createFixture>>) {
+function replaceSecret(fixture: Fixture) {
   fixture.database.query("UPDATE twoFactor SET secret = 'replaced'").run();
 }
 

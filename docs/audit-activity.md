@@ -470,13 +470,15 @@ Some histories are not organization activity:
   → Purge history** (`GET /api/admin/jobs/purges`); impersonated sessions and
   everyone else cannot.
 - `user_security_events` records a person's own sign-in security and profile
-  changes by trigger: two-factor on and off, replacing the authenticator app
-  (enrolling again while two-factor is on), regenerating backup codes (the
-  write for `/two-factor/generate-backup-codes` carries a mark, so using a
-  backup code records nothing), password changes and resets, and name (old and
-  new value) and picture changes (the picture's address is not kept). The
-  person reads it under Account settings → Security; root admins read it in
-  D1.
+  changes by trigger: two-factor on and off, a changed authenticator secret,
+  regenerating backup codes (the write for
+  `/two-factor/generate-backup-codes` carries a mark, so using a backup code
+  records nothing), password changes and resets, and name (old and new value)
+  and picture changes (the picture's address is not kept). Better Auth refuses
+  to enroll again while two-factor is on, so changing authenticators records
+  two-factor off, then on; the secret's trigger covers older history and any
+  other write. The person reads it under Account settings → Security; root
+  admins read it in D1.
 
 The role, deletion, maintenance request, and schedule change readers are for
 root admins only, never organization feeds; impersonated sessions are refused.
