@@ -334,7 +334,7 @@ test("readiness lanes report offline, honor strict mode, and protect their artif
           "android.permission.INTERNET",
           `${app}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`,
         ],
-        minified: false,
+        minified: true,
       },
       resolve(repoRoot, "tools/from-env.jar"),
     ],

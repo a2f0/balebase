@@ -24,8 +24,12 @@ const config: CapacitorConfig = {
     // cookie restrictions. This must also be enabled in release builds.
     CapacitorHttp: { enabled: true },
     // Android draws the page under the system bars from the first frame;
-    // index.html adds viewport-fit=cover there once the page loads.
-    SystemBars: { initialViewportFitValueHint: "cover" },
+    // index.html adds viewport-fit=cover there once the page loads. The bars'
+    // icons follow the inset variables (systemBars.ts), which only "css" sets.
+    SystemBars: {
+      initialViewportFitValueHint: "cover",
+      insetsHandling: "css",
+    },
   },
 };
 

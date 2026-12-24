@@ -99,9 +99,14 @@ shell or its plugins change: the app declares no
 hosts, and [certificate transparency][android-ct] is on by default for its TLS.
 Instrumentation tests on API 37 need Espresso 3.7.0 or later, which supports the
 [lock-free `MessageQueue`][android-messagequeue].
-Gradle 10 removes the implicit parent-project property lookup that Capacitor
-8.7's plugin build scripts use to read `variables.gradle`; Gradle 9.9 reports it
-as [deprecated][gradle-parent-lookup].
+Xcode compiles Capacitor and most plugins from `node_modules`. Only packages
+the plugins download are pinned in the project's `Package.resolved`, and Xcode
+keeps pins nothing uses: after a plugin change, sync, delete that file, run
+`xcodebuild -resolvePackageDependencies` in `packages/app-capacitor/ios/App`,
+and commit the result.
+`SystemBars` must keep `insetsHandling: "css"` while `systemBars.ts` reads the
+`--safe-area-inset-*` variables.
+R8 changes only release builds, so also run one on a device or emulator.
 Run mobile sync, an Android debug build and unsigned release bundle, and an
 unsigned iOS simulator build before shipping native dependency changes.
 Use the [validation-only Gradle init script][unsigned-gradle] to set release
@@ -204,7 +209,6 @@ or active constraints into this guide.
 [android-local-network]: https://developer.android.com/privacy-and-security/local-network-permission
 [android-ct]: https://developer.android.com/privacy-and-security/security-config#CertificateTransparencySummary
 [android-messagequeue]: https://developer.android.com/about/versions/17/changes/messagequeue
-[gradle-parent-lookup]: https://docs.gradle.org/9.9.4/userguide/upgrading_version_9.html#deprecated_implicit_lookup_in_parent_projects
 [typescript]: https://www.typescriptlang.org/docs/handbook/release-notes/typescript-6-0.html
 [astro]: https://docs.astro.build/en/guides/upgrade-to/v7/
 [astro-advisory]: https://github.com/withastro/astro/security/advisories/GHSA-26w7-cxv4-gfx2

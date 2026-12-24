@@ -88,8 +88,8 @@ source edits during builds. Build numbering still follows the release lanes.
 - Android: bundle manifest and structure, version/SDK, the complete merged
   permission list, JAR signature, and native-library inventory; the exact
   version code on the requested track, a matching Play bundle hash, and the
-  `en-US` listing and phone screenshots. Release builds are not minified, so
-  the R8 mapping check is not applicable.
+  `en-US` listing and phone screenshots. R8 minifies release builds, so the
+  bundle must carry its mapping.
 - `IOS_READINESS_EXPECTATIONS` in `fastlane/lanes/ios.rb` and
   `ANDROID_READINESS_EXPECTATIONS` in `fastlane/lanes/android.rb` hold what
   each artifact must contain. Change them with the privacy manifest, the
