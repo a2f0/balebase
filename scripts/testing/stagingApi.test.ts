@@ -45,6 +45,7 @@ afterEach(async () => {
 const live = {
   owner: "balebase-api-staging",
   databaseId: "staging-id",
+  databaseIdField: "database_id",
   databaseName: "balebase-db-staging",
   bucket: "balebase-objects-staging",
   applied: ["0001_first.sql", "0002_second.sql"],
@@ -61,7 +62,11 @@ function cloudflare(state: Partial<typeof live> = {}) {
     ],
     "workers/scripts/balebase-api-staging/settings": {
       bindings: [
-        { type: "d1", name: "DB", database_id: current.databaseId },
+        {
+          type: "d1",
+          name: "DB",
+          [current.databaseIdField]: current.databaseId,
+        },
         { type: "r2_bucket", name: "STORAGE", bucket_name: current.bucket },
       ],
     },
@@ -96,6 +101,11 @@ test("the config keeps the live staging Worker's own database and bucket", async
   expect(requests.filter((request) => !request.startsWith("GET "))).toEqual([
     'POST d1/database/staging-id/query {"sql":"SELECT name FROM d1_migrations"}',
   ]);
+});
+
+test("Cloudflare may name the database ID either way", async () => {
+  cloudflare({ databaseIdField: "id" });
+  expect(await prepareStagingApi(root)).toEqual([]);
 });
 
 test.each<[string, Partial<typeof live>, string]>([
@@ -223,7 +233,7 @@ test("the staging API lane migrates, updates secrets, publishes, and verifies", 
   expect(code).toBe(0);
   expect(commands).toEqual([
     ...prepared,
-    `bunx --bun wrangler d1 migrations apply DB --remote ${config} token=staging-token`,
+    `bunx --bun --no-install wrangler d1 migrations apply DB --remote ${config} token=staging-token`,
     ...[
       "BETTER_AUTH_SECRET",
       "PLAID_CLIENT_ID",
@@ -233,7 +243,7 @@ test("the staging API lane migrates, updates secrets, publishes, and verifies", 
       "STRIPE_WEBHOOK_SECRET",
     ].map(
       (name) =>
-        `bunx --bun wrangler secret put ${name} ${config} token=staging-token`,
+        `bunx --bun --no-install wrangler secret put ${name} ${config} token=staging-token`,
     ),
     publish,
     "verify staging",

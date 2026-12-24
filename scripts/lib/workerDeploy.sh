@@ -38,7 +38,7 @@ put_worker_secret() {
   local config="$1"
   local secret_name="$2"
 
-  printf '%s' "${!secret_name}" | bunx --bun wrangler secret put \
+  printf '%s' "${!secret_name}" | bunx --bun --no-install wrangler secret put \
     "$secret_name" --config "$config" >/dev/null
 }
 
@@ -67,7 +67,7 @@ release_api_worker() {
   shift 2
 
   echo "Applying D1 migrations..."
-  bunx --bun wrangler d1 migrations apply DB --remote --config "$config"
+  bunx --bun --no-install wrangler d1 migrations apply DB --remote --config "$config"
   echo "Updating API Worker secrets..."
   put_api_worker_secrets "$config"
   echo "Deploying API Worker..."

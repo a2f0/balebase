@@ -15,6 +15,7 @@ interface Binding {
   type: string;
   name: string;
   database_id?: string;
+  id?: string;
   bucket_name?: string;
 }
 
@@ -37,7 +38,8 @@ async function stagingResources(
   );
   const databases = bindings.filter(({ type }) => type === "d1");
   const buckets = bindings.filter(({ type }) => type === "r2_bucket");
-  const databaseId = databases[0]?.database_id;
+  // Cloudflare has returned the ID under either name (verifyInboundEmail.sh).
+  const databaseId = databases[0]?.database_id ?? databases[0]?.id;
   const bucketName = buckets[0]?.bucket_name;
   if (
     databases.length !== 1 ||
