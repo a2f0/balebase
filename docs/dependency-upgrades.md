@@ -90,7 +90,7 @@ See the [catalog][permission-catalog] and [cleanup guards][cleanup-guards].
 ## Native builds
 
 Treat Capacitor, its Android libraries, the Android Gradle plugin, and Gradle as
-one compatibility group. AndroidX Core 1.19 requires compile SDK 37 and AGP 9.1
+one compatibility group. AndroidX Core 1.20 requires compile SDK 37 and AGP 9.1
 or later. The app targets SDK 37 (Android 17); its minimum Android version is a
 separate policy. Review the [Android 17 behavior changes][android-17] when the
 shell or its plugins change: the app declares no
@@ -99,7 +99,7 @@ hosts, and [certificate transparency][android-ct] is on by default for its TLS.
 Instrumentation tests on API 37 need Espresso 3.7.0 or later, which supports the
 [lock-free `MessageQueue`][android-messagequeue].
 Gradle 10 removes the implicit parent-project property lookup that Capacitor
-8.6's plugin build scripts use to read `variables.gradle`; Gradle 9.9 reports it
+8.7's plugin build scripts use to read `variables.gradle`; Gradle 9.9 reports it
 as [deprecated][gradle-parent-lookup].
 Run mobile sync, an Android debug build and unsigned release bundle, and an
 unsigned iOS simulator build before shipping native dependency changes.
@@ -141,10 +141,8 @@ the owner; a successful JavaScript install alone does not validate iOS projects.
 See the [Xcode 4 migration][xcode].
 
 Keep Wrangler and the API's Miniflare pin aligned with the exact Miniflare
-version supported by the stable Wrangler release. Miniflare 5 still carries a
-prerelease label; the registry's latest stable Miniflare 4 is not an upgrade
-for the `convertV4MiniflareOptions` integration. Verify the Workerd upload test
-and complete real production and staging resource previews before changing
+version supported by the stable Wrangler release. Verify the Workerd upload
+test and complete real production and staging resource previews before changing
 this group. Prefer the owner's fixed Sharp and Undici releases over overrides.
 
 [PR #95](https://github.com/a2f0/stealth/pull/95) recorded the following constraints
