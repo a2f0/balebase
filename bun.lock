@@ -26,7 +26,7 @@
     },
     "packages/api": {
       "name": "@balebase/api",
-      "version": "0.1.138",
+      "version": "0.1.139",
       "dependencies": {
         "@balebase/diagnostics": "workspace:*",
         "@balebase/ui": "workspace:*",
@@ -59,7 +59,7 @@
     },
     "packages/app": {
       "name": "@balebase/app",
-      "version": "0.1.199",
+      "version": "0.1.200",
       "dependencies": {
         "@balebase/client-sdk": "workspace:*",
         "@balebase/ui": "workspace:*",
@@ -86,7 +86,7 @@
     },
     "packages/app-capacitor": {
       "name": "@balebase/app-capacitor",
-      "version": "0.1.87",
+      "version": "0.1.88",
       "dependencies": {
         "@balebase/app": "workspace:*",
         "@balebase/client-sdk": "workspace:*",
@@ -110,7 +110,7 @@
     },
     "packages/app-web": {
       "name": "@balebase/app-web",
-      "version": "0.1.76",
+      "version": "0.1.77",
       "dependencies": {
         "@balebase/app": "workspace:*",
         "@balebase/diagnostics": "workspace:*",
