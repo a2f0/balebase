@@ -24,11 +24,4 @@ if [[ "${DRY_RUN:-0}" == "1" ]]; then
   exit 0
 fi
 
-echo "Applying production D1 migrations..."
-bun --bun run --cwd "$REPO_ROOT/packages/api" db:migrate:remote
-
-echo "Updating API Worker secrets..."
-put_api_worker_secrets "$REPO_ROOT/packages/api/wrangler.jsonc"
-
-echo "Deploying API Worker..."
-bun --bun run --cwd "$REPO_ROOT/packages/api" deploy
+release_api_worker "$REPO_ROOT" "$REPO_ROOT/packages/api/wrangler.jsonc"

@@ -139,7 +139,7 @@ for tool in bun bunx; do
   cat > "$FIXTURE/deploy-bin/$tool" <<'EOF'
 #!/usr/bin/env bash
 [[ "$PWD" -ef "$FIXTURE" ]] || exit 1
-if [[ "$*" == "--bun wrangler secret put "* ]]; then cat >/dev/null; fi
+if [[ "$*" == "--bun --no-install wrangler secret put "* ]]; then cat >/dev/null; fi
 printf '%s %s\n' "${0##*/}" "$*" >> "$MOCK_LOG"
 EOF
   chmod +x "$FIXTURE/deploy-bin/$tool"
@@ -156,7 +156,9 @@ check_deploy_paths() (
   done
   : > "$MOCK_LOG"
   DRY_RUN=0 STRIPE_SECRET_KEY=sk_live_fixture STRIPE_WEBHOOK_SECRET=whsec_fixture "$scripts/deployApi.sh"
-  grep -q '^bunx --bun wrangler secret put BETTER_AUTH_SECRET --config ' "$MOCK_LOG"
+  # Production migrates before it changes secrets, and publishes last.
+  [[ "$(grep -oE 'd1 migrations apply DB --remote --config [^ ].*/packages/api/wrangler\.jsonc$|secret put BETTER_AUTH_SECRET --config [^ ].*/packages/api/wrangler\.jsonc$|packages/api deploy$' "$MOCK_LOG" | sed -E 's/ .*//')" == $'d1\nsecret\npackages/api' ]]
+  grep -q '^bunx --bun --no-install wrangler d1 migrations apply ' "$MOCK_LOG"
 )
 check_deploy_paths "$FIXTURE" scripts/deploy
 check_deploy_paths "$MATRIX" "checkouts/test project/scripts/deploy"
