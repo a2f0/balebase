@@ -15,7 +15,7 @@ describe("Plaid token encryption", () => {
     expect(await decryptToken(encrypted, secret, "organization:item")).toBe(
       "access-sandbox-secret",
     );
-    expect(
+    await expect(
       decryptToken(encrypted, secret, "different-organization:item"),
     ).rejects.toThrow();
   });
