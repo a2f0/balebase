@@ -30,6 +30,25 @@ interface DomOptions {
 }
 
 /**
+ * Loads React DOM without its development performance tracks, which it turns
+ * on if `performance.measure` exists as it loads. They diff the props of every
+ * component that renders again, for a profiler nobody opens here, and took
+ * most of the time in tests that update long lists.
+ */
+async function loadReactDom() {
+  Object.defineProperty(performance, "measure", {
+    configurable: true,
+    value: undefined,
+  });
+  try {
+    return await import("react-dom/client");
+  } finally {
+    // Uncovers the prototype's own method.
+    Reflect.deleteProperty(performance, "measure");
+  }
+}
+
+/**
  * Runs a test file in a happy-dom window. Call once at the file's top level:
  * it registers hooks that install the window as globals, unmount what each
  * test mounted and restore `fetch` after it, and restore the globals and
@@ -62,7 +81,7 @@ export function installDom({ globals, url }: DomOptions = {}) {
       });
     }
     // React DOM decides whether it can use the DOM when first loaded.
-    ({ createRoot } = await import("react-dom/client"));
+    ({ createRoot } = await loadReactDom());
   });
 
   // Registered before fetch's restore, so a request sent while unmounting

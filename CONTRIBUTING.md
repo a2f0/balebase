@@ -436,9 +436,10 @@ last measured result.
 
 VS Code recommends the repository's Biome, Astro, Markdownlint, and EditorConfig
 extensions. Shared settings format JavaScript, TypeScript, JSON, and CSS with
-Biome on save, organize imports, and use the workspace TypeScript version.
-Generated output is excluded from search. Other editors can use `.editorconfig`
-and the same `biome.jsonc`; `bun run format` applies source and Markdown fixes.
+Biome on save and organize imports. Generated output is excluded from search.
+Editors use their own TypeScript version, so `bun run check:fast` decides
+whether types are correct. Other editors can use `.editorconfig` and the same
+`biome.jsonc`; `bun run format` applies source and Markdown fixes.
 
 ## Submit a pull request
 

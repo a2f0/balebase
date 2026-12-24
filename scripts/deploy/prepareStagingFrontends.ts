@@ -1,10 +1,14 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import ts from "typescript";
+import { parseJsoncObject } from "../lib/parseJsonc";
 
 interface Domain {
   hostname: string;
   service: string;
+}
+interface FrontendConfig extends Record<string, unknown> {
+  name?: unknown;
+  assets?: unknown;
 }
 const frontends = [
   {
@@ -37,16 +41,10 @@ export async function prepareStagingFrontends(root: string, domains: Domain[]) {
         frontend.package,
         "wrangler.jsonc",
       );
-      const parsed = ts.parseConfigFileTextToJson(
-        file,
+      const config: FrontendConfig | undefined = parseJsoncObject(
         await readFile(file, "utf8"),
       );
-      if (parsed.error || !parsed.config)
-        throw new Error(`Invalid JSONC: ${file}`);
-      const config = parsed.config as Record<string, unknown> & {
-        name?: unknown;
-        assets?: unknown;
-      };
+      if (!config) throw new Error(`Invalid JSONC: ${file}`);
       const allowed = new Set([
         "$schema",
         "name",

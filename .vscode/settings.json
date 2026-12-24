@@ -7,7 +7,6 @@
       "source.fixAll.biome": "explicit"
     }
   },
-  "typescript.tsdk": "node_modules/typescript/lib",
   "files.exclude": {
     "**/*.tsbuildinfo": true
   },

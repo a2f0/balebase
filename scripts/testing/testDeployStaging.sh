@@ -14,6 +14,7 @@ cp "$REPO_ROOT/scripts/deploy/deployStaging.sh" "$FIXTURE/scripts/deploy/"
 cp "$REPO_ROOT/scripts/lib/cloudflareEnv.sh" "$REPO_ROOT/scripts/lib/workerDeploy.sh" \
   "$FIXTURE/scripts/lib/"
 cp "$REPO_ROOT/scripts/deploy/createStagingConfigs.ts" "$FIXTURE/scripts/deploy/"
+cp "$REPO_ROOT/scripts/lib/parseJsonc.ts" "$FIXTURE/scripts/lib/"
 cp "$REPO_ROOT/terraform/scripts/run.sh" "$FIXTURE/terraform/scripts/"
 for verifier in checkDomains verifyDeployment verifyInboundEmail; do
   cat > "$FIXTURE/scripts/deploy/$verifier.sh" <<'EOF'
@@ -24,7 +25,6 @@ done
 for target in api app-web website; do
   cp "$REPO_ROOT/packages/$target/wrangler.jsonc" "$FIXTURE/packages/$target/"
 done
-ln -s "$REPO_ROOT/node_modules" "$FIXTURE/node_modules"
 STAGING_APP_ENV="$FIXTURE/.secrets/staging/app.env"
 STAGING_SHARED_ENV="$FIXTURE/.secrets/staging/shared.env"
 cat > "$STAGING_APP_ENV" <<'EOF'

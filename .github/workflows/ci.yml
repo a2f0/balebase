@@ -86,7 +86,16 @@ jobs:
       # scripts/testing/verify.json lists the checks, tests, browser suites,
       # builds, and mobile sync, so local `bun run verify` matches this step.
       - name: Check, test, build, and sync
-        run: bun run verify
+        run: |
+          bun run verify || {
+            # A nested group's excerpt ends with the steps it never started,
+            # which can hide what failed. End with the innermost failed step's
+            # whole log, so `agent-tool pr logs` saves it.
+            failed="$(find .git/agent-tool/runs -name '*.json' | sort | xargs -r \
+              jq -r '.steps[] | select(.status == "failed") | .receipt.log' | tail -n 1)"
+            if [[ -f "$failed" ]]; then cat "$failed"; fi
+            exit 1
+          }
         env:
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
           FASTLANE_OPT_OUT_USAGE: "1"
