@@ -404,13 +404,6 @@
   cursor: grabbing;
 }
 
-.formDragHandle:focus-visible,
-.formSectionNumber:focus-visible,
-.formQuestionNumber:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
 /* While dragging, the entry lifts and follows the pointer; a line marks where it lands. */
 .formReorderEntry {
   position: relative;
@@ -493,6 +486,13 @@
 .formQuestionNumber:hover {
   color: var(--color-text);
   background: var(--color-surface-hover);
+}
+
+.formDragHandle:focus-visible,
+.formSectionNumber:focus-visible,
+.formQuestionNumber:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .formQuestionPrompt {

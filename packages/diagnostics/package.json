@@ -16,7 +16,7 @@
     "test": "bun test src"
   },
   "dependencies": {
-    "@a2f0/ct-client": "0.1.6",
+    "@a2f0/ct-client": "0.1.8",
     "@sentry/browser": "11.10.0",
     "@sentry/core": "11.10.0"
   },

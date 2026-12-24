@@ -9,12 +9,7 @@ import { cx } from "./cx";
 import { Icon } from "./Icon";
 
 type ButtonVariant =
-  | "accent"
-  | "danger"
-  | "ghost"
-  | "link"
-  | "primary"
-  | "secondary";
+  "accent" | "danger" | "ghost" | "link" | "primary" | "secondary";
 type ButtonSize = "lg" | "md" | "sm";
 
 interface ButtonStyle {

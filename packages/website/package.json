@@ -17,13 +17,13 @@
   },
   "dependencies": {
     "@balebase/diagnostics": "workspace:*",
-    "@balebase/ui": "workspace:*",
-    "astro": "7.5.3"
+    "@balebase/ui": "workspace:*"
   },
   "devDependencies": {
     "@a2f0/agent-tool": "0.1.107",
     "@astrojs/ts-content-mapper": "0.2.1",
     "@types/bun": "1.4.4",
+    "astro": "7.5.3",
     "puppeteer-core": "25.16.0"
   }
 }

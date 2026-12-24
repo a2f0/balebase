@@ -648,14 +648,6 @@ button.rowTarget {
   vertical-align: middle;
 }
 
-.table tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.table tbody tr:hover td {
-  background: var(--color-surface-hover);
-}
-
 .table th:first-child,
 .table td:first-child {
   padding-left: var(--space-5);
@@ -664,6 +656,14 @@ button.rowTarget {
 .table th:last-child,
 .table td:last-child {
   padding-right: var(--space-5);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table tbody tr:hover td {
+  background: var(--color-surface-hover);
 }
 
 /* A table that never scrolls sideways: its wrapper's width, which the
@@ -928,14 +928,14 @@ button.rowTarget {
   text-decoration: none;
 }
 
-.menuItem:hover:not(:disabled),
-.menuItem:focus-visible {
-  background: var(--color-surface-sunken);
-}
-
 .menuItem:disabled {
   cursor: progress;
   opacity: 0.55;
+}
+
+.menuItem:focus-visible,
+.menuItem:hover:not(:disabled) {
+  background: var(--color-surface-sunken);
 }
 
 .menuItem > .icon {

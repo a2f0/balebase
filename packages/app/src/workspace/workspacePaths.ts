@@ -171,11 +171,7 @@ export function transactionIssuePath(id: string) {
 }
 
 export type FinancePage =
-  | "categories"
-  | "connections"
-  | "overview"
-  | "reports"
-  | "rules";
+  "categories" | "connections" | "overview" | "reports" | "rules";
 
 export const financePages: {
   label: string;
@@ -286,11 +282,7 @@ export function organizationRequirementIdForPath(pathname: string) {
 }
 
 type OrganizationSettingsPage =
-  | "access"
-  | "api-keys"
-  | "billing"
-  | "general"
-  | "people";
+  "access" | "api-keys" | "billing" | "general" | "people";
 
 export function organizationSettingsPage(
   pathname: string,

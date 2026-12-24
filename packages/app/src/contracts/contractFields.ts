@@ -165,11 +165,7 @@ export const reminderOptions: Array<{ label: string; value: number | null }> = [
 ];
 
 export type ContractFilter =
-  | "all"
-  | "closed"
-  | "completed"
-  | "draft"
-  | "waiting";
+  "all" | "closed" | "completed" | "draft" | "waiting";
 
 export const contractFilters: Array<{ label: string; value: ContractFilter }> =
   [
