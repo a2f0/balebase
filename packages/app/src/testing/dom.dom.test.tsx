@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { installDom } from "./dom";
+import { installDom } from "../testing/dom";
 
 const { render } = installDom();
 
