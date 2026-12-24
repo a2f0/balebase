@@ -232,6 +232,8 @@ STAGING_STRIPE_PRO_PRICE_ID=price_fixture
         // Neither may redirect the lane or approve anything in it.
         TF_VAR_cloudflare_api_token: "production-token",
         AUTO_APPROVE: "1",
+        // `DRY_RUN=1 bun run deploy` runs these tests too.
+        DRY_RUN: "0",
         ...env,
       },
       stdout: "ignore",
