@@ -90,7 +90,7 @@
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@ls-lint/ls-lint": "2.3.2",
-    "@sentry/cli": "3.8.2",
+    "@sentry/cli": "3.8.4",
     "@tsconfig/strictest": "2.0.9",
     "@types/bun": "1.4.4",
     "knip": "6.58.0",
