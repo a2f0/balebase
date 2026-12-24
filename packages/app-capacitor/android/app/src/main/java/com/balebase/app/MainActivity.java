@@ -2,7 +2,7 @@ package com.balebase.app;
 
 import android.graphics.Color;
 import android.os.Bundle;
-import androidx.core.view.WindowCompat;
+import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -13,7 +13,7 @@ public class MainActivity extends BridgeActivity {
         // Capacitor's SystemBars plugin pads the window for the keyboard, and for
         // system bars and cutouts unless the page draws under them; padding here
         // as well doubles the gaps. The page sets the bars' style (systemBars.ts).
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        EdgeToEdge.enable(this);
         // Three-button navigation keeps the system's scrim, so its icons stay
         // readable at a side edge over the sidebar's ink in landscape.
         getWindow().setNavigationBarContrastEnforced(true);
