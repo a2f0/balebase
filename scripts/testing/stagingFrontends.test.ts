@@ -128,6 +128,7 @@ const malformedConfigs = {
   "a brace closed too early": '{ "name": "balebase-client" }, "assets": {} }',
   "a second value": '{ "name": "balebase-client" }, { "assets": {} }',
   "an extra closing bracket": '{ "name": "balebase-client" }]',
+  "a second value and a bracket": '{ "name": "balebase-client" }, { "a": 1 }]',
   "a root that is not an object": '["balebase-client"]',
   "a null root": "null",
   "an empty file": "",

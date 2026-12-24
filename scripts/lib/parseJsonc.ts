@@ -14,8 +14,9 @@ export function parseJsoncObject(
   } catch {
     return undefined;
   }
-  if (!Array.isArray(values) || values.length !== 2) return undefined;
-  const [root] = values as unknown[];
+  if (!Array.isArray(values)) return undefined;
+  const [root, end, ...rest] = values as unknown[];
+  if (end !== null || rest.length > 0) return undefined;
   return typeof root === "object" && root !== null && !Array.isArray(root)
     ? (root as Record<string, unknown>)
     : undefined;
