@@ -78,6 +78,10 @@ See the [catalog][permission-catalog] and [cleanup guards][cleanup-guards].
 - The Gemfile pins `rexml` to 3.4.4: from 3.4.5, CFPropertyList 3.0.8 crashes
   when it writes a plist. Update gems by name, never with a bare
   `bundle update`.
+- The Gemfile pins `psych` to `~> 5.5, >= 5.5.4` so Bundler loads a patched
+  release instead of Ruby 4.0.10's built-in 5.3.1 (`rdoc` 8 no longer brings
+  `psych` into the lockfile). Remove the pin once the pinned Ruby ships with
+  built-in `psych` 5.5.4 or later.
 - [Commitlint 21][commitlint] runs on Bun here; this repository does not
   parse its diagnostics.
 - [Lint-staged 17][lint-staged] runs on Bun here and requires Git 2.32.0.

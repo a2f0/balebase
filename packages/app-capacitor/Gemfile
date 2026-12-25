@@ -4,7 +4,9 @@ source 'https://rubygems.org'
 
 ruby file: '../../.ruby-version'
 
-# Held below 2.242 and at 3.4.4: see docs/dependency-upgrades.md.
+# Held below 2.242 and at 3.4.4; psych pinned past Ruby's built-in 5.3.1:
+# see docs/dependency-upgrades.md.
 gem 'fastlane', '~> 2.239', '< 2.242'
+gem 'psych', '~> 5.5', '>= 5.5.4'
 gem 'rexml', '3.4.4'
 gem 'rubocop', '~> 1.90'
