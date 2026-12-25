@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
+import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.view.View;
@@ -79,6 +80,28 @@ public class WindowInsetsTest {
     public void threeButtonNavigationKeepsItsScrim() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity((activity) -> assertTrue(activity.getWindow().isNavigationBarContrastEnforced()));
+        }
+    }
+
+    /**
+     * SystemBars sets bar icon contrast from the page theme (which can differ
+     * from the system theme). A configuration change must not reset those flags
+     * back to the system theme on the decor view.
+     */
+    @Test
+    public void configurationChangeLeavesBarIconStyleToSystemBars() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity((activity) -> {
+                View decor = activity.getWindow().getDecorView();
+                WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(activity.getWindow(), decor);
+                for (boolean light : new boolean[] { true, false }) {
+                    bars.setAppearanceLightStatusBars(light);
+                    bars.setAppearanceLightNavigationBars(light);
+                    decor.dispatchConfigurationChanged(new Configuration(activity.getResources().getConfiguration()));
+                    assertEquals(light, bars.isAppearanceLightStatusBars());
+                    assertEquals(light, bars.isAppearanceLightNavigationBars());
+                }
+            });
         }
     }
 
