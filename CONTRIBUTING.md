@@ -472,12 +472,13 @@ normal hooks with your usual environment and credentials, so review script and
 dependency changes before pushing them.
 
 The skills in `.claude/skills` and `.agents/skills` are installed from the
-pinned `@a2f0/agent-tool` package; do not edit them. The pinned package also
-generates the Claude Code and Codex permission rules in
-`.claude/settings.json` and `.codex/rules/agent-tool.rules` from the
-`permissions` section of `agent-tool.json`; do not edit those rules either.
-After changing the pin or that section, run `bun run agents:sync` and commit
-the lockfile, skills, permission rules, `.agent-tool-skills.json`, and
+pinned `@a2f0/agent-tool` package according to `skills.profiles` in
+`agent-tool.json`; do not edit them. The pinned package also generates the
+Claude Code and Codex permission rules in `.claude/settings.json` and
+`.codex/rules/agent-tool.rules` from the `permissions` section of
+`agent-tool.json`; do not edit those rules either. After changing the pin,
+`skills`, or `permissions`, run `bun run agents:sync` and commit the lockfile,
+skills, permission rules, `.agent-tool-skills.json`, and
 `.agent-tool-permissions.json` together; `check` runs `bun run agents:check`,
 so drifted skills or permission rules fail CI.
 

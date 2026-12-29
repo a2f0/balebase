@@ -438,8 +438,8 @@ group, such as HR, in Organization → Access.
 
 Website builds publish the shared screenshot capture
 ([screenshots](../CONTRIBUTING.md#screenshots)) and refuse one that is
-running, failed, or uncommitted; check the take-screenshots skill's `status`
-before deploying the website.
+running, failed, or uncommitted; check the `capture-artifacts` skill's
+`status` before deploying the website.
 
 ## Deploy staging
 

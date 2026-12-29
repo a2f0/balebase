@@ -94,6 +94,18 @@
       "wrangler": "release"
     }
   },
+  "skills": {
+    "profiles": [
+      "core",
+      "code",
+      "web",
+      "mobile",
+      "backend",
+      "media",
+      "ci",
+      "refactor"
+    ]
+  },
   "images": {
     "targets": {
       "favicons": {
