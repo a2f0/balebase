@@ -82,10 +82,10 @@
   ],
   "lint-staged": {
     "*.{astro,css,html,js,json,jsonc,jsx,mjs,cjs,ts,tsx}": "bunx --bun --no-install biome check --fix --error-on-warnings",
-    "*.md": "bun --bun x markdownlint-cli2 --fix"
+    "{*.md,!(.agents|.claude)/**/*.md,.agents/*.md,.agents/!(skills)/**/*.md,.claude/*.md,.claude/!(skills)/**/*.md}": "bun --bun x markdownlint-cli2 --fix"
   },
   "devDependencies": {
-    "@a2f0/agent-tool": "0.1.118",
+    "@a2f0/agent-tool": "0.1.121",
     "@azure/storage-blob": "12.34.0",
     "@biomejs/biome": "2.6.12",
     "@commitlint/cli": "21.3.0",
