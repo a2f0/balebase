@@ -21,41 +21,42 @@ runs `bun run verify` (authority; read failures via `agent-tool pr logs`). Run
 
 ## Output capture
 
-Run single Bun suites via
+Run single Bun suites with
 `bun run agent-tool bun test [--cwd <package>] --log [-- args...]` (loads
-`bunfig.toml`) and other noisy finite commands via
-`bun run agent:run --label <name> -- <command> [args...]`. Inspect logs via
+`bunfig.toml`) and other noisy finite commands with
+`bun run agent:run --label <name> -- <command> [args...]`. Inspect
 `bun run agent:logs <log-path>` (exit 0 does not rule out warnings). Run
 reviews, version prep, audits, previews, interactive tools, and servers
-directly. Never narrow a suite or silence warnings.
+directly; never narrow suites or silence warnings.
 
 ## Disk space
 
-Never stop or ask on low disk or `ENOSPC`: before heavy builds/tests or on
+Never stop or ask on low disk/ENOSPC: before heavy builds/tests or on
 `No space left on device`, run `bun run agent-tool space --ensure 20 --apply`
-(give subagents the same rule); follow `space-cleanup` if still short.
+(tell subagents too); use `space-cleanup` if still short.
 
 ## Local invariants
 
 - **Finance / Plaid**: follow
   [finance troubleshooting](docs/finance-troubleshooting.md). Read scoped
-  connection and jobs, then probe Plaid live institution health before asking
-  for another login or changing code; separate login health from transaction
-  refresh health, preserve the existing Item, and never expose credentials.
+  connection and jobs and probe Plaid live institution health before asking to
+  re-login or changing code; keep login and transaction refresh health
+  separate, preserve the existing Item, and never expose credentials.
 - **Screenshots**: use `capture-artifacts`, not `bun run screenshots` directly;
   check `status` before publishing
   ([CONTRIBUTING.md](CONTRIBUTING.md#screenshots)).
 - **State and status transitions**: app machines use a `status`-tagged union,
-  `type`-tagged events, and an exhaustive reducer in `<thing>State.ts` beside
-  the hook with a table-driven test (`shared/cursorPagesState.ts`,
-  `businesses/businessRowState.ts`). Server status columns (job runs, Plaid
-  items, contracts and recipients) change only via conditional
-  `UPDATE ... WHERE status = <from>` writes.
+  `type`-tagged events (tag requests so only the current one finishes), and an
+  exhaustive reducer in `<thing>State.ts` beside the hook with a table-driven
+  test (`shared/cursorPagesState.ts`, `businesses/businessRowState.ts`). Server
+  status columns (job runs, Plaid items, contracts and recipients) change only
+  via conditional `UPDATE ... WHERE status = <from>` writes.
 - **Managed harness files**: never edit `.claude/skills`, `.agents/skills`,
   `.claude/settings.json`, or `.codex/rules/agent-tool.rules`; classify
   `agent-tool bun x` executables in `agent-tool.json`
-  `permissions.executables`, run `bun run agents:sync`, and commit lockfile,
-  skills, rules, and manifests together.
+  `permissions.executables`. After changing the pin, `skills.profiles`, or
+  `permissions`, run `bun run agents:sync` and commit lockfile, skills, rules,
+  and manifests.
 - **Skill docs**: `audit-trails` ->
   [coverage review map](docs/audit-activity.md#coverage-review-map) and
   [audit activity](docs/audit-activity.md); `app-store-readiness` ->
