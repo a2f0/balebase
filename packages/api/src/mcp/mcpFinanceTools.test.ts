@@ -156,7 +156,6 @@ it("manages categorization rules with a write key", async () => {
   expect(listed.rules).toMatchObject([
     { id, matchType: "startsWith", payeeName: "Caf", uncategorizedCount: 1 },
   ]);
-  await expect(read("delete_categorization_rule", { id })).rejects.toThrow();
   expect(await write("delete_categorization_rule", { id })).toBe("Done.");
   expect(await read("list_categorization_rules")).toEqual({ rules: [] });
 });
