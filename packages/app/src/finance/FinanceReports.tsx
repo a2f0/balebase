@@ -85,6 +85,7 @@ export function FinanceReports({
   }
   return (
     <ReportTotals
+      busy={listing.busy}
       categories={listing.data.categories}
       controls={controls}
       invalid={invalid}
@@ -97,6 +98,7 @@ export function FinanceReports({
 
 /** Totalled afresh on return from a category, whose expenses can change. */
 function ReportTotals({
+  busy,
   categories,
   controls,
   invalid,
@@ -104,6 +106,7 @@ function ReportTotals({
   onRefused,
   range,
 }: {
+  busy: boolean;
   categories: ExpenseCategory[];
   controls: ReactNode;
   invalid: boolean;
@@ -111,7 +114,7 @@ function ReportTotals({
   onRefused: (cause: unknown) => Promise<void>;
   range: ReportRange;
 }) {
-  const report = useExpenseReport(range, invalid, onRefused);
+  const report = useExpenseReport(range, invalid, busy, onRefused);
   return (
     <PageSection
       description="Spending by expense category. Each transaction counts toward at most one category. Select a category to see its expenses."
@@ -135,16 +138,18 @@ function ReportTotals({
   );
 }
 
+/** Waits while `busy`: a category save still running would be missed. */
 function useExpenseReport(
   range: ReportRange,
   invalid: boolean,
+  busy: boolean,
   onRefused: (cause: unknown) => Promise<void>,
 ) {
   const [report, setReport] = useState<ExpenseReport>();
   const [error, setError] = useState<string>();
   const { from, to } = range;
   useEffect(() => {
-    if (invalid) return;
+    if (invalid || busy) return;
     let current = true;
     setReport(undefined);
     setError(undefined);
@@ -162,7 +167,7 @@ function useExpenseReport(
     return () => {
       current = false;
     };
-  }, [from, invalid, onRefused, to]);
+  }, [busy, from, invalid, onRefused, to]);
   return { error, report };
 }
 

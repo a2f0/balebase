@@ -32,6 +32,8 @@ const uncategorizedPath = "/finance/reports/category/uncategorized";
 let transactions: FinanceTransaction[];
 let reports: string[];
 let feeds: number;
+/** What a category save waits for before the server has it. */
+let saving: Promise<void> | undefined;
 
 /** What the API totals: the fixture's rows need not add up to it. */
 const report: ExpenseReport = {
@@ -53,12 +55,13 @@ const report: ExpenseReport = {
 };
 
 function respondWithReport() {
-  respond((url, init) => {
+  respond(async (url, init) => {
     if (url.pathname.endsWith("/reports/expenses")) {
       reports.push(url.search);
       return Response.json(report);
     }
     if (init?.method === "PUT") {
+      await saving;
       const { categoryId } = JSON.parse(String(init.body));
       const id = url.pathname.split("/").at(-2);
       transactions = transactions.map((row) =>
@@ -90,6 +93,20 @@ async function follow(label: string) {
   });
 }
 
+/** Gives a listed transaction the Meals category, as its picker does. */
+async function assignMeals(name: string) {
+  const select = finance.container.querySelector<HTMLSelectElement>(
+    `[aria-label="Expense category for ${name}"]`,
+  );
+  if (!select) throw new Error("Missing category picker");
+  await act(async () => {
+    select.value = "meals";
+    select.dispatchEvent(
+      new dom.Event("change", { bubbles: true }) as unknown as Event,
+    );
+  });
+}
+
 function text() {
   return finance.container.textContent;
 }
@@ -97,6 +114,7 @@ function text() {
 beforeEach(() => {
   reports = [];
   feeds = 0;
+  saving = undefined;
   const meals = { expenseCategoryId: "meals", transactionDate: thisMonth };
   transactions = [
     transaction("Lunch", { ...meals, amount: 30 }),
@@ -145,16 +163,7 @@ describe("Report categories", () => {
     expect(finance.currentPath).toBe(uncategorizedPath);
     // Income and transfers are not uncategorized expenses.
     expect(rowNames()).toEqual(["Mystery"]);
-    const select = finance.container.querySelector<HTMLSelectElement>(
-      '[aria-label="Expense category for Mystery"]',
-    );
-    if (!select) throw new Error("Missing category picker");
-    await act(async () => {
-      select.value = "meals";
-      select.dispatchEvent(
-        new dom.Event("change", { bubbles: true }) as unknown as Event,
-      );
-    });
+    await assignMeals("Mystery");
     expect(rowNames()).toEqual([]);
     expect(text()).toContain("No expenses in this period");
     expect(reports).toHaveLength(1);
@@ -162,6 +171,20 @@ describe("Report categories", () => {
     expect(reports).toHaveLength(2);
     await follow("Meals");
     expect(rowNames()).toContain("Mystery");
+  });
+
+  it("totals only once a category save still running on return has finished", async () => {
+    const save = Promise.withResolvers<void>();
+    saving = save.promise;
+    await mountFinance("/finance/reports");
+    await follow("Uncategorized");
+    await assignMeals("Mystery");
+    await follow("All categories");
+    expect(text()).toContain("Totalling expenses…");
+    expect(reports).toHaveLength(1);
+    await act(async () => save.resolve());
+    expect(reports).toHaveLength(2);
+    expect(link("Meals")).toBeDefined();
   });
 
   it("searches and groups a category's expenses without leaving it", async () => {
