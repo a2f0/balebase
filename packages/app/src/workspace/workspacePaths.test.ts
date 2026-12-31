@@ -16,6 +16,7 @@ import {
   expenseCategoryFiltersFor,
   financeOverviewPath,
   financePageFor,
+  financeReportPath,
   formRunPath,
   formTemplatePath,
   globalFormTemplateIdForPath,
@@ -39,6 +40,7 @@ import {
   organizationRequirementPath,
   organizationSettingsPage,
   recordIdForPath,
+  reportCategoryFiltersFor,
   signingTokenForPath,
 } from "./workspacePaths";
 
@@ -335,6 +337,35 @@ describe("workspace paths", () => {
     expect(financePageFor("/finance/connections")).toBe("connections");
     expect(financePageFor("/finance/unknown")).toBe("overview");
     expect(financePageFor("/finance/expenses/category/meals")).toBe("overview");
+  });
+
+  it("maps report category paths to and from their filters", () => {
+    const uncategorized = { categorySlug: null, uncategorized: true };
+    const meals = { categorySlug: "meals-2", uncategorized: false };
+    expect(financeReportPath(uncategorized)).toBe(
+      "/finance/reports/category/uncategorized",
+    );
+    expect(financeReportPath(meals)).toBe("/finance/reports/category/meals-2");
+    expect(
+      financeReportPath({ categorySlug: null, uncategorized: false }),
+    ).toBe("/finance/reports");
+    for (const filters of [uncategorized, meals]) {
+      const path = financeReportPath(filters);
+      expect(reportCategoryFiltersFor(path)).toEqual(filters);
+      expect(financePageFor(path)).toBe("reports");
+      // A report's category is not the overview's filter.
+      expect(expenseCategoryFiltersFor(path)).toEqual({
+        categorySlug: null,
+        uncategorized: false,
+      });
+    }
+    for (const path of [
+      "/finance/reports",
+      "/finance/reports/category",
+      "/finance/expenses/category/meals",
+    ]) {
+      expect(reportCategoryFiltersFor(path)).toBeUndefined();
+    }
   });
 
   it("maps expense category paths to and from their filters", () => {

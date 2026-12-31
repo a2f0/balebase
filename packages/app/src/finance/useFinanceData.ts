@@ -31,23 +31,24 @@ export const initialFilters: FinanceFilters = {
 };
 
 /** Rows the overview shows at first, and adds each time it reaches the end. */
-const transactionPageSize = 250;
+export const transactionPageSize = 250;
 
 /**
- * Finance's data. The overview (a non-null `route`, whose path selects the
- * category filters) keeps every transaction on this device and catches up
- * from the server's change feed on each load, so filters and paging are
+ * Finance's data. Pages that list transactions (`keepTransactions`: the
+ * overview and a report's category) keep every one on this device and catch
+ * up from the server's change feed on each load, so filters and paging are
  * local and the saved copy stays readable when the server cannot be reached.
  * Other pages show only connections, accounts, and categories, and bring a
  * saved copy up to date so what they change reaches it. Every page's period
- * filter starts on `opensPeriod`.
+ * filter starts on `opensPeriod`. `route` is the category the overview's path
+ * selects; null on other pages, which leave its filters alone.
  */
 export function useFinanceData(
   route: CategoryRoute | null,
+  keepTransactions: boolean,
   scope: CacheScope | undefined,
   opensPeriod: FinancePeriod,
 ) {
-  const keepTransactions = route !== null;
   const store = useTransactionStore(scope);
   const loaded = useCachedLoad(keepTransactions, store);
   // Another tab found access gone (or signed out): this one's view and copy
@@ -175,7 +176,10 @@ function useCachedLoad(
   }, [load]);
   return {
     data,
-    loading,
+    // A page that starts listing transactions has none to show until its
+    // load, which the next effect starts, finds them (or fails).
+    loading:
+      loading || (keepTransactions && !transactionsShown.current && !loadError),
     refreshing,
     loadError,
     /** When the saved copy shown was last current; set only while offline. */

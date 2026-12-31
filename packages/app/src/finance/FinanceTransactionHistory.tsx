@@ -15,11 +15,13 @@ import type {
 import { useMemo, useState } from "react";
 import { InfiniteScroll } from "../shared/InfiniteScroll";
 import { countLabel } from "../shared/labels";
+import type { ReportRange } from "./expenseReport";
 import { FinancePayeeList, type TransactionView } from "./FinancePayeeList";
 import { FinanceTransactionControls } from "./FinanceTransactionControls";
 import {
   FinanceTransactionFilters,
   hasTransactionFilters,
+  ReportTransactionFilters,
 } from "./FinanceTransactionFilters";
 import {
   type AnnotationHandlers,
@@ -46,12 +48,20 @@ type CategorizeMany = (
   categoryId: string | null,
 ) => Promise<boolean>;
 
-type HistoryProps = Omit<AnnotationHandlers, "onFilterByName"> & {
+type HistoryProps = Omit<
+  AnnotationHandlers,
+  "onFilterByName" | "onSelectAnnotation" | "selectedTransactionId"
+> & {
   accountName: string | undefined;
   /** How the list starts: as transactions, or grouped by payee (Account). */
   initialView?: TransactionView;
-  /** Shown while the list loads, such as a first download's progress. */
-  loadingLabel?: string | undefined;
+  /**
+   * Lists one report category's expenses under its name: the report picks
+   * the category and dates, so the list offers neither.
+   */
+  report?: { range: ReportRange; title: string } | undefined;
+  /** Transactions saved so far by a first download, shown while it runs. */
+  saving: number | undefined;
   /** Every transaction the filters match, newest first; absent while loading. */
   matching: FinanceTransaction[] | undefined;
   /** How many rows (transactions or payees) to show; the end shows more. */
@@ -79,7 +89,7 @@ export function FinanceTransactionHistory(props: HistoryProps) {
           onClearFilter={props.onClearFilter}
         />
       }
-      title="Transactions"
+      title={props.report?.title ?? "Transactions"}
     >
       <FinanceTransactionControls
         onSearchChange={listing.changeSearch}
@@ -89,13 +99,22 @@ export function FinanceTransactionHistory(props: HistoryProps) {
         sort={listing.sort}
         view={listing.view}
       />
-      <FinanceTransactionFilters
-        categories={props.categories}
-        filters={props.filters}
-        onChange={props.onFiltersChange}
-        onClear={listing.clearFilters}
-        searchActive={listing.search.length > 0}
-      />
+      {props.report ? (
+        <ReportTransactionFilters
+          filters={props.filters}
+          onChange={props.onFiltersChange}
+          onClear={listing.clearFilters}
+          searchActive={listing.search.length > 0}
+        />
+      ) : (
+        <FinanceTransactionFilters
+          categories={props.categories}
+          filters={props.filters}
+          onChange={props.onFiltersChange}
+          onClear={listing.clearFilters}
+          searchActive={listing.search.length > 0}
+        />
+      )}
       <CategoryFilterNotice
         categories={props.categories}
         filters={props.filters}
@@ -132,6 +151,7 @@ function useTransactionListing({
   initialView = "list",
   matching: unsearched,
   onFiltersChange,
+  report,
   visible,
 }: HistoryProps): TransactionListing {
   const [view, setView] = useState<TransactionView>(initialView);
@@ -160,7 +180,7 @@ function useTransactionListing({
   );
   const transactions = ordered?.slice(0, visible);
   const sort = view === "payees" ? payeeSort : listSort;
-  const identity = JSON.stringify([view, filters, search, sort]);
+  const identity = JSON.stringify([view, filters, report?.range, search, sort]);
   const listed = payees ?? ordered;
   const selection = useTransactionSelection(transactions, identity);
   return {
@@ -195,16 +215,18 @@ function TransactionResults({
   filters,
   loadError,
   listing,
-  loadingLabel,
   onCategorizeMany,
   onFiltersChange,
   onLoadMore,
   onReload,
+  report,
+  saving,
   visible,
   ...handlers
 }: HistoryProps & { listing: TransactionListing }) {
   const { matching, payees, transactions, selection, nextCursor, view } =
     listing;
+  const [selectedTransactionId, setSelectedTransactionId] = useState<string>();
   return (
     <>
       {loadError && (
@@ -233,10 +255,16 @@ function TransactionResults({
       )}
       {(!loadError || matching) && !payees?.length && (
         <TransactionContent
-          filtered={hasTransactionFilters(filters) || listing.search.length > 0}
-          loadingLabel={loadingLabel}
+          empty={emptyListing(filters, listing.search, Boolean(report))}
+          loadingLabel={financeLoadingLabel(saving)}
           onCategorizeMany={onCategorizeMany}
           onFilterByName={(name) => onFiltersChange({ ...filters, name })}
+          onSelectAnnotation={(transactionId) =>
+            setSelectedTransactionId((current) =>
+              current === transactionId ? undefined : transactionId,
+            )
+          }
+          selectedTransactionId={selectedTransactionId}
           selection={selection}
           transactions={view === "payees" ? matching : transactions}
           {...handlers}
@@ -255,6 +283,48 @@ function TransactionResults({
       )}
     </>
   );
+}
+
+/** What a loading list says, with a first download's progress. */
+export function financeLoadingLabel(saving: number | undefined) {
+  return saving === undefined
+    ? "Loading finances…"
+    : `Saving transactions to this device (${saving.toLocaleString()})…`;
+}
+
+interface EmptyListing {
+  hint: string;
+  icon: "finance" | "search";
+  title: string;
+}
+
+/** What a list with nothing to show says, by what narrows it. */
+function emptyListing(
+  filters: FinanceFilters,
+  search: string,
+  report: boolean,
+): EmptyListing {
+  if (report && filters.name === null && !search) {
+    return {
+      hint: "Choose another period to see this category’s expenses.",
+      icon: "finance",
+      title: "No expenses in this period",
+    };
+  }
+  if (search || hasTransactionFilters(filters)) {
+    return {
+      hint: report
+        ? "Choose another period, or clear the filters."
+        : "Try another account or period, or clear the filters.",
+      icon: "search",
+      title: "No transactions match these filters",
+    };
+  }
+  return {
+    hint: "Connect an account or sync an existing connection.",
+    icon: "finance",
+    title: "No transactions imported yet",
+  };
 }
 
 /** "250 of 300 shown", or for payees "12 payees · 40 transactions". */
@@ -367,34 +437,24 @@ function CategoryFilterNotice({
 }
 
 function TransactionContent({
-  filtered,
+  empty,
   loadingLabel,
   onCategorizeMany,
   selection,
   transactions,
   ...handlers
 }: AnnotationHandlers & {
-  filtered: boolean;
-  loadingLabel: string | undefined;
+  empty: EmptyListing;
+  loadingLabel: string;
   onCategorizeMany: CategorizeMany;
   selection: TransactionSelection;
   transactions: FinanceTransaction[] | undefined;
 }) {
-  if (!transactions)
-    return <LoadingState label={loadingLabel ?? "Loading finances…"} />;
+  if (!transactions) return <LoadingState label={loadingLabel} />;
   if (!transactions.length) {
     return (
-      <EmptyState
-        icon={filtered ? "search" : "finance"}
-        title={
-          filtered
-            ? "No transactions match these filters"
-            : "No transactions imported yet"
-        }
-      >
-        {filtered
-          ? "Try another account or period, or clear the filters."
-          : "Connect an account or sync an existing connection."}
+      <EmptyState icon={empty.icon} title={empty.title}>
+        {empty.hint}
       </EmptyState>
     );
   }

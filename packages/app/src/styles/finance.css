@@ -521,10 +521,6 @@ button.financeTransactionName {
   gap: var(--space-1) var(--space-4);
 }
 
-.financeReportRow .buttonLink {
-  font-size: inherit;
-}
-
 .financeReportBar {
   display: block;
   grid-column: 1 / -1;

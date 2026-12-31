@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
+import type { FinanceFilters } from "@balebase/client-sdk";
 import { financeTransaction as transaction } from "./financeFixture";
 import {
+  reportTransactions,
   searchTransactions,
   sortTransactions,
   toggleFinanceAccount,
@@ -20,6 +22,76 @@ describe("finance account selection", () => {
       toggleFinanceAccount(["checking", "savings", "card"], "savings"),
     ).toEqual(["checking", "card"]);
     expect(toggleFinanceAccount(["checking"], "checking")).toEqual([]);
+  });
+});
+
+describe("report transactions", () => {
+  const category = {
+    id: "meals-id",
+    name: "Meals",
+    slug: "meals",
+    transactionCount: 0,
+    transactionCountsByYear: [],
+  };
+  const filters: FinanceFilters = {
+    accountIds: [],
+    categorySlug: "meals",
+    name: null,
+    uncategorized: false,
+    year: null,
+  };
+  const meals = { expenseCategoryId: "meals-id" };
+  const rows = [
+    transaction("before", { ...meals, transactionDate: "2026-07-31" }),
+    transaction("first", { ...meals, transactionDate: "2026-08-01" }),
+    transaction("refund", {
+      ...meals,
+      amount: -4,
+      transactionDate: "2026-08-10",
+    }),
+    transaction("transfer", {
+      ...meals,
+      categoryPrimary: "TRANSFER_OUT",
+      transactionDate: "2026-08-11",
+    }),
+    transaction("pending", {
+      ...meals,
+      pending: true,
+      transactionDate: "2026-08-12",
+    }),
+    transaction("unassigned", { transactionDate: "2026-08-13" }),
+    transaction("unassigned-transfer", {
+      categoryPrimary: "LOAN_PAYMENTS",
+      transactionDate: "2026-08-14",
+    }),
+    transaction("last", { ...meals, transactionDate: "2026-08-31" }),
+    transaction("after", { ...meals, transactionDate: "2026-09-01" }),
+  ];
+  const august = { from: "2026-08-01", to: "2026-08-31" };
+  const listed = (
+    overrides: Partial<FinanceFilters>,
+    range: { from: string | null; to: string | null },
+  ) =>
+    reportTransactions(rows, { ...filters, ...overrides }, range, [
+      category,
+    ]).map(({ id }) => id);
+
+  it("lists what a category's total counts, both dates included", () => {
+    expect(listed({}, august)).toEqual(["last", "transfer", "refund", "first"]);
+    expect(listed({}, { from: null, to: "2026-08-01" })).toEqual([
+      "first",
+      "before",
+    ]);
+    expect(listed({}, { from: "2026-08-31", to: null })).toEqual([
+      "after",
+      "last",
+    ]);
+  });
+
+  it("lists uncategorized expenses, and nothing for an unknown category", () => {
+    const uncategorized = { categorySlug: null, uncategorized: true };
+    expect(listed(uncategorized, august)).toEqual(["unassigned"]);
+    expect(listed({ categorySlug: "renamed" }, august)).toEqual([]);
   });
 });
 

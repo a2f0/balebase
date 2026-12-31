@@ -3,6 +3,7 @@ import type {
   ExpenseCategory,
   FinanceTransaction,
 } from "@balebase/validators/finance";
+import type { ReportRange } from "./expenseReport";
 import { transactionTitle } from "./payeeGroups";
 
 export type TransactionSort = "newest" | "payee" | "-payee";
@@ -76,6 +77,25 @@ export function filterTransactions(
           (transaction.merchantName ?? transaction.name) === filters.name),
     )
     .sort(newestFirst);
+}
+
+/**
+ * The saved transactions a report category's total counts, newest first:
+ * posted ones dated in `range` (inclusive; null bounds are open). These are
+ * the expense report's rules (financeReports.ts): keep them together.
+ */
+export function reportTransactions(
+  transactions: FinanceTransaction[],
+  filters: FinanceFilters,
+  { from, to }: ReportRange,
+  categories: ExpenseCategory[],
+) {
+  return filterTransactions(transactions, filters, categories).filter(
+    ({ pending, transactionDate }) =>
+      !pending &&
+      (!from || transactionDate >= from) &&
+      (!to || transactionDate <= to),
+  );
 }
 
 /** The listing's order: date, then ID, both descending. */

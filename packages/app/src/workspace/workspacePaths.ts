@@ -187,6 +187,7 @@ export const financePages: {
 
 /** Expense category paths and unknown finance subpaths show the overview. */
 export function financePageFor(pathname: string): FinancePage {
+  if (reportCategoryFiltersFor(pathname)) return "reports";
   return (
     financePages.find(({ path }) => path !== "/finance" && path === pathname)
       ?.page ?? "overview"
@@ -197,32 +198,61 @@ const expenseCategoryPrefix = "/finance/expenses/category";
 /** The API never gives a category this slug. */
 const uncategorizedSlug = "uncategorized";
 
-type ExpenseCategoryFilters = Pick<
+/** One expense category, or the uncategorized bucket; neither selects none. */
+export type ExpenseCategoryFilters = Pick<
   FinanceFilters,
   "categorySlug" | "uncategorized"
 >;
 
 /** The overview path that bookmarks a category or the uncategorized bucket. */
-export function financeOverviewPath({
-  categorySlug,
-  uncategorized,
-}: ExpenseCategoryFilters) {
-  if (uncategorized) return `${expenseCategoryPrefix}/${uncategorizedSlug}`;
-  if (categorySlug) {
-    return `${expenseCategoryPrefix}/${encodeURIComponent(categorySlug)}`;
-  }
-  return "/finance";
+export function financeOverviewPath(filters: ExpenseCategoryFilters) {
+  return categoryPath(expenseCategoryPrefix, filters) ?? "/finance";
 }
 
 /** The category filters an overview path selects; plain /finance selects none. */
 export function expenseCategoryFiltersFor(
   pathname: string,
 ): ExpenseCategoryFilters {
-  const slug = recordIdForPath(pathname, expenseCategoryPrefix);
-  if (slug === uncategorizedSlug) {
-    return { categorySlug: null, uncategorized: true };
-  }
-  return { categorySlug: slug || null, uncategorized: false };
+  return (
+    categoryFiltersAt(pathname, expenseCategoryPrefix) ?? {
+      categorySlug: null,
+      uncategorized: false,
+    }
+  );
+}
+
+export const financeReportsPath = "/finance/reports";
+const reportCategoryPrefix = `${financeReportsPath}/category`;
+
+/** Reports, or the expenses one category's total there counts. */
+export function financeReportPath(filters: ExpenseCategoryFilters) {
+  return categoryPath(reportCategoryPrefix, filters) ?? financeReportsPath;
+}
+
+/** The category a Reports path opens, if it opens one. */
+export function reportCategoryFiltersFor(
+  pathname: string,
+): ExpenseCategoryFilters | undefined {
+  return categoryFiltersAt(pathname, reportCategoryPrefix);
+}
+
+function categoryPath(
+  prefix: string,
+  { categorySlug, uncategorized }: ExpenseCategoryFilters,
+) {
+  const slug = uncategorized ? uncategorizedSlug : categorySlug;
+  return slug ? `${prefix}/${encodeURIComponent(slug)}` : undefined;
+}
+
+function categoryFiltersAt(
+  pathname: string,
+  prefix: string,
+): ExpenseCategoryFilters | undefined {
+  const slug = recordIdForPath(pathname, prefix);
+  if (!slug) return undefined;
+  return slug === uncategorizedSlug
+    ? { categorySlug: null, uncategorized: true }
+    : { categorySlug: slug, uncategorized: false };
 }
 
 export const financeCategoriesPath = "/finance/categories";
