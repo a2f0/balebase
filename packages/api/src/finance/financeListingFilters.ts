@@ -1,3 +1,4 @@
+import { financeRoutes } from "@balebase/validators/finance";
 import { decodeCursor } from "../shared/cursorPagination";
 import type { FinanceContext } from "./financeContext";
 
@@ -5,6 +6,7 @@ import type { FinanceContext } from "./financeContext";
 export function financeListingFilters(context: FinanceContext) {
   const accountIds = context.req.queries("accountId") ?? [];
   const year = context.req.query("year");
+  const report = reportFilters(context);
   const uncategorized = context.req.query("uncategorized");
   const category = context.req.query("category");
   // Transactions shown under the same name: the merchant, else Plaid's name.
@@ -16,6 +18,7 @@ export function financeListingFilters(context: FinanceContext) {
     accountIds.length > 200 ||
     accountIds.some((id) => !id || id.length > 200) ||
     (year !== undefined && !/^[1-9]\d{3}$/.test(year)) ||
+    !report ||
     (uncategorized !== undefined && uncategorized !== "true") ||
     (category !== undefined && (!category || category.length > 200)) ||
     (name !== undefined && (!name || name.length > 200)) ||
@@ -39,6 +42,8 @@ export function financeListingFilters(context: FinanceContext) {
     conditions.push("txn.transaction_date BETWEEN ? AND ?");
     bindings.push(`${year}-01-01`, `${year}-12-31`);
   }
+  conditions.push(...report.conditions);
+  bindings.push(...report.bindings);
   if (uncategorized) {
     // Match the uncategorized expense bucket in financeReports.ts.
     conditions.push(
@@ -81,4 +86,30 @@ function parseCursor(value: string | undefined) {
     cursor[1].length <= 200
     ? cursor
     : false;
+}
+
+/**
+ * The expense report's date range and posted-only rule, so the transactions
+ * its totals count can be listed. Undefined when one is invalid.
+ */
+function reportFilters(context: FinanceContext) {
+  const range = financeRoutes.expenseReport.query.safeParse({
+    from: context.req.query("from"),
+    to: context.req.query("to"),
+  });
+  const posted = context.req.query("posted");
+  if (!range.success || (posted !== undefined && posted !== "true"))
+    return undefined;
+  const conditions: string[] = [];
+  const bindings: string[] = [];
+  if (range.data.from) {
+    conditions.push("txn.transaction_date >= ?");
+    bindings.push(range.data.from);
+  }
+  if (range.data.to) {
+    conditions.push("txn.transaction_date <= ?");
+    bindings.push(range.data.to);
+  }
+  if (posted) conditions.push("txn.pending = 0");
+  return { bindings, conditions };
 }

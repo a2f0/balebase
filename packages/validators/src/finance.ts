@@ -293,6 +293,12 @@ const FinanceDataSchema = z.object({
 });
 export type FinanceData = z.infer<typeof FinanceDataSchema>;
 
+const reportRangeRule = "Use YYYY-MM-DD dates with from on or before to.";
+/** An empty day leaves that end of the range open. */
+const ReportDaySchema = z
+  .union([z.literal(""), calendarDate(reportRangeRule)])
+  .optional();
+
 const FinanceListingQuerySchema = z.object({
   /** Repeated once per selected account. */
   accountId: z.union([z.string(), z.array(z.string())]).optional(),
@@ -301,8 +307,13 @@ const FinanceListingQuerySchema = z.object({
   /** Clients before 0.1.52, including installed mobile apps, filter by id. */
   categoryId: z.string().optional(),
   cursor: z.string().optional(),
+  /** The first and last transaction dates, as the expense report takes them. */
+  from: ReportDaySchema,
+  to: ReportDaySchema,
   /** The shown name: the merchant's name, else the bank's description. */
   name: z.string().optional(),
+  /** Leaves out pending transactions, as the expense report does. */
+  posted: z.literal("true").optional(),
   uncategorized: z.literal("true").optional(),
   year: z.string().optional(),
   /**
@@ -401,11 +412,6 @@ const RuleAppliedSchema = z.object({ applied: z.number() });
 
 const searchRule = `Searches need ${financeLimits.search} characters or fewer.`;
 
-const reportRangeRule = "Use YYYY-MM-DD dates with from on or before to.";
-/** An empty day leaves that end of the range open. */
-const ReportDaySchema = z
-  .union([z.literal(""), calendarDate(reportRangeRule)])
-  .optional();
 const ReportRangeSchema = z
   .object({ from: ReportDaySchema, to: ReportDaySchema })
   .refine(({ from, to }) => !from || !to || from <= to, reportRangeRule);

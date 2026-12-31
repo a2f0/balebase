@@ -487,8 +487,10 @@ It accepts only API keys and rejects browser origins other than the client.
 Each tool calls one REST route with the caller's key, so the route's own
 validation and permissions apply; read keys are offered only the read tools.
 Tools do not upload or download files, connect or remove Plaid institutions,
-or submit a person's screening form; use the app for those. Connect Claude Code
-with:
+write or edit Markdown contracts outside templates, set up inbox domains and
+addresses, change projects, or submit a person's screening form; use the app for
+those. A test (`mcpCoverage.test.ts`) requires every route a key can call to have
+a tool or a stated reason not to. Connect Claude Code with:
 
 ```sh
 claude mcp add --transport http balebase https://api.balebase.com/mcp \
@@ -1275,6 +1277,11 @@ and category controls, without its account, year, and category filters. It reads
 the transactions saved on the device, so a first visit downloads them as the
 overview's does. **All categories** returns to the totals, which are worked out
 again so changed categories count.
+
+The API lists the same transactions: `GET /api/finance` (MCP
+`get_finance_overview`) takes the report's inclusive `from` and `to` dates and
+`posted=true`, which leaves out pending transactions, with `category=<slug>` or
+`uncategorized=true`. These combine with its other filters.
 
 Categorization rules, on Finance's **Rules** tab at `/finance/rules`,
 give matching transactions an expense category. A rule names payee text, a

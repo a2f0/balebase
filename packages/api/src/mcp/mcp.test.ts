@@ -208,6 +208,48 @@ describe("MCP endpoint", () => {
     expect(tooMany.content[0]?.text).toContain("status 400");
   });
 
+  it("reads project and group history", async () => {
+    const fixture = await createApiKeyFixture();
+    const { token } = await fixture.createKey("write");
+    const created = await fixture.session<{ project: { id: string } }>(
+      "POST",
+      "/api/projects",
+      { name: "Warehouse" },
+    );
+    const { id } = created.body.project;
+    const read = async (name: string, args: Record<string, unknown>) => {
+      const result = await fixture.callTool<{
+        content: Array<{ text: string }>;
+      }>(token, name, args);
+      return JSON.parse(result.content[0]?.text ?? "");
+    };
+    expect((await read("list_project_activity", { id })).events).toMatchObject([
+      { action: "project.created" },
+    ]);
+    const { templates } = await read("list_form_templates", {});
+    expect(
+      await read("list_form_template_projects", {
+        templateId: templates[0].id,
+      }),
+    ).toMatchObject({ projects: [{ enabled: false, id }] });
+    await fixture.session("DELETE", `/api/projects/${id}`);
+    expect((await read("list_deleted_projects", {})).projects).toMatchObject([
+      { id, name: "Warehouse" },
+    ]);
+
+    const group = await read("create_group", {
+      capabilities: [],
+      name: "Drivers",
+      userIds: [],
+    });
+    expect(
+      (await read("list_group_activity", { id: group.id })).events,
+    ).toHaveLength(1);
+    expect(await read("list_group_activity", { id: "admins" })).toHaveProperty(
+      "events",
+    );
+  });
+
   it("summarizes form templates without their full definitions", async () => {
     const fixture = await createApiKeyFixture();
     const { token } = await fixture.createKey("read");

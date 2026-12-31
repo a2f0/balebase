@@ -200,6 +200,10 @@ MCP `list_employee_requirement_activity`) is on its request page and readable
 only by those who handle that kind (owners and admins for forms and credit
 checks, Background checks access for background checks), never by the person
 it was requested from.
+A project's history (`GET /api/projects/:id/activity`, MCP
+`list_project_activity`) is on its page. A group's
+(`GET /api/organization-groups/:id/activity`, MCP `list_group_activity`) is
+readable only by owners and admins.
 A bank connection's history (`GET /api/finance/connections/:id/activity`, MCP
 `list_finance_connection_activity`) stays readable after it is disconnected.
 Shared global template history only exposes published versions to organization
