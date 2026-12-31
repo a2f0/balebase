@@ -48,17 +48,7 @@ export function FinanceTransactionFilters({
           Category: {categoryName}
         </Button>
       )}
-      {filters.name !== null && (
-        <Button
-          aria-pressed
-          iconEnd="close"
-          onClick={() => onChange({ ...filters, name: null })}
-          size="sm"
-          variant="primary"
-        >
-          Name: {filters.name}
-        </Button>
-      )}
+      <NameFilter filters={filters} onChange={onChange} />
       <Button
         aria-pressed={filters.uncategorized}
         onClick={() =>
@@ -74,10 +64,58 @@ export function FinanceTransactionFilters({
         Uncategorized expenses
       </Button>
       {(hasTransactionFilters(filters) || searchActive) && (
-        <Button icon="close" onClick={onClear} size="sm" variant="ghost">
-          Clear filters
-        </Button>
+        <ClearFilters onClear={onClear} />
       )}
     </div>
+  );
+}
+
+/** What narrows a report category's list, whose page sets the rest. */
+export function ReportTransactionFilters({
+  filters,
+  onChange,
+  onClear,
+  searchActive,
+}: {
+  filters: FinanceFilters;
+  onChange: (filters: FinanceFilters) => void;
+  onClear: () => void;
+  searchActive: boolean;
+}) {
+  if (filters.name === null && !searchActive) return null;
+  return (
+    <div className="financeTransactionFilters">
+      <NameFilter filters={filters} onChange={onChange} />
+      <ClearFilters onClear={onClear} />
+    </div>
+  );
+}
+
+function NameFilter({
+  filters,
+  onChange,
+}: {
+  filters: FinanceFilters;
+  onChange: (filters: FinanceFilters) => void;
+}) {
+  if (filters.name === null) return null;
+  return (
+    <Button
+      aria-pressed
+      iconEnd="close"
+      onClick={() => onChange({ ...filters, name: null })}
+      size="sm"
+      variant="primary"
+    >
+      Name: {filters.name}
+    </Button>
+  );
+}
+
+function ClearFilters({ onClear }: { onClear: () => void }) {
+  return (
+    <Button icon="close" onClick={onClear} size="sm" variant="ghost">
+      Clear filters
+    </Button>
   );
 }

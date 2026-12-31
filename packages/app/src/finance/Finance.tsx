@@ -1,9 +1,9 @@
 import { type CacheScope, refused } from "@balebase/client-sdk";
-import { productName } from "@balebase/ui/brand";
 import {
   Banner,
   Button,
   ButtonLink,
+  LoadingState,
   Page,
   PageBody,
   PageHeader,
@@ -19,14 +19,15 @@ import { useCallback, useRef, useState } from "react";
 import { balebase } from "../balebase";
 import { AppLink } from "../shared/AppLink";
 import { websiteUrl } from "../shared/config";
-import { formatDateTime } from "../shared/labels";
 import { useAction } from "../shared/useAction";
 import {
+  type ExpenseCategoryFilters,
   expenseCategoryFiltersFor,
   type FinancePage,
   financeOverviewPath,
   financePageFor,
   financePages,
+  reportCategoryFiltersFor,
 } from "../workspace/workspacePaths";
 import {
   FinanceAccounts,
@@ -36,7 +37,11 @@ import {
 import { FinanceCategories } from "./FinanceCategories";
 import { FinanceReports } from "./FinanceReports";
 import { FinanceRules } from "./FinanceRules";
-import { FinanceTransactionHistory } from "./FinanceTransactionHistory";
+import { FinanceSavedCopyBanner } from "./FinanceSavedCopyBanner";
+import {
+  FinanceTransactionHistory,
+  financeLoadingLabel,
+} from "./FinanceTransactionHistory";
 import {
   categorizeTransaction,
   categorizeTransactions,
@@ -75,9 +80,12 @@ export function Finance({
   scope?: CacheScope | undefined;
 }) {
   const page = financePageFor(pathname);
+  const reportCategory = reportCategoryFiltersFor(pathname);
   const { load, onRefused, setData, onFiltersChange, ...listing } =
     useFinanceData(
-      page === "overview" ? expenseCategoryFiltersFor(pathname) : null,
+      page === "overview"
+        ? expenseCategoryFiltersFor(pathname)
+        : (reportCategory ?? null),
       scope,
       opensPeriod,
     );
@@ -137,6 +145,7 @@ export function Finance({
       onSync={actions.sync}
       opensByPayee={opensByPayee}
       page={page}
+      reportCategory={reportCategory}
     />
   );
 }
@@ -208,6 +217,7 @@ export function FinanceView({
   notice,
   onReload,
   page,
+  reportCategory,
   ...handlers
 }: OverviewHandlers &
   FinanceListingState & {
@@ -215,9 +225,13 @@ export function FinanceView({
     notice: string | undefined;
     onReload: () => Promise<void>;
     page: FinancePage;
+    /** The category Reports shows the expenses of; absent for its totals. */
+    reportCategory?: ExpenseCategoryFilters | undefined;
   }) {
   const unconfigured = data?.configured === false;
   const connectable = page === "overview" || page === "connections";
+  // These say beside what they list that it could not load.
+  const showsLoadError = connectable || Boolean(reportCategory && data);
   return (
     <Page>
       <FinanceHeader
@@ -231,12 +245,7 @@ export function FinanceView({
       <PageBody>
         <FinanceNotices
           connectable={connectable}
-          error={
-            error ??
-            (page === "overview" || page === "connections"
-              ? undefined
-              : handlers.loadError)
-          }
+          error={error ?? (showsLoadError ? undefined : handlers.loadError)}
           notice={notice}
           showDataNotice={data?.accounts.length === 0}
           unconfigured={unconfigured}
@@ -245,9 +254,14 @@ export function FinanceView({
             does (access ended here or in another tab). */}
         {page === "reports" && data && (
           <FinanceReports
-            onNavigate={handlers.onNavigate}
-            onRefused={handlers.onRefused}
+            {...handlers}
+            category={reportCategory}
+            data={data}
+            onReload={onReload}
           />
+        )}
+        {page === "reports" && !data && handlers.loading && (
+          <LoadingState label={financeLoadingLabel(handlers.saving)} />
         )}
         {page === "categories" && (
           <FinanceCategories
@@ -310,7 +324,6 @@ function FinanceOverview({
   opensByPayee,
   ...handlers
 }: OverviewHandlers & FinanceListingState & { onReload: () => Promise<void> }) {
-  const [selectedTransactionId, setSelectedTransactionId] = useState<string>();
   const selectedAccounts =
     data?.accounts.filter((account) =>
       filters.accountIds.includes(account.id),
@@ -328,20 +341,7 @@ function FinanceOverview({
       : filterTransactions(data.transactions, filters, data.categories);
   return (
     <>
-      {savedCopy && (
-        <Banner
-          actions={
-            <Button onClick={() => void onReload()} size="sm">
-              Retry
-            </Button>
-          }
-          title="Showing transactions saved on this device"
-          tone="warning"
-        >
-          {productName} can’t be reached right now. These were last updated{" "}
-          {formatDateTime(savedCopy)}; changes made here may not save.
-        </Banner>
-      )}
+      <FinanceSavedCopyBanner onReload={onReload} savedCopy={savedCopy} />
       <FinanceConnectionAlert
         connections={data?.connections}
         onNavigate={handlers.onNavigate}
@@ -362,11 +362,7 @@ function FinanceOverview({
         filters={filters}
         onFiltersChange={onFiltersChange}
         loadError={loadError}
-        loadingLabel={
-          saving === undefined
-            ? undefined
-            : `Saving transactions to this device (${saving.toLocaleString()})…`
-        }
+        saving={saving}
         onLoadMore={onLoadMore}
         onReload={onReload}
         busy={handlers.busy || refreshing}
@@ -377,12 +373,6 @@ function FinanceOverview({
         onClearFilter={() => onFiltersChange({ ...filters, accountIds: [] })}
         onNavigate={handlers.onNavigate}
         onCreateRule={handlers.onCreateRule}
-        onSelectAnnotation={(transactionId) =>
-          setSelectedTransactionId((current) =>
-            current === transactionId ? undefined : transactionId,
-          )
-        }
-        selectedTransactionId={selectedTransactionId}
         matching={matching}
         visible={visible}
       />

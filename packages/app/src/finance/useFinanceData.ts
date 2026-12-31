@@ -31,13 +31,14 @@ export const initialFilters: FinanceFilters = {
 };
 
 /** Rows the overview shows at first, and adds each time it reaches the end. */
-const transactionPageSize = 250;
+export const transactionPageSize = 250;
 
 /**
- * Finance's data. The overview (a non-null `route`, whose path selects the
- * category filters) keeps every transaction on this device and catches up
- * from the server's change feed on each load, so filters and paging are
- * local and the saved copy stays readable when the server cannot be reached.
+ * Finance's data. The overview and a report's category (a non-null `route`,
+ * the category their path selects) keep every transaction on this device and
+ * catch up from the server's change feed on each load, so filters and paging
+ * are local and the saved copy stays readable when the server cannot be
+ * reached.
  * Other pages show only connections, accounts, and categories, and bring a
  * saved copy up to date so what they change reaches it. Every page's period
  * filter starts on `opensPeriod`.

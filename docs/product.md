@@ -1265,6 +1265,17 @@ accounts is not double-counted. Totals are grouped by currency. Earlier
 free-text category overrides were converted into categories by migration
 `0034`.
 
+Selecting a category in Reports opens `/finance/reports/category/<slug>` (or
+`/finance/reports/category/uncategorized`), which lists the transactions its
+total counts in the chosen period: posted ones only, with refunds, in every
+currency. The period choice stays above the list and carries over in both
+directions; opening or reloading the link starts on **This month**, as Reports
+does. The list has the overview's search, sorting, **By payee** view, row menus,
+and category controls, without its account, year, and category filters. It reads
+the transactions saved on the device, so a first visit downloads them as the
+overview's does. **All categories** returns to the totals, which are worked out
+again so changed categories count.
+
 Categorization rules, on Finance's **Rules** tab at `/finance/rules`,
 give matching transactions an expense category. A rule names payee text, a
 **Match type** (**Exact match**, **Starts with**, or **Contains**), and a

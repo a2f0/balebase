@@ -10,14 +10,20 @@ import {
   PageSection,
 } from "@balebase/ui/react";
 import type {
+  ExpenseCategory,
   ExpenseCategoryTotal,
   ExpenseReport,
   ExpenseReportCurrency,
+  FinanceData,
 } from "@balebase/validators/finance";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { balebase } from "../balebase";
+import { AppLink } from "../shared/AppLink";
 import { countLabel, formatCalendarDate } from "../shared/labels";
-import { financeOverviewPath } from "../workspace/workspacePaths";
+import {
+  type ExpenseCategoryFilters,
+  financeReportPath,
+} from "../workspace/workspacePaths";
 import {
   categoryShare,
   presetRange,
@@ -25,13 +31,24 @@ import {
   type ReportRange,
   reportPresets,
 } from "./expenseReport";
+import {
+  FinanceReportCategory,
+  ReportCategoryBack,
+  type ReportCategoryProps,
+} from "./FinanceReportCategory";
 import { formatMoney } from "./financeFormat";
 
+/**
+ * Spending totals by category, or the expenses behind the total of the
+ * `category` the path opens. The period carries over between the two.
+ */
 export function FinanceReports({
-  onNavigate,
+  category,
   onRefused,
-}: {
-  onNavigate: (pathname: string) => void;
+  ...listing
+}: ReportCategoryProps & {
+  category: ExpenseCategoryFilters | undefined;
+  data: FinanceData;
   /** The report was refused: access ended. */
   onRefused: (cause: unknown) => Promise<void>;
 }) {
@@ -41,21 +58,72 @@ export function FinanceReports({
   );
   const range = preset === "custom" ? custom : presetRange(preset, new Date());
   const invalid = Boolean(range.from && range.to && range.from > range.to);
-  const report = useExpenseReport(range, invalid, onRefused);
+  const controls = (
+    <ReportControls
+      custom={custom}
+      invalid={invalid}
+      onCustom={setCustom}
+      onPreset={setPreset}
+      preset={preset}
+    />
+  );
+  if (category) {
+    return (
+      <>
+        <div className="stack">
+          <ReportCategoryBack onNavigate={listing.onNavigate} />
+          {controls}
+        </div>
+        <FinanceReportCategory
+          {...listing}
+          category={category}
+          key={financeReportPath(category)}
+          range={range}
+        />
+      </>
+    );
+  }
+  return (
+    <ReportTotals
+      categories={listing.data.categories}
+      controls={controls}
+      invalid={invalid}
+      onNavigate={listing.onNavigate}
+      onRefused={onRefused}
+      range={range}
+    />
+  );
+}
 
+/** Totalled afresh on return from a category, whose expenses can change. */
+function ReportTotals({
+  categories,
+  controls,
+  invalid,
+  onNavigate,
+  onRefused,
+  range,
+}: {
+  categories: ExpenseCategory[];
+  controls: ReactNode;
+  invalid: boolean;
+  onNavigate: (pathname: string) => void;
+  onRefused: (cause: unknown) => Promise<void>;
+  range: ReportRange;
+}) {
+  const report = useExpenseReport(range, invalid, onRefused);
   return (
     <PageSection
-      description="Spending by expense category. Each transaction counts toward at most one category."
+      description="Spending by expense category. Each transaction counts toward at most one category. Select a category to see its expenses."
       title="Expenses"
     >
-      <ReportControls
-        custom={custom}
-        invalid={invalid}
-        onCustom={setCustom}
-        onPreset={setPreset}
-        preset={preset}
+      {controls}
+      <ReportContent
+        categories={categories}
+        onNavigate={onNavigate}
+        range={range}
+        {...report}
       />
-      <ReportContent onNavigate={onNavigate} range={range} {...report} />
       <p className="financeReportNote">
         Totals include posted transactions only. Refunds assigned to a category
         reduce its total. Transfers and loan or card payments are left out
@@ -161,11 +229,13 @@ function ReportControls({
 }
 
 function ReportContent({
+  categories,
   error,
   onNavigate,
   range,
   report,
 }: {
+  categories: ExpenseCategory[];
   error: string | undefined;
   onNavigate: (pathname: string) => void;
   range: ReportRange;
@@ -185,6 +255,7 @@ function ReportContent({
     <div className="stack stackLg">
       {report.currencies.map((currency) => (
         <CurrencyReport
+          categories={categories}
           currency={currency}
           key={currency.currency}
           onNavigate={onNavigate}
@@ -197,11 +268,13 @@ function ReportContent({
 }
 
 function CurrencyReport({
+  categories,
   currency,
   onNavigate,
   rangeLabel,
   showCurrency,
 }: {
+  categories: ExpenseCategory[];
   currency: ExpenseReportCurrency;
   onNavigate: (pathname: string) => void;
   rangeLabel: string;
@@ -255,6 +328,7 @@ function CurrencyReport({
         {[...active, ...(showEmpty ? empty : [])].map((item) => (
           <CategoryTotalRow
             currency={code}
+            href={categoryHref(item, categories)}
             spending={spending}
             item={item}
             key={item.id ?? "uncategorized"}
@@ -266,44 +340,50 @@ function CurrencyReport({
   );
 }
 
+/** Where a total's expenses are listed, unless its category is unknown. */
+function categoryHref(
+  item: ExpenseCategoryTotal,
+  categories: ExpenseCategory[],
+) {
+  if (item.id === null)
+    return financeReportPath({ categorySlug: null, uncategorized: true });
+  const slug = categories.find(({ id }) => id === item.id)?.slug;
+  return (
+    slug && financeReportPath({ categorySlug: slug, uncategorized: false })
+  );
+}
+
 function CategoryTotalRow({
   currency,
+  href,
   item,
   onNavigate,
   spending,
 }: {
   currency: string | null;
+  href: string | undefined;
   item: ExpenseCategoryTotal;
   onNavigate: (pathname: string) => void;
   spending: number;
 }) {
   const share = categoryShare(item.total, spending);
   return (
-    <li className="row financeReportRow">
+    <li className={cx("row financeReportRow", href && "rowInteractive")}>
       <div className="rowMain">
-        <span className="rowTitle">{item.name}</span>
+        {href ? (
+          <AppLink
+            className="rowTitle rowTarget"
+            href={href}
+            onNavigate={onNavigate}
+          >
+            {item.name}
+          </AppLink>
+        ) : (
+          <span className="rowTitle">{item.name}</span>
+        )}
         <span className="rowMeta">
           {countLabel(item.transactionCount, "transaction")}
           {share > 0 && ` · ${Math.round(share)}%`}
-          {item.id === null && (
-            <>
-              {" · "}
-              <button
-                className="button buttonLink"
-                onClick={() =>
-                  onNavigate(
-                    financeOverviewPath({
-                      categorySlug: null,
-                      uncategorized: true,
-                    }),
-                  )
-                }
-                type="button"
-              >
-                Categorize
-              </button>
-            </>
-          )}
         </span>
       </div>
       <span
