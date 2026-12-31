@@ -9,16 +9,27 @@ const transactionId = {
 };
 const categoryId = { id: "Category id from list_expense_categories." };
 const connectionId = { id: "Connection id from get_finance_overview." };
+const ruleId = { id: "Rule id from list_categorization_rules." };
+const ruleFields = {
+  categoryId: "Category id from list_expense_categories.",
+  matchType:
+    "How payeeName matches a transaction's shown name (merchant, else description): exact, or literal text it starts with or contains. Case and spaces matter; there are no wildcards.",
+  payeeName:
+    "Payee text to match, exactly as transactions show it. Each payee text can have one rule.",
+};
 
 export const financeTools: McpTool[] = [
   {
     description:
-      "Gets connected bank institutions, accounts and balances, expense categories, and the 250 newest transactions with notes, labels, categories, and linked emails. Filters narrow the transactions; pass nextCursor for the next 250.",
+      "Gets connected bank institutions, accounts and balances, expense categories, and the 250 newest transactions with notes, labels, categories, and linked emails. Filters narrow the transactions and combine; pass nextCursor, keeping the same filters, for the next 250. To list what a get_expense_report total counts, send its from and to, posted, and either category or uncategorized.",
     descriptions: {
       accountId: "Account id, or a list of them; omit for every account.",
       category: "Expense category slug from list_expense_categories.",
       cursor: "The nextCursor from the previous page; omit for the newest.",
+      from: "First transaction date, YYYY-MM-DD; omit for no lower bound.",
       name: "Exact transaction name (merchant, else description), such as Shell.",
+      posted: '"true" to leave out pending transactions, as reports do.',
+      to: "Last transaction date, YYYY-MM-DD; omit for no upper bound.",
       transactions:
         '"none" for connections, accounts, and categories without transactions.',
       uncategorized: '"true" for uncategorized spending only.',
@@ -47,7 +58,7 @@ export const financeTools: McpTool[] = [
   },
   {
     description:
-      "Totals posted spending by category and currency for an inclusive date range. Refunds reduce their category; uncategorized transfers and loan payments are reported separately.",
+      "Totals posted spending by category and currency for an inclusive date range. Refunds reduce their category; uncategorized transfers and loan payments are reported separately. get_finance_overview lists the transactions behind a total.",
     descriptions: {
       from: "First day, YYYY-MM-DD; omit for no lower bound.",
       to: "Last day, YYYY-MM-DD; omit for no upper bound.",
@@ -55,6 +66,32 @@ export const financeTools: McpTool[] = [
     name: "get_expense_report",
     route: financeRoutes.expenseReport,
     title: "Get expense report",
+  },
+  {
+    description:
+      "Gets one bank connection: its status and last error, who connected it, sync and disconnect times, daily sync, imported history, and accounts.",
+    descriptions: connectionId,
+    name: "get_finance_connection",
+    route: financeRoutes.connection,
+    title: "Get finance connection",
+  },
+  {
+    description:
+      "Gets one bank account: its balances, connection, imported history, and ten newest transactions.",
+    descriptions: { id: "Account id from get_finance_overview." },
+    name: "get_finance_account",
+    route: financeRoutes.account,
+    title: "Get finance account",
+  },
+  {
+    description: "Turns a bank connection's automatic daily sync on or off.",
+    descriptions: {
+      ...connectionId,
+      dailySync: "Whether to sync the connection every day.",
+    },
+    name: "update_finance_sync_settings",
+    route: financeRoutes.updateSyncSettings,
+    title: "Update finance sync settings",
   },
   {
     description:
@@ -154,5 +191,49 @@ export const financeTools: McpTool[] = [
     name: "delete_expense_category",
     route: financeRoutes.deleteCategory,
     title: "Delete expense category",
+  },
+  {
+    description:
+      "Lists the rules that categorize matching payees' transactions as they are imported, with who created each and how many existing uncategorized transactions it matches.",
+    name: "list_categorization_rules",
+    route: financeRoutes.listCategorizationRules,
+    title: "List categorization rules",
+  },
+  {
+    description:
+      "Creates a rule that gives matching payees' newly imported transactions an expense category. Rules only fill uncategorized transactions; they never change a category someone chose.",
+    descriptions: {
+      applyToExisting:
+        "Whether to also categorize the existing uncategorized transactions it matches now.",
+      ...ruleFields,
+    },
+    name: "create_categorization_rule",
+    route: financeRoutes.createCategorizationRule,
+    title: "Create categorization rule",
+  },
+  {
+    description:
+      "Categorizes every existing uncategorized transaction a rule matches and returns how many it filled. list_categorization_rules shows the count beforehand.",
+    descriptions: ruleId,
+    name: "apply_categorization_rule",
+    route: financeRoutes.applyCategorizationRule,
+    title: "Apply categorization rule",
+  },
+  {
+    description:
+      "Replaces a rule's payee text, match type, and category. It categorizes nothing itself, and transactions the rule already filled keep their category.",
+    descriptions: { ...ruleId, ...ruleFields },
+    name: "update_categorization_rule",
+    route: financeRoutes.updateCategorizationRule,
+    title: "Update categorization rule",
+  },
+  {
+    description:
+      "Deletes a categorization rule; transactions it categorized keep their category.",
+    descriptions: ruleId,
+    destructive: true,
+    name: "delete_categorization_rule",
+    route: financeRoutes.deleteCategorizationRule,
+    title: "Delete categorization rule",
   },
 ];

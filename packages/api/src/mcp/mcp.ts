@@ -111,12 +111,12 @@ function createServer(access: ApiKeyAccess, forward: ForwardedRequest) {
 
 function serverInstructions(access: ApiKeyAccess) {
   return [
-    `${productName} is an organization workspace: forms and their templates, equipment, contracts and e-signature, the shared inbox, the document library, finance, businesses, and employee forms.`,
+    `${productName} is an organization workspace: projects, forms and their templates, issues, equipment, contracts and e-signature, the shared inbox, the document library, finance, businesses, employee forms, and groups.`,
     access === "write"
       ? "This API key can read and change data in one organization."
       : "This API key is read-only: it can read data in one organization but cannot change it.",
     "The key acts as the organization owner or admin who created it, so results follow that person's permissions; Finance tools also require membership in a group with Finance access.",
-    "Find IDs with the list tools before calling get, update, or delete tools. Saving a form requires the expectedRevision from its latest get_form result.",
+    "Find IDs with the list tools before calling get, update, or delete tools. Saving a form requires the expectedRevision from its latest get_form result. Projects are read-only here; people change them in the app.",
   ].join(" ");
 }
 

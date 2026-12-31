@@ -40,6 +40,24 @@ it("reports expenses only for a real, ordered date range", async () => {
   }
 });
 
+it("lists transactions only for a real, ordered date range", async () => {
+  const send = fixture();
+  for (const query of [
+    "from=2026-02-30",
+    "to=26-01-01",
+    "from=2026-03-01&to=2026-02-01",
+    "posted=false",
+  ]) {
+    expect(await send("GET", `/?${query}`)).toMatchObject({
+      body: { error: "Invalid transaction filters." },
+      status: 400,
+    });
+  }
+  for (const query of ["from=&to=2026-02-01", "from=2026-02-01&posted=true"]) {
+    expect((await send("GET", `/?${query}`)).status).toBe(200);
+  }
+});
+
 it("limits transaction searches to 100 characters after trimming", async () => {
   const send = fixture();
   expect(await send("GET", `/transactions?q=${"a".repeat(101)}`)).toMatchObject(

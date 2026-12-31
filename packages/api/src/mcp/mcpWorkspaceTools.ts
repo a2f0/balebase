@@ -1,7 +1,10 @@
 import { activityRoutes } from "@balebase/validators/activity";
 import { businessesRoutes } from "@balebase/validators/businesses";
 import { equipmentRoutes } from "@balebase/validators/equipment";
-import { organizationGroupsRoutes } from "@balebase/validators/organizationGroups";
+import {
+  adminsGroupId,
+  organizationGroupsRoutes,
+} from "@balebase/validators/organizationGroups";
 import { organizationSettingsRoutes } from "@balebase/validators/organizationSettings";
 import { sessionRoutes } from "@balebase/validators/session";
 import { activityCursor, type McpTool } from "./mcpToolSchema";
@@ -106,6 +109,17 @@ export const workspaceTools: McpTool[] = [
     name: "delete_group",
     route: organizationGroupsRoutes.delete,
     title: "Delete group",
+  },
+  {
+    description:
+      "Lists a group's history: its creation and changes to its name, members, and capabilities. The Admins group's is who became or stopped being an owner or admin.",
+    descriptions: {
+      id: `Group id from list_groups, or "${adminsGroupId}" for the Admins group.`,
+      ...activityCursor,
+    },
+    name: "list_group_activity",
+    route: organizationGroupsRoutes.activity,
+    title: "List group activity",
   },
   {
     description:

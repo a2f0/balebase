@@ -24,6 +24,7 @@ const templateSave = {
 
 const templateId = { id: "Template id from list_form_templates." };
 const formId = { id: "Form id from list_forms." };
+const projectId = { id: "Project id from list_projects." };
 
 export const formTools: McpTool[] = [
   {
@@ -111,10 +112,33 @@ export const formTools: McpTool[] = [
   {
     description:
       "Gets a project: its members and the form templates turned on for it, which start_form can start.",
-    descriptions: { id: "Project id from list_projects." },
+    descriptions: projectId,
     name: "get_project",
     route: projectsRoutes.get,
     title: "Get project",
+  },
+  {
+    description:
+      "Lists a project's history: its creation, edits, deletion and restoration, and changes to its members and form templates.",
+    descriptions: { ...projectId, ...activityCursor },
+    name: "list_project_activity",
+    route: projectsRoutes.activity,
+    title: "List project activity",
+  },
+  {
+    description:
+      "Lists deleted projects with who deleted each and when. Their forms and history are kept, and an owner or admin can restore them in the app.",
+    name: "list_deleted_projects",
+    route: projectsRoutes.listDeleted,
+    title: "List deleted projects",
+  },
+  {
+    description:
+      "Lists the organization's projects and whether a form template is turned on for each, which start_form needs.",
+    descriptions: { templateId: "Template id from list_form_templates." },
+    name: "list_form_template_projects",
+    route: projectsRoutes.templateProjects,
+    title: "List form template projects",
   },
   {
     description:
