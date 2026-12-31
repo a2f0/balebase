@@ -83,9 +83,8 @@ export function Finance({
   const reportCategory = reportCategoryFiltersFor(pathname);
   const { load, onRefused, setData, onFiltersChange, ...listing } =
     useFinanceData(
-      page === "overview"
-        ? expenseCategoryFiltersFor(pathname)
-        : (reportCategory ?? null),
+      page === "overview" ? expenseCategoryFiltersFor(pathname) : null,
+      page === "overview" || reportCategory !== undefined,
       scope,
       opensPeriod,
     );

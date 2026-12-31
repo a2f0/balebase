@@ -120,6 +120,7 @@ function ReportTotals({
       {controls}
       <ReportContent
         categories={categories}
+        invalid={invalid}
         onNavigate={onNavigate}
         range={range}
         {...report}
@@ -231,18 +232,23 @@ function ReportControls({
 function ReportContent({
   categories,
   error,
+  invalid,
   onNavigate,
   range,
   report,
 }: {
   categories: ExpenseCategory[];
   error: string | undefined;
+  invalid: boolean;
   onNavigate: (pathname: string) => void;
   range: ReportRange;
   report: ExpenseReport | undefined;
 }) {
   if (error) return <Banner tone="danger">{error}</Banner>;
-  if (!report) return <LoadingState label="Totalling expenses…" />;
+  if (!report) {
+    // Dates out of order total nothing; the period says how to fix them.
+    return invalid ? null : <LoadingState label="Totalling expenses…" />;
+  }
   if (!report.currencies.length) {
     return (
       <EmptyState icon="finance" title="No expenses in this period">

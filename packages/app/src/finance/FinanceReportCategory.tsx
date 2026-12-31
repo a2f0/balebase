@@ -60,12 +60,16 @@ export function FinanceReportCategory({
   data,
   loadError,
   loading,
+  onAnnotate,
+  onCategorize,
+  onCategorizeMany,
+  onCreateRule,
+  onNavigate,
   onReload,
   range,
   refreshing,
   savedCopy,
   saving,
-  ...handlers
 }: ReportCategoryProps & {
   category: ExpenseCategoryFilters;
   range: ReportRange;
@@ -85,14 +89,17 @@ export function FinanceReportCategory({
     <>
       <FinanceSavedCopyBanner onReload={onReload} savedCopy={savedCopy} />
       <FinanceTransactionHistory
-        {...handlers}
         accountName={undefined}
         busy={busy || refreshing}
         categories={categories}
         filters={filters}
         loadError={loadError}
         matching={matching}
+        onAnnotate={onAnnotate}
+        onCategorize={onCategorize}
+        onCategorizeMany={onCategorizeMany}
         onClearFilter={() => undefined}
+        onCreateRule={onCreateRule}
         onFiltersChange={(next) => {
           setName(next.name);
           setVisible(transactionPageSize);
@@ -101,6 +108,7 @@ export function FinanceReportCategory({
           setVisible((count) => count + transactionPageSize);
           return true;
         }}
+        onNavigate={onNavigate}
         onReload={onReload}
         report={{ range, title: categoryTitle(category, categories) }}
         saving={saving}

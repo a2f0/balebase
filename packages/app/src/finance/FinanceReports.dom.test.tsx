@@ -194,6 +194,32 @@ describe("Report categories", () => {
     expect(rowNames()).toHaveLength(transactions.length);
   });
 
+  it("does not total forever on return with the dates out of order", async () => {
+    await mountFinance("/finance/reports");
+    await click("Custom");
+    await follow("Meals");
+    const to =
+      finance.container.querySelectorAll<HTMLInputElement>(
+        'input[type="date"]',
+      )[1];
+    if (!to) throw new Error("Missing end date");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        dom.HTMLInputElement.prototype,
+        "value",
+      )?.set?.call(to, lastMonth);
+      to.dispatchEvent(
+        new dom.Event("input", { bubbles: true }) as unknown as Event,
+      );
+    });
+    expect(rowNames()).toEqual([]);
+    await follow("All categories");
+    expect(text()).toContain("Choose a start date on or before the end date.");
+    expect(text()).not.toContain("Totalling expenses…");
+    await click("This month");
+    expect(link("Meals")).toBeDefined();
+  });
+
   it("says when no category uses the link", async () => {
     await mountFinance("/finance/reports/category/renamed");
     expect(rowNames()).toEqual([]);
