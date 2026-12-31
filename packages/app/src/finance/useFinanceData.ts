@@ -176,7 +176,10 @@ function useCachedLoad(
   }, [load]);
   return {
     data,
-    loading,
+    // A page that starts listing transactions has none to show until its
+    // load, which the next effect starts, finds them (or fails).
+    loading:
+      loading || (keepTransactions && !transactionsShown.current && !loadError),
     refreshing,
     loadError,
     /** When the saved copy shown was last current; set only while offline. */

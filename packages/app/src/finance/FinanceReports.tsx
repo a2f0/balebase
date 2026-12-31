@@ -12,11 +12,10 @@ import {
 import type {
   ExpenseCategory,
   ExpenseCategoryTotal,
-  ExpenseReport,
   ExpenseReportCurrency,
   FinanceData,
 } from "@balebase/validators/finance";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
 import { balebase } from "../balebase";
 import { AppLink } from "../shared/AppLink";
 import { countLabel, formatCalendarDate } from "../shared/labels";
@@ -31,6 +30,11 @@ import {
   type ReportRange,
   reportPresets,
 } from "./expenseReport";
+import {
+  type ExpenseReportState,
+  expenseReportTransition,
+  initialExpenseReport,
+} from "./expenseReportState";
 import {
   FinanceReportCategory,
   ReportCategoryBack,
@@ -114,7 +118,7 @@ function ReportTotals({
   onRefused: (cause: unknown) => Promise<void>;
   range: ReportRange;
 }) {
-  const report = useExpenseReport(range, invalid, busy, onRefused);
+  const state = useExpenseReport(range, invalid, busy, onRefused);
   return (
     <PageSection
       description="Spending by expense category. Each transaction counts toward at most one category. Select a category to see its expenses."
@@ -123,10 +127,9 @@ function ReportTotals({
       {controls}
       <ReportContent
         categories={categories}
-        invalid={invalid}
         onNavigate={onNavigate}
         range={range}
-        {...report}
+        state={state}
       />
       <p className="financeReportNote">
         Totals include posted transactions only. Refunds assigned to a category
@@ -138,37 +141,45 @@ function ReportTotals({
   );
 }
 
-/** Waits while `busy`: a category save still running would be missed. */
+/**
+ * The period's totals. A category save still running (`busy`) would be missed,
+ * so they wait for it. The transitions are in `expenseReportState.ts`.
+ */
 function useExpenseReport(
   range: ReportRange,
   invalid: boolean,
   busy: boolean,
   onRefused: (cause: unknown) => Promise<void>,
 ) {
-  const [report, setReport] = useState<ExpenseReport>();
-  const [error, setError] = useState<string>();
+  const [state, dispatch] = useReducer(
+    expenseReportTransition,
+    initialExpenseReport,
+  );
+  const requests = useRef(0);
   const { from, to } = range;
   useEffect(() => {
-    if (invalid || busy) return;
+    if (invalid) return dispatch({ type: "invalidDates" });
+    if (busy) return dispatch({ type: "saveStarted" });
+    const request = ++requests.current;
+    dispatch({ type: "requested", request });
+    // A cleaned-up effect (unmount, a new period) reports nothing.
     let current = true;
-    setReport(undefined);
-    setError(undefined);
     balebase()
       .api.finance.expenseReport({ from, to })
-      .then((next) => {
-        if (current) setReport(next);
+      .then((report) => {
+        if (current) dispatch({ type: "received", request, report });
       })
       .catch((cause: unknown) => {
-        if (current) {
-          setError(errorMessage(cause, "Could not load report."));
-          if (refused(cause)) void onRefused(cause);
-        }
+        if (!current) return;
+        const error = errorMessage(cause, "Could not load report.");
+        dispatch({ type: "failed", request, error });
+        if (refused(cause)) void onRefused(cause);
       });
     return () => {
       current = false;
     };
   }, [busy, from, invalid, onRefused, to]);
-  return { error, report };
+  return state;
 }
 
 function ReportControls({
@@ -236,24 +247,22 @@ function ReportControls({
 
 function ReportContent({
   categories,
-  error,
-  invalid,
   onNavigate,
   range,
-  report,
+  state,
 }: {
   categories: ExpenseCategory[];
-  error: string | undefined;
-  invalid: boolean;
   onNavigate: (pathname: string) => void;
   range: ReportRange;
-  report: ExpenseReport | undefined;
+  state: ExpenseReportState;
 }) {
-  if (error) return <Banner tone="danger">{error}</Banner>;
-  if (!report) {
-    // Dates out of order total nothing; the period says how to fix them.
-    return invalid ? null : <LoadingState label="Totalling expenses…" />;
-  }
+  // Dates out of order total nothing; the period says how to fix them.
+  if (state.status === "invalid") return null;
+  if (state.status === "failed")
+    return <Banner tone="danger">{state.error}</Banner>;
+  if (state.status !== "loaded")
+    return <LoadingState label="Totalling expenses…" />;
+  const { report } = state;
   if (!report.currencies.length) {
     return (
       <EmptyState icon="finance" title="No expenses in this period">

@@ -230,7 +230,8 @@ export function FinanceView({
   const unconfigured = data?.configured === false;
   const connectable = page === "overview" || page === "connections";
   // These say beside what they list that it could not load.
-  const showsLoadError = connectable || Boolean(reportCategory && data);
+  const showsLoadError =
+    connectable || (page === "reports" && (!data || Boolean(reportCategory)));
   return (
     <Page>
       <FinanceHeader
@@ -259,8 +260,8 @@ export function FinanceView({
             onReload={onReload}
           />
         )}
-        {page === "reports" && !data && handlers.loading && (
-          <LoadingState label={financeLoadingLabel(handlers.saving)} />
+        {page === "reports" && !data && (
+          <ReportsUnloaded {...handlers} onReload={onReload} />
         )}
         {page === "categories" && (
           <FinanceCategories
@@ -305,6 +306,31 @@ export function FinanceView({
         )}
       </PageBody>
     </Page>
+  );
+}
+
+/** Reports before anything loads: its progress, or why it failed. */
+function ReportsUnloaded({
+  loadError,
+  loading,
+  onReload,
+  saving,
+}: Pick<FinanceListingState, "loadError" | "loading" | "saving"> & {
+  onReload: () => Promise<void>;
+}) {
+  if (loading) return <LoadingState label={financeLoadingLabel(saving)} />;
+  if (!loadError) return null;
+  return (
+    <Banner
+      actions={
+        <Button onClick={() => void onReload()} size="sm">
+          Retry
+        </Button>
+      }
+      tone="danger"
+    >
+      {loadError}
+    </Banner>
   );
 }
 

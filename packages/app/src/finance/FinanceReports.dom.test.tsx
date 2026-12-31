@@ -237,6 +237,7 @@ describe("Report categories", () => {
     });
     expect(rowNames()).toEqual([]);
     await follow("All categories");
+    expect(() => link("Meals")).toThrow();
     expect(text()).toContain("Choose a start date on or before the end date.");
     expect(text()).not.toContain("Totalling expenses…");
     await click("This month");
@@ -254,6 +255,20 @@ describe("Report categories", () => {
     expect(text()).toContain("Made elsewhere");
     expect(() => link("Made elsewhere")).toThrow();
     expect(link("Meals").getAttribute("href")).toBe(mealsPath);
+  });
+
+  it("offers a retry when nothing could be loaded for a category's link", async () => {
+    let down = true;
+    respond(() =>
+      down
+        ? Response.json({ error: "Service unavailable." }, { status: 503 })
+        : Response.json({ ...data, transactions }),
+    );
+    await mountFinance(mealsPath);
+    expect(text()?.split("Service unavailable.")).toHaveLength(2);
+    down = false;
+    await click("Retry");
+    expect(rowNames()).toEqual(["Lunch refund", "Lunch"]);
   });
 
   it("offers a retry when a category's expenses cannot be loaded", async () => {
