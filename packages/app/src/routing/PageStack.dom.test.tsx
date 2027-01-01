@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { Toast, ToastProvider } from "@balebase/ui/react";
 import { act, useEffect, useState } from "react";
 import { installDom } from "../testing/dom";
 import { visits } from "../testing/visits";
@@ -61,9 +62,12 @@ function List() {
     };
   }, []);
   return (
-    <button onClick={() => setCount(count + 1)} type="button">
-      List {count}
-    </button>
+    <>
+      <button onClick={() => setCount(count + 1)} type="button">
+        List {count}
+      </button>
+      <Toast tone="danger">Could not refresh.</Toast>
+    </>
   );
 }
 
@@ -89,6 +93,18 @@ function RecordPage({
 }
 
 describe("PageStack", () => {
+  it("hides a page's toasts with it", async () => {
+    const visit = visits("/list");
+    const page = (route: Route) => (
+      <ToastProvider>{workspace(route)}</ToastProvider>
+    );
+    const view = await mount(page(visit.opened));
+    const toast = () => document.querySelector<HTMLElement>(".toast");
+    expect(toast()?.style.display).toBe("");
+    await view.render(page(visit.push("/list/a")));
+    expect(toast()?.style.display).toBe("none");
+  });
+
   it("returns on Back to the list as it was left, its effects paused meanwhile", async () => {
     effects.length = 0;
     const visit = visits("/list");

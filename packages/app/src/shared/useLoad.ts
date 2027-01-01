@@ -11,7 +11,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
  *
  * A page shown again (see `PageStack`) loads again too. What it showed stays
  * meanwhile, so the page keeps its height and place, unless the server now
- * refuses it or no longer has it.
+ * refuses it or no longer has it. Data that did not change stays the same
+ * object, so what reloads with it (a `refreshKey`) keeps its place too.
  */
 export function useLoad<T>(load: () => Promise<T>, fallback: string) {
   const [data, setData] = useState<T>();
@@ -28,7 +29,9 @@ export function useLoad<T>(load: () => Promise<T>, fallback: string) {
     try {
       const next = await load();
       if (request !== latest.current) return false;
-      setData(() => next);
+      setData((current) =>
+        returning && sameData(current, next) ? current : next,
+      );
       return true;
     } catch (cause) {
       if (request === latest.current) setError(errorMessage(cause, fallback));
@@ -51,6 +54,24 @@ export function useLoad<T>(load: () => Promise<T>, fallback: string) {
     };
   }, [fallback, load, run]);
   return { data, error, loading, reload, setData, setError };
+}
+
+/** Whether two JSON values are equal; anything else is equal only to itself. */
+function sameData(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!isJsonContainer(a) || !isJsonContainer(b)) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && sameData(a[key], b[key]))
+  );
+}
+
+function isJsonContainer(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return Array.isArray(value) || prototype === Object.prototype;
 }
 
 /** Whether the server refused what a page showed, or no longer has it. */

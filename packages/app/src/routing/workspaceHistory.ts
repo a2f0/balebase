@@ -297,6 +297,7 @@ class WorkspaceHistory {
 
   #show(via: Route["via"], abandoned: boolean) {
     const { pathname } = this.#route;
+    this.#steppingBack = false;
     this.#route = currentRoute(this.#browser, via, abandoned);
     // A question the previous page asked has no page left to act on.
     if (via !== "replace" || pathname !== this.#route.pathname)
