@@ -70,11 +70,19 @@ export class CategoryQueue {
     this.#owner = owner;
   }
 
-  /** Gives transactions, as shown now, one category; null clears it. */
-  choose(transactions: FinanceTransaction[], categoryId: string | null) {
+  /**
+   * Gives transactions, as shown now, one category; null clears it. While
+   * what shows may be out of date (`current` false), even rows that seem to
+   * have the category are sent.
+   */
+  choose(
+    transactions: FinanceTransaction[],
+    categoryId: string | null,
+    current = true,
+  ) {
     this.#dispatch({
       choices: transactions.map((transaction) => ({
-        from: transaction.expenseCategoryId,
+        from: current ? transaction.expenseCategoryId : undefined,
         id: transaction.id,
         title: transactionTitle(transaction),
         to: categoryId,

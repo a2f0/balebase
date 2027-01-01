@@ -122,7 +122,7 @@ export function Finance({
         onCreateRule={actions.createRule}
         onCategorize={(transactions, categoryId) => {
           setError(undefined);
-          queue.choose(transactions, categoryId);
+          queue.choose(transactions, categoryId, !listing.refreshing);
         }}
         onConnect={plaid.connect}
         onDeleteData={actions.deleteData}

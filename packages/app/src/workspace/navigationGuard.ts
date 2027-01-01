@@ -304,6 +304,21 @@ export function canLeaveWorkspace() {
   return ask(workspaceGuards);
 }
 
+/**
+ * Opens a page that can change the session, such as adding an account, once
+ * background saves allow it; not if the person has moved on meanwhile, as
+ * another click may have them.
+ */
+export async function openSessionPage(open: (from: string) => void) {
+  const from = currentLocation();
+  if ((await canLeaveWorkspace()) && currentLocation() === from) open(from);
+}
+
+/** The page shown, as the path to come back to it by. */
+export function currentLocation() {
+  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
+}
+
 function navigationGuarded() {
   return guards.size > 0;
 }

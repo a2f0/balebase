@@ -44,6 +44,7 @@ let deleted: Set<string>;
 let saves: Save[];
 let loads: number;
 let rules: number;
+let feedDown: boolean;
 let feedHeld: Promise<void> | undefined;
 
 beforeEach(async () => {
@@ -52,6 +53,7 @@ beforeEach(async () => {
   saves = [];
   loads = 0;
   rules = 0;
+  feedDown = false;
   feedHeld = undefined;
   await balebase().financeCache.clearScope(scope);
   respond(async (url, init) => {
@@ -97,6 +99,8 @@ beforeEach(async () => {
     const listing = Response.json({ ...financeData, categories, transactions });
     if (isFeed(url)) {
       loads++;
+      if (feedDown)
+        return Response.json({ error: "Unavailable." }, { status: 503 });
       await feedHeld;
     }
     return listing;
@@ -277,6 +281,27 @@ describe("Categorizing in the background", () => {
     await act(async () => held.resolve());
     await changing;
     expect(left).toBe(true);
+  });
+
+  it("keeps a saved row's category when reading Finance again fails", async () => {
+    await mountFinance();
+    feedDown = true;
+    await pick("Coffee", "meals");
+    await save(0).answer();
+    expect(picker("Coffee").value).toBe("meals");
+    feedDown = false;
+    await pick("Lunch", "travel");
+    await save(1).answer();
+    expect(shown()).toEqual(["meals", "travel", "", ""]);
+  });
+
+  it("sends a category that only an older copy seems to have", async () => {
+    const queue = new CategoryQueue();
+    queue.choose(rows.slice(0, 1), null);
+    expect(saves).toHaveLength(0);
+    queue.choose(rows.slice(0, 1), null, false);
+    expect(sent()).toEqual([[null, ["Coffee"]]]);
+    await save(0).answer();
   });
 
   it("tells whether what it was sending saved", async () => {

@@ -42,7 +42,8 @@ interface Kept {
 export interface CategoryChoice {
   /**
    * The category the server has once every earlier choice has saved. Unknown
-   * (undefined) once one fails: a request can fail after the server saved it.
+   * (undefined) once one fails, as a request can fail after the server saved
+   * it, and for a choice made while an older copy showed.
    */
   from: string | null | undefined;
   id: string;
