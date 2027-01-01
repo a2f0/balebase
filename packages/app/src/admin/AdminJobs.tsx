@@ -5,10 +5,10 @@ import {
   PageHeader,
   PageSection,
   Toast,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import { useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
+import { usePageTabs } from "../routing/usePageTabs";
 import { adminJobIdForPath } from "../workspace/workspacePaths";
 import { AdminJobDetail } from "./AdminJobDetail";
 import { AdminJobHistory } from "./AdminJobHistory";
@@ -41,7 +41,7 @@ function AdminJobList({
   const catalog = useJobCatalog();
   const jobs = catalog.data;
   const [startedRun, setStartedRun] = useState<StartedRun>();
-  const sections = useSectionTabs([
+  const sections = usePageTabs([
     { id: "jobs", label: "Available jobs" },
     { id: "history", label: "Run history" },
     { id: "requests", label: "Manual requests" },

@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, mock } from "bun:test";
 import type { BillingStatus } from "@balebase/validators/billing";
 import { act } from "react";
 import { installDom } from "../testing/dom";
+import { TestPage } from "../testing/TestPage";
 
 const {
   mount,
@@ -100,16 +101,21 @@ function serveBilling(checkout: unknown, status: BillingStatus = freeStatus) {
 
 let planChanges = 0;
 
-async function render() {
+/** Billing at `path`; returns the addresses it moves to. */
+async function render(path = "/organization/billing") {
   planChanges = 0;
+  const moves: string[] = [];
   ({ container } = await mount(
-    <OrganizationBilling
-      onPlanChanged={async () => {
-        planChanges += 1;
-      }}
-      organizationId="org-1"
-    />,
+    <TestPage onMove={(path) => moves.push(path)} path={path}>
+      <OrganizationBilling
+        onPlanChanged={async () => {
+          planChanges += 1;
+        }}
+        organizationId="org-1"
+      />
+    </TestPage>,
   ));
+  return moves;
 }
 
 function button(text: string) {
@@ -181,40 +187,34 @@ describe("organization billing checkout", () => {
   });
 
   it("reports a return without payment and clears the query", async () => {
-    dom.history.replaceState(
-      null,
-      "",
-      "/organization/billing?checkout=success&session_id=cs_open",
-    );
     const requests = serveBilling(null, {
       ...freeStatus,
       checkout: "incomplete",
     });
-    await render();
+    const moves = await render(
+      "/organization/billing?checkout=success&session_id=cs_open",
+    );
 
     expect(requests).toEqual(["GET /billing?session_id=cs_open"]);
     expect(container.querySelector(".banner")?.textContent).toContain(
       "Payment was not completed. Your plan has not changed.",
     );
     expect(container.querySelector(".bannerSuccess")).toBeNull();
-    expect(dom.location.search).toBe("");
+    expect(moves).toEqual(["/organization/billing"]);
     expect(planChanges).toBe(0);
   });
 
   it("refreshes workspace access after a completed Checkout", async () => {
-    dom.history.replaceState(
-      null,
-      "",
+    serveBilling(null, { ...freeStatus, checkout: "complete", plan: "pro" });
+    const moves = await render(
       "/organization/billing?checkout=success&session_id=cs_paid",
     );
-    serveBilling(null, { ...freeStatus, checkout: "complete", plan: "pro" });
-    await render();
 
     expect(container.querySelector(".bannerSuccess")?.textContent).toContain(
       "Your Pro subscription is active.",
     );
     expect(planChanges).toBe(1);
-    expect(dom.location.search).toBe("");
+    expect(moves).toEqual(["/organization/billing"]);
   });
 
   it("opens hosted Checkout when the API returns a URL", async () => {

@@ -8,18 +8,17 @@ import {
   type SectionTabState,
   Select,
   Toast,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type {
   FormTemplate,
   FormTemplateVersion,
   TemplatePublication,
 } from "@balebase/validators/forms";
-import { useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { ErrorToast } from "../billing/ErrorToast";
 import { BackLink } from "../routing/BackLink";
 import { useReturn } from "../routing/PageRoute";
+import { usePageTabs } from "../routing/usePageTabs";
 import type { ErrorNotice } from "../shared/errors";
 import { formatDate } from "../shared/labels";
 import { globalTemplatesPath } from "../workspace/workspacePaths";
@@ -61,16 +60,12 @@ export function FormTemplateBuilder({
     setNotice,
   } = useTemplateBuilder({ id, manageGlobal, onNavigate });
   const list = manageGlobal ? globalTemplates : organizationForms;
-  const [initialTab] = useState(() => openedTab(manageGlobal));
-  const tabs = useSectionTabs(
-    [
-      { id: "template", label: "Template" },
-      // Global templates manages the template itself; projects are an organization's.
-      !manageGlobal && { id: "projects", label: "Projects" },
-      { id: "activity", label: "Activity" },
-    ] as const,
-    initialTab ? { initial: initialTab } : {},
-  );
+  const tabs = usePageTabs([
+    { id: "template", label: "Template" },
+    // Global templates manages the template itself; projects are an organization's.
+    !manageGlobal && { id: "projects", label: "Projects" },
+    { id: "activity", label: "Activity" },
+  ] as const);
   if (!template)
     return (
       <BuilderLoading
@@ -113,22 +108,6 @@ export function FormTemplateBuilder({
 }
 
 type BuilderSections = SectionTabState<"activity" | "template" | "projects">;
-
-/**
- * `?tab=projects` (Assign projects on Forms) opens the Projects tab once,
- * then leaves the address, so reloading or sharing it opens the template.
- */
-function openedTab(manageGlobal: boolean) {
-  if (typeof window === "undefined") return undefined;
-  const params = new URLSearchParams(window.location.search);
-  if (params.get("tab") !== "projects") return undefined;
-  window.history.replaceState(
-    window.history.state,
-    "",
-    window.location.pathname,
-  );
-  return manageGlobal ? undefined : ("projects" as const);
-}
 
 const globalTemplates = {
   label: "Global templates",

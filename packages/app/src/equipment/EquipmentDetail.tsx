@@ -9,7 +9,6 @@ import {
   PageHeader,
   PageSection,
   Toast,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type {
   EquipmentInput,
@@ -23,6 +22,7 @@ import { balebase } from "../balebase";
 import { LinkedEmailList } from "../inbox/LinkedEmailList";
 import { BackLink } from "../routing/BackLink";
 import { useReturn } from "../routing/PageRoute";
+import { usePageTabs } from "../routing/usePageTabs";
 import { countLabel, formatCalendarDate } from "../shared/labels";
 import { useAction } from "../shared/useAction";
 import { useLoad } from "../shared/useLoad";
@@ -99,7 +99,7 @@ export function EquipmentDetailPage({
     unlink,
   } = useEquipmentDetail(id, onNavigate);
   const item = detail?.equipment;
-  const sections = useSectionTabs([
+  const sections = usePageTabs([
     { id: "details", label: "Details" },
     { id: "emails", label: "Emails and receipts" },
     { id: "activity", label: "Activity" },

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import type { FormTemplate } from "@balebase/validators/forms";
 import { act } from "react";
 import { installDom } from "../testing/dom";
+import { TestPage } from "../testing/TestPage";
 
 const {
   mount,
@@ -113,13 +114,15 @@ function stubApi(available = true) {
   return saves;
 }
 
-async function render(canPublish = false) {
+async function render(canPublish = false, path = "/forms/templates/t1") {
   ({ container } = await mount(
-    <FormTemplateBuilder
-      canPublish={canPublish}
-      id="t1"
-      onNavigate={() => {}}
-    />,
+    <TestPage path={path}>
+      <FormTemplateBuilder
+        canPublish={canPublish}
+        id="t1"
+        onNavigate={() => {}}
+      />
+    </TestPage>,
   ));
   await settle(30);
 }
@@ -608,16 +611,12 @@ describe("the template's projects", () => {
     expect(projectWrites).toEqual(["PUT /api/projects/annex/templates/t1"]);
   });
 
-  it("opens on the Projects tab from Assign projects, then leaves the address", async () => {
+  it("opens on the Projects tab from Assign projects", async () => {
     stubApi();
-    window.history.replaceState(null, "", "/forms/templates/t1?tab=projects");
-    await render();
+    await render(false, "/forms/templates/t1?tab=projects");
     const selected = container.querySelector(
       '[role="tab"][aria-selected="true"]',
     );
     expect(selected?.textContent).toBe("Projects");
-    expect(window.location.pathname + window.location.search).toBe(
-      "/forms/templates/t1",
-    );
   });
 });

@@ -13,7 +13,7 @@ export interface PageRoute {
   stepBack: StepBack;
 }
 
-const PageRouteContext = createContext<PageRoute | undefined>(undefined);
+export const PageRouteContext = createContext<PageRoute | undefined>(undefined);
 
 export const PageRouteProvider = PageRouteContext.Provider;
 

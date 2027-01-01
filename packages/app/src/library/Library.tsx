@@ -8,7 +8,6 @@ import {
   PageHeader,
   PageSection,
   Toast,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type { LinkedEmail } from "@balebase/validators/inbox";
 import type {
@@ -22,6 +21,7 @@ import { balebase } from "../balebase";
 import { LinkedEmailList } from "../inbox/LinkedEmailList";
 import { BackLink } from "../routing/BackLink";
 import { useReturn } from "../routing/PageRoute";
+import { usePageTabs } from "../routing/usePageTabs";
 import { countLabel } from "../shared/labels";
 import { useAction } from "../shared/useAction";
 import { useLoad } from "../shared/useLoad";
@@ -101,7 +101,7 @@ function LibraryBrowser({
   const chooseFile = () => fileInput.current?.click();
   const error = actions.error ?? data.error;
   const unavailable = Boolean(folderId && data.error && !data.detail);
-  const sections = useFolderSections(folderId);
+  const sections = useFolderSections();
   const goBack = useReturn(onNavigate);
 
   return (
@@ -262,22 +262,13 @@ function useLibraryActions(
   };
 }
 
-/**
- * A folder's files, linked emails, and history, each on its own tab. Opening
- * another folder starts on its files.
- */
-function useFolderSections(folderId: string | undefined) {
-  const sections = useSectionTabs([
+/** A folder's files, linked emails, and history, each on its own tab. */
+function useFolderSections() {
+  return usePageTabs([
     { id: "files", label: "Files" },
     { id: "emails", label: "Emails" },
     { id: "activity", label: "Activity" },
   ] as const);
-  const openedFolder = useRef(folderId);
-  if (openedFolder.current !== folderId) {
-    openedFolder.current = folderId;
-    sections.select("files");
-  }
-  return sections;
 }
 
 type FolderSections = ReturnType<typeof useFolderSections>;

@@ -5,6 +5,7 @@ import type {
 } from "@balebase/validators/forms";
 import { act } from "react";
 import { installDom } from "../testing/dom";
+import { TestPage } from "../testing/TestPage";
 import { FormHome } from "./FormHome";
 
 // Mounts the real page in happy-dom so the layout switch renders and the
@@ -74,12 +75,15 @@ function stubApi(templates: FormTemplate[]) {
   });
 }
 
-async function mountPage() {
+async function mountPage(path = "/forms") {
+  const moves: string[] = [];
   const { container, unmount } = await mount(
-    <FormHome onNavigate={() => {}} />,
+    <TestPage onMove={(path) => moves.push(path)} path={path}>
+      <FormHome onNavigate={() => {}} />
+    </TestPage>,
   );
   await settle();
-  return { ...page(container), unmount };
+  return { ...page(container), moves, unmount };
 }
 
 function page(container: HTMLElement) {
@@ -277,35 +281,30 @@ describe("deleted forms, mounted", () => {
       return Response.json({ forms, nextCursor: null });
     });
 
-    try {
-      const view = await mountPage();
-      expect(view.text()).toContain("Recent forms");
-      expect(view.text()).toContain("Kitchen close");
-      // Each form names the project it belongs to.
-      expect(view.text()).toContain("Riverside clinic ·");
-      await click(view.layoutButton("Deleted"));
-      expect(requested).toEqual([
-        "/api/forms/runs",
-        "/api/forms/runs?view=deleted",
-      ]);
-      expect(view.text()).toContain("Deleted forms");
-      expect(view.text()).toContain("Discarded");
-      expect(view.text()).toContain("by Alex");
-      expect(view.text()).toContain("Old site (deleted project)");
-      expect(window.location.search).toBe("");
+    const view = await mountPage();
+    expect(view.text()).toContain("Recent forms");
+    expect(view.text()).toContain("Kitchen close");
+    // Each form names the project it belongs to.
+    expect(view.text()).toContain("Riverside clinic ·");
+    await click(view.layoutButton("Deleted"));
+    expect(requested).toEqual([
+      "/api/forms/runs",
+      "/api/forms/runs?view=deleted",
+    ]);
+    expect(view.text()).toContain("Deleted forms");
+    expect(view.text()).toContain("Discarded");
+    expect(view.text()).toContain("by Alex");
+    expect(view.text()).toContain("Old site (deleted project)");
+    expect(view.moves).toEqual(["/forms?view=deleted"]);
 
-      // Back from a discarded form opens the deleted list, then the address
-      // returns to /forms so later navigation there shows active forms.
-      window.history.replaceState(null, "", "/forms?view=deleted");
-      const revisited = await mountPage();
-      expect(
-        revisited.layoutButton("Deleted")?.getAttribute("aria-pressed"),
-      ).toBe("true");
-      expect(requested.at(-1)).toBe("/api/forms/runs?view=deleted");
-      expect(window.location.search).toBe("");
-    } finally {
-      window.history.replaceState(null, "", "/forms");
-    }
+    // Back from a discarded form opens the deleted list.
+    const revisited = await mountPage("/forms?view=deleted");
+    expect(
+      revisited.layoutButton("Deleted")?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(requested.at(-1)).toBe("/api/forms/runs?view=deleted");
+    await click(revisited.layoutButton("Active"));
+    expect(revisited.moves).toEqual(["/forms"]);
   });
 
   it("drops a page that arrives after the list changed and changed back", async () => {

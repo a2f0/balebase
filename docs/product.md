@@ -52,15 +52,21 @@ tab, it opens the list. A link in the sidebar always opens a page afresh. Filter
 refine the page on screen, so they add no entry of their own: Back leaves the
 list rather than undoing its filters one by one.
 
-Records open afresh, at the scroll position they were left at once they have
-loaded. Reloading keeps the scroll position too. Hidden lists are dropped when
-the person's access changes, when unsaved work on them is discarded, or when a
-newer link replaces the history they belong to; the eight most recent are kept.
+Records open afresh, on the tab and at the scroll position they were left at
+once they have loaded. A page's tab is in its address (`?tab=activity`, left out
+for the first tab), so Back from a form opened under a project's **Forms** tab
+returns to that tab, and a reload or a link opens it. So are the Inbox's folder
+(`?folder=archived`) and deleted forms (`?view=deleted`). Reloading keeps the
+scroll position too. Hidden lists are dropped when the person's access changes,
+when unsaved work on them is discarded, or when a newer link replaces the
+history they belong to; the eight most recent are kept.
 
 The parts are in `packages/app/src/routing`: `workspaceHistory.ts` moves between
 history entries, `PageStack.tsx` keeps the lists, and `scrollMemory.ts` the
 scroll positions. A section says which of its pages are lists in
-`workspaceRoutes.tsx`, and a record's page uses `BackLink` and `useReturn`.
+`workspaceRoutes.tsx`, and a record's page uses `BackLink` and `useReturn`. A
+page reads and changes its own address with `usePageQuery`, and keeps its tabs
+there with `usePageTabs`.
 
 ## Authentication
 

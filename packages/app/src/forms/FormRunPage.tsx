@@ -7,7 +7,6 @@ import {
   Page,
   PageBody,
   Toast,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type {
   FormDetail,
@@ -19,6 +18,7 @@ import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
 import { BackLink } from "../routing/BackLink";
 import { useReturn } from "../routing/PageRoute";
+import { usePageTabs } from "../routing/usePageTabs";
 import { countLabel, formatDate } from "../shared/labels";
 import { useAction } from "../shared/useAction";
 import { FormQuestions } from "./FormQuestions";
@@ -166,7 +166,7 @@ function FormsLink({
 
 /** The form's questions, issues, and history, each on its own tab. */
 function useRunSections() {
-  return useSectionTabs([
+  return usePageTabs([
     { id: "questions", label: "Questions" },
     { id: "issues", label: "Issues" },
     { id: "activity", label: "Activity" },

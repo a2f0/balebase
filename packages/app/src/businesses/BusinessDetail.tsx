@@ -8,13 +8,13 @@ import {
   PageHeader,
   PageSection,
   Toast,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type { Business } from "@balebase/validators/businesses";
 import { type FormEvent, useCallback, useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
 import { BackLink } from "../routing/BackLink";
+import { usePageTabs } from "../routing/usePageTabs";
 import { formatCalendarDate } from "../shared/labels";
 import { useFocusOnOpen } from "../shared/useFocusOnOpen";
 import { useFocusWhenFolded } from "../shared/useFocusWhenFolded";
@@ -50,7 +50,7 @@ export function BusinessDetailPage({
   const [notice, setNotice] = useState<string>();
   const { copyNotice, onCopy } = useIdentifierCopy();
   const editButton = useFocusWhenFolded(editing);
-  const sections = useSectionTabs([
+  const sections = usePageTabs([
     { id: "details", label: "Details" },
     { id: "activity", label: "Activity" },
   ]);
