@@ -81,14 +81,10 @@ export function FormRunPage({ id, onNavigate }: FormRunPageProps) {
 
   const deletedAt = detail?.form.deletedAt;
   const formsPath = deletedAt ? "/forms?view=deleted" : "/forms";
-  const back = (
-    <BackLink className="runBack" href={formsPath} onNavigate={onNavigate}>
-      Forms
-    </BackLink>
-  );
+  const back = <FormsLink href={formsPath} onNavigate={onNavigate} />;
   if (!detail) {
     return (
-      <RunLoading back={back} error={error} onBack={() => goBack(formsPath)} />
+      <RunLoading back={back} error={error} onBack={() => goBack("/forms")} />
     );
   }
 
@@ -145,6 +141,26 @@ export function FormRunPage({ id, onNavigate }: FormRunPageProps) {
         )}
       </PageBody>
     </Page>
+  );
+}
+
+/** Back to the list of forms, active or deleted, as it was left. */
+function FormsLink({
+  href,
+  onNavigate,
+}: {
+  href: string;
+  onNavigate: (pathname: string) => void;
+}) {
+  return (
+    <BackLink
+      className="runBack"
+      href={href}
+      isList={(pathname) => pathname === "/forms"}
+      onNavigate={onNavigate}
+    >
+      Forms
+    </BackLink>
   );
 }
 

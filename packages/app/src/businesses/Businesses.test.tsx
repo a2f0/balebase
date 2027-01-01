@@ -49,7 +49,7 @@ function renderBusinesses(data: BusinessListing) {
     data,
     deletions: 0,
     error: undefined,
-    loading: false,
+    loading: undefined,
     notice: undefined,
   });
 }
@@ -77,10 +77,11 @@ describe("adding a business", () => {
   }
 
   it("reopens the form when the last business is deleted", () => {
-    const state = businessListReducer(
-      { ...initialBusinessListState, loading: false },
-      { type: "loaded", data: { businesses: [acme], canManage: true } },
-    );
+    const state = businessListReducer(initialBusinessListState, {
+      type: "loaded",
+      data: { businesses: [acme], canManage: true },
+      request: 0,
+    });
     const view = step(state, { type: "deleted", id: acme.id });
     expect(view.html).toContain(createForm);
     expect(view.html).not.toMatch(headerAction);

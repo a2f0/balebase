@@ -32,7 +32,11 @@ function run(events: BusinessListEvent[], state = initialBusinessListState) {
 
 const acme = business("business-1", "Acme, Inc.");
 const loaded = run([
-  { type: "loaded", data: { businesses: [acme], canManage: true } },
+  {
+    type: "loaded",
+    data: { businesses: [acme], canManage: true },
+    request: 0,
+  },
 ]);
 
 describe("formatEin", () => {
@@ -85,14 +89,66 @@ describe("formatBusinessAddress", () => {
 
 describe("businessListReducer", () => {
   it("loads, and reports a failed load", () => {
-    expect(loaded).toMatchObject({ loading: false, error: undefined });
-    expect(run([{ type: "loadFailed", message: "Offline." }])).toMatchObject({
-      error: "Offline.",
-      loading: false,
-    });
+    expect(loaded).toMatchObject({ loading: undefined, error: undefined });
     expect(
-      run([{ type: "loadStarted" }], { ...loaded, error: "Offline." }),
-    ).toMatchObject({ error: undefined, loading: true });
+      run([
+        { type: "loadStarted", request: 1 },
+        { type: "loadFailed", gone: false, message: "Offline.", request: 1 },
+      ]),
+    ).toMatchObject({ error: "Offline.", loading: undefined });
+    expect(
+      run([{ type: "loadStarted", request: 2 }], {
+        ...loaded,
+        error: "Offline.",
+        notice: "Business added.",
+      }),
+    ).toMatchObject({ error: undefined, loading: 2, notice: undefined });
+  });
+
+  it("finishes only the load in flight", () => {
+    const stale = { businesses: [], canManage: true };
+    const again = run(
+      [
+        { type: "loadStarted", request: 2 },
+        { type: "loadStarted", request: 3 },
+        { type: "loaded", data: stale, request: 2 },
+        { type: "loadFailed", gone: true, message: "Late.", request: 2 },
+      ],
+      loaded,
+    );
+    expect(again).toMatchObject({ error: undefined, loading: 3 });
+    expect(again.data).toEqual(loaded.data);
+  });
+
+  it("keeps a change made while it refreshes", () => {
+    const beta = business("business-2", "Beta LLC");
+    const state = run(
+      [
+        { type: "loadStarted", request: 2 },
+        { type: "created", business: beta },
+        {
+          type: "loaded",
+          data: { businesses: [acme], canManage: true },
+          request: 2,
+        },
+      ],
+      loaded,
+    );
+    expect(state.data?.businesses).toEqual([beta, acme]);
+    expect(state.loading).toBeUndefined();
+  });
+
+  it("clears the list only when the server refuses it", () => {
+    const failed = (gone: boolean) =>
+      run(
+        [
+          { type: "loadStarted", request: 2 },
+          { type: "loadFailed", gone, message: "No.", request: 2 },
+        ],
+        loaded,
+      );
+    expect(failed(false).data).toEqual(loaded.data);
+    expect(failed(true).data).toBeUndefined();
   });
 
   it("opens and cancels the on-demand add form", () => {

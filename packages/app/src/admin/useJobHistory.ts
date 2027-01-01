@@ -2,40 +2,51 @@ import { type ApiClient, errorMessage } from "@balebase/client-sdk";
 import type { JobRun } from "@balebase/validators/adminJobs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { balebase } from "../balebase";
+import { gone } from "../shared/useLoad";
 
 type History = Awaited<ReturnType<ApiClient["adminJobs"]["runs"]>>;
 type Query = Parameters<ApiClient["adminJobs"]["runs"]>[0];
 type HistoryState = {
-  data?: History;
+  data?: History | undefined;
   error?: string | undefined;
+  /** Counts loaders; key `InfiniteScroll` on it so each starts its own. */
+  generation: number;
   loadMoreError?: string | undefined;
   loadingMore: boolean;
   refreshing: boolean;
 };
-const initialState: HistoryState = { loadingMore: false, refreshing: false };
+const initialState: HistoryState = {
+  generation: 0,
+  loadingMore: false,
+  refreshing: false,
+};
 
 /** How long history waits between refreshes, for each page it has loaded. */
 export const historyPollMs = 5_000;
 
 /**
  * A job's runs, newest first, polled while they show. A page shown again (see
- * `PageStack`) keeps the runs it had and refreshes them; another job or status
- * starts over.
+ * `PageStack`) keeps the runs it had and refreshes them, unless the server
+ * now refuses them; another job or status starts over.
  */
 export function useJobHistory(jobId: string, status: JobRun["status"] | "") {
   const [state, setState] = useState(initialState);
   const nextPage = useRef<() => Promise<boolean>>(undefined);
-  const shown = useRef<{ data?: History; list: string }>(undefined);
+  const shown = useRef<{ data: History | undefined; list: string }>(undefined);
   useEffect(() => {
     const list = JSON.stringify([jobId, status]);
     const kept = shown.current?.list === list ? shown.current.data : undefined;
-    shown.current = { list, ...(kept && { data: kept }) };
-    setState(kept ? { ...initialState, data: kept } : initialState);
+    shown.current = { data: kept, list };
+    setState(({ generation }) => ({
+      ...initialState,
+      data: kept,
+      generation: generation + 1,
+    }));
     const loader = historyLoader(
       { ...(jobId ? { jobId } : {}), ...(status ? { status } : {}) },
       kept,
       (update) => {
-        if (update.data) shown.current = { data: update.data, list };
+        if ("data" in update) shown.current = { data: update.data, list };
         setState((current) => ({ ...current, ...update }));
       },
     );
@@ -58,6 +69,11 @@ function historyLoader(
   let busy = false;
   let pageCount = 1;
   let timer: ReturnType<typeof setTimeout>;
+  function fail(cause: unknown, error: "error" | "loadMoreError") {
+    if (gone(cause)) data = undefined;
+    const message = errorMessage(cause, "Could not load job history.");
+    publish({ data, [error]: message });
+  }
   async function load(cursor?: string) {
     if (!active || busy) return false;
     busy = true;
@@ -86,8 +102,7 @@ function historyLoader(
       }
     } catch (cause) {
       if (!active) return true;
-      const message = errorMessage(cause, "Could not load job history.");
-      publish(cursor ? { loadMoreError: message } : { error: message });
+      fail(cause, cursor ? "loadMoreError" : "error");
     } finally {
       busy = false;
       if (active) {

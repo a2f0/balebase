@@ -1,4 +1,4 @@
-import { afterEach, expect, it, spyOn } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { DialogHost } from "@balebase/ui/react";
 import type { JobDefinition, JobRun } from "@balebase/validators/adminJobs";
 import { Activity, act, StrictMode } from "react";
@@ -527,41 +527,93 @@ it("loads older runs on intersection once, deduplicates overlaps, and preserves 
   expect(olderRequests).toBe(1);
 });
 
-it("keeps the older runs it loaded when its page is shown again", async () => {
-  respond((url) => {
-    if (!/\/(runs|jobs)$/.test(url.pathname))
-      return Response.json({ events: [], requests: [], nextCursor: null });
-    if (!url.pathname.endsWith("/runs"))
-      return Response.json({ jobs: definitions });
-    return Response.json(
-      url.searchParams.has("cursor")
-        ? {
-            runs: [
-              {
-                ...queued,
-                createdAt: "2026-10-25T12:00:00.000Z",
-                runId: "older-run",
-              },
-            ],
-            nextCursor: null,
-          }
-        : { runs: [queued], nextCursor: "older" },
-    );
-  });
+describe("job history shown again", () => {
+  const older = {
+    ...queued,
+    createdAt: "2026-10-25T12:00:00.000Z",
+    runId: "older-run",
+  };
   const page = (mode: "hidden" | "visible") => (
     <Activity mode={mode}>
       <AdminJobs onNavigate={() => {}} pathname="/root/jobs" />
     </Activity>
   );
-  const view = await mount(page("visible"));
-  const runs = () => view.container.querySelectorAll(".adminJobHistoryItem");
-  await act(async () => IntersectionObserverFixture.intersect());
-  expect(runs()).toHaveLength(2);
-  const first = runs()[0];
-  await view.render(page("hidden"));
-  await view.render(page("visible"));
-  expect(runs()).toHaveLength(2);
-  expect(runs()[0]).toBe(first as Element);
+  /** Answers for runs with `runs`, and for the other tabs with nothing. */
+  function respondRuns(runs: (cursor: string | null) => MaybePromise) {
+    respond((url) =>
+      url.pathname.endsWith("/jobs")
+        ? Response.json({ jobs: definitions })
+        : url.pathname.endsWith("/runs")
+          ? runs(url.searchParams.get("cursor"))
+          : Response.json({ events: [], requests: [], nextCursor: null }),
+    );
+  }
+  type MaybePromise = Promise<Response> | Response;
+  async function mountHistory() {
+    const view = await mount(page("visible"));
+    return {
+      async leaveAndReturn() {
+        await view.render(page("hidden"));
+        await view.render(page("visible"));
+      },
+      runs: () => view.container.querySelectorAll(".adminJobHistoryItem"),
+      text: () => view.container.textContent,
+    };
+  }
+
+  it("keeps the older runs it loaded", async () => {
+    respondRuns((cursor) =>
+      Response.json(
+        cursor
+          ? { runs: [older], nextCursor: null }
+          : { runs: [queued], nextCursor: "older" },
+      ),
+    );
+    const history = await mountHistory();
+    await act(async () => IntersectionObserverFixture.intersect());
+    expect(history.runs()).toHaveLength(2);
+    const first = history.runs()[0];
+    await history.leaveAndReturn();
+    expect(history.runs()).toHaveLength(2);
+    expect(history.runs()[0]).toBe(first as Element);
+  });
+
+  it("loads older runs on scrolling when it left while they loaded", async () => {
+    const abandoned = Promise.withResolvers<Response>();
+    let olderRequests = 0;
+    respondRuns((cursor) => {
+      if (!cursor)
+        return Response.json({ runs: [queued], nextCursor: "older" });
+      olderRequests += 1;
+      return olderRequests === 1
+        ? abandoned.promise
+        : Response.json({ runs: [older], nextCursor: null });
+    });
+    const history = await mountHistory();
+    await act(async () => IntersectionObserverFixture.intersect());
+    await history.leaveAndReturn();
+    await act(async () =>
+      abandoned.resolve(Response.json({ runs: [older], nextCursor: null })),
+    );
+    expect(history.runs()).toHaveLength(1);
+    await act(async () => IntersectionObserverFixture.intersect());
+    expect(history.runs()).toHaveLength(2);
+  });
+
+  it("drops its runs once the server refuses them", async () => {
+    let refused = false;
+    respondRuns(() =>
+      refused
+        ? Response.json({ error: "No access." }, { status: 403 })
+        : Response.json({ runs: [queued], nextCursor: null }),
+    );
+    const history = await mountHistory();
+    expect(history.runs()).toHaveLength(1);
+    refused = true;
+    await history.leaveAndReturn();
+    expect(history.runs()).toHaveLength(0);
+    expect(history.text()).toContain("No access.");
+  });
 });
 
 it("discards old pages and observer notifications after job and status filters change", async () => {

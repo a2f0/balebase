@@ -24,8 +24,15 @@ export function AdminJobHistory({ fixedJobId, jobs, initialRun }: Props) {
   const [chosenJobId, setJobId] = useState("");
   const jobId = fixedJobId ?? chosenJobId;
   const [status, setStatus] = useState<JobRun["status"] | "">("");
-  const { data, error, loadMoreError, loadingMore, refreshing, loadMore } =
-    useJobHistory(jobId, status);
+  const {
+    data,
+    error,
+    generation,
+    loadMore,
+    loadMoreError,
+    loadingMore,
+    refreshing,
+  } = useJobHistory(jobId, status);
   useEffect(() => {
     if (data?.runs.some((run) => run.runId === pendingRun?.runId))
       setPendingRun(undefined);
@@ -102,6 +109,7 @@ export function AdminJobHistory({ fixedJobId, jobs, initialRun }: Props) {
           cursor={data.nextCursor}
           busy={loadingMore}
           disabled={refreshing}
+          key={generation}
           onLoadMore={loadMore}
         >
           {loadMoreError ? "Retry loading older runs" : "Older runs"}

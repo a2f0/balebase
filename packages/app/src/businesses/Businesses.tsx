@@ -25,6 +25,7 @@ import { balebase } from "../balebase";
 import { ListRow, type ListRowItem } from "../shared/ListRow";
 import { countLabel, formatCalendarDate } from "../shared/labels";
 import { useFocusWhenFolded } from "../shared/useFocusWhenFolded";
+import { gone } from "../shared/useLoad";
 import { businessIdForPath, businessPath } from "../workspace/workspacePaths";
 import { BusinessDetailPage } from "./BusinessDetail";
 import {
@@ -77,20 +78,23 @@ function BusinessListPage({
     businessListReducer,
     initialBusinessListState,
   );
+  const requests = useRef(0);
   const load = useCallback(async () => {
-    dispatch({ type: "loadStarted" });
+    const request = ++requests.current;
+    dispatch({ type: "loadStarted", request });
     try {
-      dispatch({
-        type: "loaded",
-        data: await balebase().api.businesses.list(),
-      });
+      const data = await balebase().api.businesses.list();
+      dispatch({ type: "loaded", data, request });
     } catch (cause) {
       dispatch({
         type: "loadFailed",
+        gone: gone(cause),
         message: errorMessage(cause, "Could not load businesses."),
+        request,
       });
     }
   }, []);
+  // Again whenever the page is shown again (see `PageStack`).
   useEffect(() => void load(), [load]);
   const { copyNotice, onCopy } = useIdentifierCopy();
 
@@ -182,7 +186,7 @@ function BusinessListBody({
       {error && <Toast tone="danger">{error}</Toast>}
       {notice && <Toast tone="success">{notice}</Toast>}
       {copyNotice && <Toast tone={copyNotice.tone}>{copyNotice.message}</Toast>}
-      {loading && !data ? (
+      {loading !== undefined && !data ? (
         <LoadingState label="Loading businesses…" />
       ) : data ? (
         <>

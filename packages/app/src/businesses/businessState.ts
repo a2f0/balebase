@@ -70,14 +70,16 @@ export interface BusinessListState {
   /** Counts businesses deleted from the list; each joins Deleted businesses. */
   deletions: number;
   error: string | undefined;
-  loading: boolean;
+  /** The load in flight. Only it can finish, and a change supersedes it. */
+  loading: number | undefined;
   notice: string | undefined;
 }
 
 export type BusinessListEvent =
-  | { type: "loadStarted" }
-  | { type: "loaded"; data: BusinessListing }
-  | { type: "loadFailed"; message: string }
+  | { type: "loadStarted"; request: number }
+  | { type: "loaded"; data: BusinessListing; request: number }
+  /** `gone`: the server refused the list, so what it showed goes too. */
+  | { type: "loadFailed"; gone: boolean; message: string; request: number }
   | { type: "addOpened" }
   | { type: "addCancelled" }
   | { type: "created"; business: Business }
@@ -90,7 +92,7 @@ export const initialBusinessListState: BusinessListState = {
   data: undefined,
   deletions: 0,
   error: undefined,
-  loading: true,
+  loading: 0,
   notice: undefined,
 };
 
@@ -105,6 +107,7 @@ function withBusinesses(
       ? { ...state.data, businesses: change(state.data.businesses) }
       : state.data,
     error: undefined,
+    loading: undefined,
     notice,
   };
 }
@@ -119,11 +122,24 @@ export function businessListReducer(
 ): BusinessListState {
   switch (event.type) {
     case "loadStarted":
-      return { ...state, error: undefined, loading: true };
+      // A page shown again has no news left to tell.
+      return {
+        ...state,
+        error: undefined,
+        loading: event.request,
+        notice: undefined,
+      };
     case "loaded":
-      return { ...state, data: event.data, loading: false };
+      if (event.request !== state.loading) return state;
+      return { ...state, data: event.data, loading: undefined };
     case "loadFailed":
-      return { ...state, error: event.message, loading: false };
+      if (event.request !== state.loading) return state;
+      return {
+        ...state,
+        data: event.gone ? undefined : state.data,
+        error: event.message,
+        loading: undefined,
+      };
     case "addOpened":
       return { ...state, adding: true };
     case "addCancelled":
