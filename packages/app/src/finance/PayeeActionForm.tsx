@@ -27,13 +27,14 @@ export interface PayeeForm {
 export const uncategorizedValue = "uncategorized";
 
 /**
- * Whether a key changes a closed list, stepping through it, rather than opens
- * it. Arrow keys step, but open it on Apple devices or with Alt.
+ * Whether a key can change a closed list, stepping through it, rather than
+ * open it. Up and Down step, but open it on Apple devices or with Alt.
  */
 function stepsThrough({ altKey, key }: KeyboardEvent) {
-  if (key.startsWith("Arrow"))
+  if (key === "ArrowDown" || key === "ArrowUp")
     return !altKey && !navigator.userAgent.includes("Mac");
-  return (key.length === 1 && key !== " ") || /^(End|Home|Page)/.test(key);
+  // Firefox steps with these on a Mac too; a letter does everywhere.
+  return /^(Arrow|End|Home|Page)/.test(key) || /^\S$/u.test(key);
 }
 
 /**

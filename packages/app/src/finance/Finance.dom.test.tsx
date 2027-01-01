@@ -656,17 +656,25 @@ describe("Finance filters", () => {
     expect((await changedAfter([" "])).writes).toHaveLength(1);
   });
 
-  it("applies a category picked from a list an arrow key opened on a Mac", async () => {
-    Object.defineProperty(navigator, "userAgent", {
-      configurable: true,
-      value: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
-    });
-    try {
-      expect((await changedAfter(["ArrowDown"])).writes).toHaveLength(1);
-    } finally {
-      Reflect.deleteProperty(navigator, "userAgent");
-    }
-  });
+  it.each([
+    { applies: true, key: "ArrowDown" },
+    { applies: true, key: "ArrowUp" },
+    { applies: false, key: "ArrowRight" },
+  ])(
+    "on a Mac, where Up and Down open the list, $key applies at once: $applies",
+    async ({ applies, key }) => {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+      });
+      try {
+        const { writes } = await changedAfter([key]);
+        expect(writes).toHaveLength(applies ? 1 : 0);
+      } finally {
+        Reflect.deleteProperty(navigator, "userAgent");
+      }
+    },
+  );
 
   it("still applies a category picked before confirming was turned off", async () => {
     const shell = transaction("shell-1", { merchantName: "Shell" });
