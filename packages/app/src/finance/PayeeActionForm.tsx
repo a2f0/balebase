@@ -4,7 +4,7 @@ import {
   type FinanceRuleMatchType,
   financeLimits,
 } from "@balebase/validators/rules";
-import { useEffect, useRef } from "react";
+import { type KeyboardEvent, useEffect, useRef } from "react";
 import { countLabel } from "../shared/labels";
 import type { PayeeGroup } from "./payeeGroups";
 import { RuleMatchTypeField } from "./RuleMatchTypeField";
@@ -25,6 +25,11 @@ export interface PayeeForm {
 
 /** The select's value for clearing the category. */
 export const uncategorizedValue = "uncategorized";
+
+/** Whether a key opens a list, or picks from it, rather than steps through. */
+function opensList({ altKey, key }: KeyboardEvent) {
+  return altKey || key === " " || key === "Enter";
+}
 
 /**
  * A payee row's form, in place of the row: gives the payee's matching
@@ -65,9 +70,12 @@ export function PayeeActionForm({
   }, [busy]);
   const rule = form.action === "rule";
   const atOnce = categorizesAtOnce && !rule;
+  // On Windows and Linux, an arrow key or a letter changes a closed list: a
+  // step on the way to a category, not yet a pick of it.
+  const stepping = useRef(false);
   function pick(categoryId: string) {
     const picked = { ...form, categoryId };
-    if (atOnce && categoryId) onSubmit(picked);
+    if (atOnce && categoryId && !stepping.current) onSubmit(picked);
     else onChange(picked);
   }
   return (
@@ -113,6 +121,12 @@ export function PayeeActionForm({
           <Select
             disabled={busy}
             onChange={(event) => pick(event.target.value)}
+            onKeyDown={(event) => {
+              stepping.current = !opensList(event);
+            }}
+            onPointerDown={() => {
+              stepping.current = false;
+            }}
             ref={select}
             required
             value={form.categoryId}
@@ -143,8 +157,8 @@ export function PayeeActionForm({
           <Button disabled={busy} onClick={onCancel} size="sm" variant="ghost">
             Cancel
           </Button>
-          {/* A category picked before confirming was turned off still needs
-              its button: picking it again changes nothing. */}
+          {/* A category stepped to, or picked before confirming was turned
+              off, still needs its button: picking it again changes nothing. */}
           {(!atOnce || form.categoryId) && (
             <Button
               busy={busy}

@@ -597,6 +597,49 @@ describe("Finance filters", () => {
     expect(form.isConnected).toBe(false);
   });
 
+  it("clears a payee's categories as soon as Uncategorized is picked", async () => {
+    const writes = payeeFixture();
+    await mountFinance("/finance?view=payees");
+    const { form, select } = await choosePayeeAction(
+      "Shell",
+      "Categorize 3 transactions…",
+    );
+    await pick(select, "uncategorized");
+    expect(writes.map(({ body }) => body)).toEqual([
+      { categoryId: null, transactionIds: ["shell-3"] },
+    ]);
+    expect(form.isConnected).toBe(false);
+  });
+
+  it("waits to confirm a category the keyboard stepped to in the closed list", async () => {
+    const writes = payeeFixture();
+    await mountFinance("/finance?view=payees");
+    const { form, select } = await choosePayeeAction(
+      "Shell",
+      "Categorize 3 transactions…",
+    );
+    const press = (key: string) =>
+      act(async () => {
+        select.dispatchEvent(
+          new dom.KeyboardEvent("keydown", {
+            bubbles: true,
+            key,
+          }) as unknown as Event,
+        );
+      });
+    await press("ArrowDown");
+    await pick(select, "meals");
+    expect(writes).toEqual([]);
+    expect(form.textContent).toContain("Categorize");
+    // Opening the list and picking from it is deliberate.
+    await press(" ");
+    await pick(select, "uncategorized");
+    expect(writes.map(({ body }) => body)).toEqual([
+      { categoryId: null, transactionIds: ["shell-3"] },
+    ]);
+    expect(form.isConnected).toBe(false);
+  });
+
   it("still applies a category picked before confirming was turned off", async () => {
     const shell = transaction("shell-1", { merchantName: "Shell" });
     const onCategorize = mock(() => undefined);

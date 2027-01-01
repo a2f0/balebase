@@ -156,8 +156,9 @@ returned with the session). It applies to the overview and Categories' counts
 alike and combines with both switches; the period can still be changed on the
 page, and **Clear filters** returns to all time. The last switch, **Categorize
 a payee’s transactions without confirming**, is on by default: **By payee**'s
-**Categorize N transactions** applies a category as soon as it is picked. Off,
-it waits for its **Categorize** button
+**Categorize N transactions** applies a category as soon as it is picked (one
+stepped to with the keyboard in the closed list waits for **Categorize**). Off,
+it always waits for its **Categorize** button
 (`PATCH /api/account-settings/finance-categorize`, also returned with the
 session). Like the default organization, these are personal choices and record
 no activity.
