@@ -54,12 +54,21 @@ async function chooseRestore() {
   );
 }
 
+/** How many times the list above was asked to load again. */
+let relisted = 0;
+const relist = async () => {
+  relisted += 1;
+};
+
 /** The section in a page that can be hidden and shown again. */
 function pages() {
   const visited: string[] = [];
   const page = (mode: "hidden" | "visible") => (
     <Activity mode={mode}>
-      <DeletedEquipment onNavigate={(pathname) => visited.push(pathname)} />
+      <DeletedEquipment
+        onNavigate={(pathname) => visited.push(pathname)}
+        onRestored={relist}
+      />
     </Activity>
   );
   return { page, visited };
@@ -70,7 +79,10 @@ describe("DeletedEquipment", () => {
     const { finish, requests } = serve();
     const visited: string[] = [];
     const { container } = await mount(
-      <DeletedEquipment onNavigate={(pathname) => visited.push(pathname)} />,
+      <DeletedEquipment
+        onNavigate={(pathname) => visited.push(pathname)}
+        onRestored={relist}
+      />,
     );
     await settle();
     expect(container.textContent).toContain(`by ${owner.name}`);
@@ -86,7 +98,10 @@ describe("DeletedEquipment", () => {
     const { finish, requests } = serve();
     const visited: string[] = [];
     const { unmount } = await mount(
-      <DeletedEquipment onNavigate={(pathname) => visited.push(pathname)} />,
+      <DeletedEquipment
+        onNavigate={(pathname) => visited.push(pathname)}
+        onRestored={relist}
+      />,
     );
     await settle();
     await chooseRestore();
@@ -116,6 +131,27 @@ describe("DeletedEquipment", () => {
     expect(
       requests.filter((request) => request.startsWith("POST")),
     ).toHaveLength(2);
+  });
+
+  it("reads both lists again when a restore finishes after returning", async () => {
+    const { finish, requests } = serve();
+    const { page, visited } = pages();
+    const view = await mount(page("visible"));
+    await settle();
+    await chooseRestore();
+    await view.render(page("hidden"));
+    await view.render(page("visible"));
+    await settle();
+    const reads = () =>
+      requests.filter((request) => request.startsWith("GET")).length;
+    const before = { reads: reads(), relisted };
+    finish();
+    await settle();
+    expect(visited).toEqual([]);
+    expect({ reads: reads(), relisted }).toEqual({
+      reads: before.reads + 1,
+      relisted: before.relisted + 1,
+    });
   });
 
   it("opens nothing on return when a restore finished meanwhile", async () => {

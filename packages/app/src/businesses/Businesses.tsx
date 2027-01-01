@@ -111,6 +111,7 @@ function BusinessListPage({
       onDeleted={(id) => dispatch({ type: "deleted", id })}
       onError={(message) => dispatch({ type: "failed", message })}
       onNavigate={onNavigate}
+      onRestored={load}
       onUpdated={(business) => dispatch({ type: "updated", business })}
     />
   );
@@ -124,6 +125,7 @@ interface BusinessListViewProps extends BusinessListState {
   onDeleted: (id: string) => void;
   onError: (message: string) => void;
   onNavigate: (pathname: string) => void;
+  onRestored: () => Promise<void>;
   onUpdated: (business: Business) => void;
 }
 
@@ -179,6 +181,7 @@ function BusinessListBody({
   onDeleted,
   onError,
   onNavigate,
+  onRestored,
   onUpdated,
 }: BusinessListViewProps & { formOpen: boolean }) {
   const hasBusinesses = (data?.businesses.length ?? 0) > 0;
@@ -208,7 +211,11 @@ function BusinessListBody({
             onNavigate={onNavigate}
             onUpdated={onUpdated}
           />
-          <DeletedBusinesses deletions={deletions} onNavigate={onNavigate} />
+          <DeletedBusinesses
+            deletions={deletions}
+            onNavigate={onNavigate}
+            onRestored={onRestored}
+          />
         </>
       ) : (
         <BusinessEmptyState title="Businesses could not be loaded." />

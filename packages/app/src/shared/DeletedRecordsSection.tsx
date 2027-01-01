@@ -28,6 +28,8 @@ interface DeletedRecordsSectionProps<T extends DeletedRecord> {
   load: () => Promise<DeletedRecordListing<T>>;
   loadError: string;
   onNavigate: (pathname: string) => void;
+  /** Reads the sibling active list again, which the record has joined. */
+  onRestored: () => Promise<unknown>;
   /** Must be referentially stable so restore navigation effects do not re-fire. */
   pathFor: (id: string) => string;
   restore: (id: string) => Promise<string>;
@@ -48,6 +50,7 @@ export function DeletedRecordsSection<T extends DeletedRecord>({
   load,
   loadError,
   onNavigate,
+  onRestored,
   pathFor,
   restore,
   restoreError,
@@ -96,6 +99,9 @@ export function DeletedRecordsSection<T extends DeletedRecord>({
     try {
       const restoredId = await restore(id);
       dispatch({ id: restoredId, request, type: "restoreSucceeded" });
+      // Both lists still show if the person left and came back meanwhile.
+      void reload();
+      void onRestored();
     } catch (cause) {
       dispatch({
         error: errorMessage(cause, restoreError),

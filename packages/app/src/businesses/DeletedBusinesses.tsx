@@ -24,10 +24,13 @@ function businessTitle(business: DeletedBusiness) {
 export function DeletedBusinesses({
   deletions,
   onNavigate,
+  onRestored,
 }: {
   /** Counts businesses deleted from the list above, each of which joins this. */
   deletions: number;
   onNavigate: (pathname: string) => void;
+  /** Reads the list above again. */
+  onRestored: () => Promise<unknown>;
 }) {
   return (
     <DeletedRecordsSection
@@ -39,6 +42,7 @@ export function DeletedBusinesses({
       load={loadDeletedBusinesses}
       loadError="Could not load deleted businesses."
       onNavigate={onNavigate}
+      onRestored={onRestored}
       pathFor={businessPath}
       restore={restoreBusiness}
       restoreError="Could not restore the business."

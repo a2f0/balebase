@@ -42,6 +42,7 @@ function renderState(state: BusinessListState, copied = false) {
       onDeleted={noop}
       onError={noop}
       onNavigate={noop}
+      onRestored={async () => undefined}
       onUpdated={noop}
     />,
   );

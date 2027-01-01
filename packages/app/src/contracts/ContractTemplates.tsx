@@ -93,6 +93,7 @@ function TemplateList({
         writtenTemplateInput(newAuthoredDraft(), "Untitled template"),
       );
       if (!created) throw new Error("Contract template not found.");
+      void list.reload();
       return created;
     });
   }

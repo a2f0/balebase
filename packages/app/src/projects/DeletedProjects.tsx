@@ -24,10 +24,13 @@ function projectTitle(project: DeletedProject) {
 export function DeletedProjects({
   deletions,
   onNavigate,
+  onRestored,
 }: {
   /** Counts projects deleted from the list above, each of which joins this. */
   deletions: number;
   onNavigate: (pathname: string) => void;
+  /** Reads the list above again. */
+  onRestored: () => Promise<unknown>;
 }) {
   return (
     <DeletedRecordsSection
@@ -38,6 +41,7 @@ export function DeletedProjects({
       load={loadDeletedProjects}
       loadError="Could not load deleted projects."
       onNavigate={onNavigate}
+      onRestored={onRestored}
       pathFor={projectPath}
       restore={restoreProject}
       restoreError="Could not restore the project."
