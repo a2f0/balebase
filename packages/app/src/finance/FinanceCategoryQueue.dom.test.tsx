@@ -4,7 +4,10 @@ import { act, type ReactNode } from "react";
 import { balebase } from "../balebase";
 import { installDom } from "../testing/dom";
 import { IntersectionObserverFixture } from "../testing/intersectionObserver";
-import { guardWorkspaceChange } from "../workspace/navigationGuard";
+import {
+  canLeaveWorkspace,
+  guardWorkspaceChange,
+} from "../workspace/navigationGuard";
 import { CategoryQueue, categorySaved } from "./categoryQueue";
 import { Finance } from "./Finance";
 import { FinanceSection } from "./FinanceSection";
@@ -395,6 +398,18 @@ describe("Categorizing in the background", () => {
     await view.render(scoped);
     await click("Dismiss");
     expect(warnsOnClose()).toBe(false);
+  });
+
+  it("ends a queue only its page could return to along with the page", async () => {
+    const view = await mount(
+      <Finance onNavigate={() => undefined} pathname="/finance" />,
+    );
+    await pick("Coffee", "meals");
+    await save(0).answer(500);
+    expect(warnsOnClose()).toBe(true);
+    await view.render(<p>Inbox</p>);
+    expect(warnsOnClose()).toBe(false);
+    expect(await canLeaveWorkspace()).toBe(true);
   });
 
   it("ignores a refusal of a save given up on", async () => {

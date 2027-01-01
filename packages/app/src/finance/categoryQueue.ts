@@ -5,7 +5,7 @@ import {
   refused,
 } from "@balebase/client-sdk";
 import type { FinanceTransaction } from "@balebase/validators/finance";
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { balebase } from "../balebase";
 import { addWorkspaceGuard } from "../workspace/navigationGuard";
 import {
@@ -283,6 +283,9 @@ export function useCategoryQueue(givenScope: CacheScope | undefined) {
     () => (scope ? categoryQueueFor(scope) : new CategoryQueue()),
     [scope],
   );
+  // Nothing returns to a page's own queue, so what it held would go on
+  // warning, and asking, with no way to retry or dismiss it.
+  useEffect(() => (scope ? undefined : () => queue.clear()), [queue, scope]);
   const state = useSyncExternalStore(
     queue.subscribe,
     queue.getState,
