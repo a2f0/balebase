@@ -133,7 +133,10 @@ function ProjectListPage({
   const add = (input: NewProject) =>
     creating.run(async () => {
       const created = await balebase().api.projects.create(input);
+      dispatch({ type: "added" });
       onNavigate(projectPath(created.id));
+      // The list still shows if the person left it and came back meanwhile.
+      await loaded.reload();
     });
 
   // The API can be unreachable while the device reports a network (a

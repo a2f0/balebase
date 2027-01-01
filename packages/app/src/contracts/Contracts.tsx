@@ -16,6 +16,8 @@ import type {
 } from "@balebase/validators/contracts";
 import { useCallback, useRef, useState } from "react";
 import { balebase } from "../balebase";
+import { BackLink } from "../routing/BackLink";
+import { useReturn } from "../routing/PageRoute";
 import { AppLink } from "../shared/AppLink";
 import { countLabel, formatCalendarDate } from "../shared/labels";
 import { useAction } from "../shared/useAction";
@@ -73,6 +75,8 @@ function useContractList(onNavigate: (pathname: string) => void) {
       const created = await balebase().api.contracts.upload(file);
       if (!created) throw new Error("Contract not found.");
       onNavigate(contractPath(created.id));
+      // The list still shows if the person left it and came back meanwhile.
+      await list.reload();
     });
   return {
     contracts: list.data,
@@ -99,24 +103,14 @@ function ContractListPage({
   );
   if (writing)
     return (
-      <Page className="contractPageLayout">
-        <PageHeader eyebrow="Draft contract" title="New written contract" />
-        <PageBody>
-          <ContractAuthoringEditor
-            onChanged={(contract) => {
-              if (contract) onNavigate(contractPath(contract.id));
-            }}
-            onClose={() => {
-              setWriting(false);
-              void reload();
-            }}
-            onDeleted={() => {
-              setWriting(false);
-              void reload();
-            }}
-          />
-        </PageBody>
-      </Page>
+      <NewWrittenContract
+        onClose={(created) => {
+          // Back from the new contract then shows this list.
+          setWriting(false);
+          if (created) onNavigate(contractPath(created));
+          else void reload();
+        }}
+      />
     );
   return (
     <Page>
@@ -208,6 +202,26 @@ function ContractListPage({
   );
 }
 
+/** Writes a contract, then closes with the one it created, if any. */
+function NewWrittenContract({
+  onClose,
+}: {
+  onClose: (created?: string) => void;
+}) {
+  return (
+    <Page className="contractPageLayout">
+      <PageHeader eyebrow="Draft contract" title="New written contract" />
+      <PageBody>
+        <ContractAuthoringEditor
+          onChanged={(contract) => contract && onClose(contract.id)}
+          onClose={() => onClose()}
+          onDeleted={() => onClose()}
+        />
+      </PageBody>
+    </Page>
+  );
+}
+
 function ContractList({
   contracts,
   onNavigate,
@@ -258,6 +272,7 @@ function ContractPage({
   id: string;
   onNavigate: (pathname: string) => void;
 }) {
+  const goBack = useReturn(onNavigate);
   // Null when a change answers that the contract was deleted meanwhile.
   const {
     data: contract,
@@ -272,14 +287,9 @@ function ContractPage({
       <PageHeader
         actions={contract && <ContractStatusBadge contract={contract} />}
         back={
-          <Button
-            icon="arrowLeft"
-            onClick={() => onNavigate(contractPath())}
-            size="sm"
-            variant="ghost"
-          >
+          <BackLink href={contractPath()} onNavigate={onNavigate}>
             Contracts
-          </Button>
+          </BackLink>
         }
         description={
           contract
@@ -298,13 +308,13 @@ function ContractPage({
             <ContractAuthoringEditor
               contract={contract}
               onChanged={setContract}
-              onDeleted={() => onNavigate(contractPath())}
+              onDeleted={() => goBack(contractPath())}
             />
           ) : (
             <ContractEditor
               contract={contract}
               onChanged={setContract}
-              onDeleted={() => onNavigate(contractPath())}
+              onDeleted={() => goBack(contractPath())}
             />
           )
         ) : (

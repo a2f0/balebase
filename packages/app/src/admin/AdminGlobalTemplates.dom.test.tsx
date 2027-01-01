@@ -5,7 +5,7 @@ import { act } from "react";
 import { apiUrl } from "../shared/config";
 import { installDom } from "../testing/dom";
 
-const { button, mount, respond, settle } = installDom({
+const { button, click, link, mount, respond, settle } = installDom({
   url: "http://localhost:5173/root/global-templates",
   globals: (window) => ({
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
@@ -293,6 +293,8 @@ describe("Global templates", () => {
       `GET ${admin}`,
       `GET ${admin}?view=discarded`,
       `POST ${admin}`,
+      // For a person back on the list by then, whom it takes nowhere.
+      `GET ${admin}`,
     ]);
     expect(paths).toEqual(["/root/global-templates/new%2Ftemplate"]);
   });
@@ -313,7 +315,7 @@ describe("Global templates", () => {
       requests.filter((request) => request.includes("/api/forms")),
     ).toEqual([]);
 
-    await act(async () => button("Global templates").click());
+    await click(link("Global templates"));
     expect(paths).toEqual(["/root/global-templates"]);
   });
 });

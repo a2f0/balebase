@@ -1,7 +1,6 @@
 import {
   Badge,
   Banner,
-  Button,
   EmptyState,
   LoadingState,
   Page,
@@ -14,6 +13,7 @@ import type { AdminUserOrganization } from "@balebase/validators/adminUsers";
 import { useCallback } from "react";
 import { balebase } from "../balebase";
 import { formatRoles } from "../organizations/organizationState";
+import { BackLink } from "../routing/BackLink";
 import { AppLink } from "../shared/AppLink";
 import { countLabel, formatDate } from "../shared/labels";
 import { useLoad } from "../shared/useLoad";
@@ -47,14 +47,9 @@ export function AdminUserDetails({
     <Page>
       <PageHeader
         back={
-          <Button
-            icon="arrowLeft"
-            onClick={() => onNavigate(adminUserPath())}
-            size="sm"
-            variant="ghost"
-          >
+          <BackLink href={adminUserPath()} onNavigate={onNavigate}>
             Users
-          </Button>
+          </BackLink>
         }
         description={user?.name ? user.email : undefined}
         eyebrow="Root Admin"

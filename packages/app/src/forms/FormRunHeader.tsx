@@ -21,7 +21,7 @@ export function RunHeader({
   error,
   name,
   notice,
-  onBack,
+  back,
   onSave,
   status,
   tabs,
@@ -32,7 +32,8 @@ export function RunHeader({
   error: string | undefined;
   name: string;
   notice: string | undefined;
-  onBack: () => void;
+  /** The link back to the forms. */
+  back: ReactNode;
   onSave: (status: "completed" | "in_progress") => Promise<void>;
   status: string;
   tabs: ReactNode;
@@ -74,7 +75,7 @@ export function RunHeader({
           </div>
         )
       }
-      back={<RunBackButton onBack={onBack} />}
+      back={back}
       eyebrow={
         <>
           <span>Form</span>
@@ -141,31 +142,19 @@ export function RunOverview({
   );
 }
 
-function RunBackButton({ onBack }: { onBack: () => void }) {
-  return (
-    <Button
-      className="runBack"
-      icon="arrowLeft"
-      onClick={onBack}
-      size="sm"
-      variant="ghost"
-    >
-      Forms
-    </Button>
-  );
-}
-
 export function RunLoading({
+  back,
   error,
   onBack,
 }: {
+  back: ReactNode;
   error: string | undefined;
   onBack: () => void;
 }) {
   return (
     <Page>
       <PageHeader
-        back={<RunBackButton onBack={onBack} />}
+        back={back}
         eyebrow="Form"
         title={error ? "Form unavailable" : "Form"}
       />

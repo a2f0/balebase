@@ -8,6 +8,7 @@ import { AdminOrganizations } from "./AdminOrganizations";
 
 const {
   fill,
+  link: linkLabeled,
   render: renderInDom,
   respond,
   window: dom,
@@ -228,7 +229,7 @@ describe("root organization details", () => {
       fixture.requirements[0]?.checkrReportUrl ?? undefined,
     );
     expect(report?.rel).toBe("noopener noreferrer");
-    await act(async () => button("Organizations").click());
+    await act(async () => linkLabeled("Organizations").click());
     expect(paths.at(-1)).toBe("/root/organizations");
     expect(container.querySelector("h1")?.textContent).toBe("Organizations");
     expect(requests.map((request) => request.method)).toEqual([

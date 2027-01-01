@@ -14,7 +14,8 @@ import {
 } from "@balebase/ui/react";
 import type { EmployeeRequirement } from "@balebase/validators/employeeForms";
 import type { WorkspaceOrganization } from "../organizations/organizationState";
-import { AppButtonLink, AppLink } from "../shared/AppLink";
+import { BackLink } from "../routing/BackLink";
+import { AppLink } from "../shared/AppLink";
 import { formatCalendarDate, formatDate } from "../shared/labels";
 import {
   myDocumentsPath,
@@ -302,16 +303,9 @@ function BackToMyDocuments({
 }: {
   onNavigate: (pathname: string) => void;
 }) {
-  const path = myDocumentsPath();
   return (
-    <AppButtonLink
-      href={path}
-      icon="arrowLeft"
-      onNavigate={onNavigate}
-      size="sm"
-      variant="ghost"
-    >
+    <BackLink href={myDocumentsPath()} onNavigate={onNavigate}>
       My documents
-    </AppButtonLink>
+    </BackLink>
   );
 }

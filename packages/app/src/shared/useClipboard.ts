@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export function useClipboard() {
   const [notice, setNotice] = useState<{
     message: string;
     tone: "danger" | "success";
   }>();
+  // A page shown again (see `PageStack`) has no news left to tell.
+  useEffect(() => () => setNotice(undefined), []);
   async function copy(
     text: string,
     message = "Copied to clipboard.",

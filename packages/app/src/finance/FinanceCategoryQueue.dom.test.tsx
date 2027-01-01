@@ -1,19 +1,21 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { DialogHost } from "@balebase/ui/react";
-import { act, type ReactNode } from "react";
+import { act } from "react";
 import { balebase } from "../balebase";
+import type { Route } from "../routing/route";
 import { installDom } from "../testing/dom";
 import { IntersectionObserverFixture } from "../testing/intersectionObserver";
+import { visits } from "../testing/visits";
 import {
   canLeaveWorkspace,
   guardWorkspaceChange,
 } from "../workspace/navigationGuard";
 import { CategoryQueue, categorySaved } from "./categoryQueue";
 import { Finance } from "./Finance";
-import { FinanceSection } from "./FinanceSection";
 import { FinanceTransactionPage } from "./FinanceTransactionPage";
 import { createFinanceDomHarness, isFeed } from "./financeDomFixture";
 import { financeData, financeDomTransaction } from "./financeFixture";
+import { FinanceWorkspace } from "./financeWorkspaceFixture";
 
 const installed = installDom({
   url: "http://localhost:5173/finance",
@@ -434,28 +436,23 @@ describe("Categorizing in the background", () => {
   });
 
   it("shows a category saved later on the transaction's own page", async () => {
-    const section = (pathname: string, record?: ReactNode) => (
-      <FinanceSection
-        navigate={() => undefined}
-        opensByPayee={false}
-        opensPeriod="allTime"
-        pathname={pathname}
-        record={record}
+    const visit = visits("/finance");
+    const at = (route: Route) => (
+      <FinanceWorkspace
+        record={
+          <FinanceTransactionPage
+            id="Coffee"
+            onNavigate={() => undefined}
+            scope={scope}
+          />
+        }
+        route={route}
         scope={scope}
       />
     );
-    const view = await mount(section("/finance"));
+    const view = await mount(at(visit.opened));
     await pick("Coffee", "meals");
-    await view.render(
-      section(
-        "/finance/transactions/Coffee",
-        <FinanceTransactionPage
-          id="Coffee"
-          onNavigate={() => undefined}
-          scope={scope}
-        />,
-      ),
-    );
+    await view.render(at(visit.push("/finance/transactions/Coffee")));
     await save(0).answer();
     await act(async () => Bun.sleep(5));
     const pickers = finance.container.querySelectorAll<HTMLSelectElement>(
@@ -473,7 +470,7 @@ describe("Categorizing in the background", () => {
     // Back on the list, before and after it is read again.
     const held = Promise.withResolvers<void>();
     feedHeld = held.promise;
-    await view.render(section("/finance"));
+    await view.render(at(visit.back()));
     expect(picker("Coffee").value).toBe("travel");
     await act(async () => held.resolve());
     expect(picker("Coffee").value).toBe("travel");

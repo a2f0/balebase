@@ -1,5 +1,5 @@
-import type { CacheScope } from "@balebase/client-sdk";
-import { useEffect } from "react";
+import { type CacheScope, clears } from "@balebase/client-sdk";
+import { useCallback, useEffect } from "react";
 import { balebase } from "../balebase";
 
 interface FinanceAccess {
@@ -66,4 +66,24 @@ export function useRevokedFinanceCleanup(
         // Retried on the next load; nothing to show for it here.
       });
   }, [revokedOrganization, revokedUser]);
+}
+
+/**
+ * Drops hidden pages once this organization's saved transactions are cleared,
+ * in any tab, so Back never shows transactions whose access ended while
+ * another page showed. For `PageStack`'s `discardWhen`.
+ */
+export function useDiscardedFinance(
+  userId: string,
+  organizationId: string | undefined,
+) {
+  return useCallback(
+    (discard: () => void) =>
+      organizationId === undefined
+        ? undefined
+        : balebase().financeCache.onCleared((cleared) => {
+            if (clears(cleared, { organizationId, userId })) discard();
+          }),
+    [organizationId, userId],
+  );
 }

@@ -12,6 +12,7 @@ import {
 import type { EmployeeRequirement } from "@balebase/validators/employeeForms";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { usePaidFeaturesEnabled } from "../organizations/PaidFeatures";
+import { BackLink } from "../routing/BackLink";
 import { AppButtonLink, AppLink } from "../shared/AppLink";
 import { formatCalendarDate, formatDate } from "../shared/labels";
 import {
@@ -71,7 +72,7 @@ function ManagedRequirement({
     useManagedRequirements();
   const requirement = requirements?.find(({ id }) => id === requirementId);
   const back = (
-    <BackLink memberId={requirement?.memberId} onNavigate={onNavigate} />
+    <BackToPeople memberId={requirement?.memberId} onNavigate={onNavigate} />
   );
   if (!requirements) {
     return (
@@ -282,7 +283,7 @@ function checkrStage(requirement: EmployeeRequirement) {
   return "Not available; tracked by hand";
 }
 
-function BackLink({
+function BackToPeople({
   memberId,
   onNavigate,
 }: {
@@ -291,15 +292,12 @@ function BackLink({
 }) {
   return (
     <div>
-      <AppButtonLink
+      <BackLink
         href={organizationPeoplePath(memberId ?? undefined)}
-        icon="arrowLeft"
         onNavigate={onNavigate}
-        size="sm"
-        variant="ghost"
       >
         {memberId ? "Back to member" : "All people"}
-      </AppButtonLink>
+      </BackLink>
     </div>
   );
 }

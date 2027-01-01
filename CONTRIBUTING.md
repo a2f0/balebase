@@ -172,7 +172,9 @@ it.
   services in `host.ts`.
 - Each feature has one folder, such as `forms/`, `finance/`, or
   `organizations/`, holding its screens, state, helpers, and tests.
-  `workspace/` holds the shell, routes, paths, and navigation guard, and
+  `workspace/` holds the shell, routes, paths, and navigation guard,
+  `routing/` the browser history, kept pages, and scroll positions
+  ([Moving between pages](docs/product.md#moving-between-pages)), and
   `shared/` the feature-neutral hooks and primitives that several features
   use. The entry points (`App.tsx`, `client.tsx`, and the exported `host.ts`
   and `balebase.ts`), `styles/`, and `testing/` stay at the root.

@@ -5,13 +5,8 @@ import type {
 } from "@balebase/validators/equipment";
 import type { Person } from "@balebase/validators/fields";
 import { equipmentLimits } from "@balebase/validators/rules";
-import {
-  type FormEvent,
-  type RefObject,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type RefObject, useState } from "react";
+import { useFocusOnOpen } from "../shared/useFocusOnOpen";
 import { AssigneeSelect } from "./EquipmentAssignee";
 import { equipmentTypeLabel } from "./equipmentLabels";
 
@@ -37,9 +32,7 @@ export function EquipmentForm({
     type: initial?.type ?? types[0] ?? "",
   });
   const [saving, setSaving] = useState(false);
-  const firstField = useRef<HTMLSelectElement>(null);
-  // The button that opened the form is gone; move focus into the form.
-  useEffect(() => firstField.current?.focus(), []);
+  const firstField = useFocusOnOpen<HTMLSelectElement>();
   const set = <Key extends keyof EquipmentInput>(
     key: Key,
     value: EquipmentInput[Key],

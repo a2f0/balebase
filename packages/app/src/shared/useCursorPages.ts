@@ -7,6 +7,7 @@ import {
   cursorPagesTransition,
   initialCursorPages,
 } from "./cursorPagesState";
+import { gone } from "./useLoad";
 
 /**
  * A cursor-paginated list for `InfiniteScroll`. The first page reloads when
@@ -14,7 +15,9 @@ import {
  * changes; later pages append. A new `fetchPage` is a different list, so it
  * clears the old one; a refresh (`refreshKey` or `reload`) keeps the loaded
  * items on screen until the first page replaces them, so the page does not
- * collapse and lose its scroll position. A page requested before the newest
+ * collapse and lose its scroll position. A page shown again (see `PageStack`)
+ * reads as many items as it had before replacing them, so Back returns to the
+ * same place. A page requested before the newest
  * first page is dropped when it arrives, and no page loads during a refresh.
  * `generation` changes with each first page; key `InfiniteScroll` on it so a
  * refreshed list forgets which cursor it already loaded. The states and
@@ -33,16 +36,22 @@ export function useCursorPages<T>(
   // Tags every request: only the one in flight can finish the list, so a
   // response for a replaced list or an unmounted page changes nothing.
   const requests = useRef(0);
-  const shown = useRef<typeof fetchPage>(undefined);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey and reloads restart the list without changing how a page is fetched.
+  const shown = useRef<[typeof fetchPage, unknown, number]>(undefined);
+  const list = useRef(state.list);
+  list.current = state.list;
   useEffect(() => {
     const request = ++requests.current;
-    const clear = shown.current !== fetchPage;
-    shown.current = fetchPage;
+    const clear = shown.current?.[0] !== fetchPage;
+    const returning =
+      !clear &&
+      shown.current?.[1] === refreshKey &&
+      shown.current?.[2] === reloads;
+    shown.current = [fetchPage, refreshKey, reloads];
     dispatch({ type: "refresh", request, clear });
     // A cleaned-up effect (unmount, Strict Mode's remount) reports nothing.
     let active = true;
-    fetchPage().then(
+    const wanted = returning ? (list.current?.items.length ?? 0) : 0;
+    fetchThrough(fetchPage, wanted, () => active).then(
       (page) => {
         if (active) dispatch({ type: "firstPage", request, page });
       },
@@ -52,6 +61,7 @@ export function useCursorPages<T>(
           type: "failed",
           request,
           error: errorMessage(cause, fallback),
+          gone: gone(cause),
         });
       },
     );
@@ -73,6 +83,7 @@ export function useCursorPages<T>(
         type: "failed",
         request,
         error: errorMessage(cause, fallback),
+        gone: gone(cause),
       });
     }
     return true;
@@ -89,4 +100,18 @@ export function useCursorPages<T>(
     refreshing: state.status === "refreshing",
     reload,
   };
+}
+
+/** The first page, and the ones after it until `wanted` items are read. */
+async function fetchThrough<T>(
+  fetchPage: (cursor?: string) => Promise<CursorPage<T>>,
+  wanted: number,
+  active: () => boolean,
+) {
+  let list = await fetchPage();
+  while (list.nextCursor && list.items.length < wanted && active()) {
+    const { items, nextCursor } = await fetchPage(list.nextCursor);
+    list = { items: [...list.items, ...items], nextCursor };
+  }
+  return list;
 }

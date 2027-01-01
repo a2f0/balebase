@@ -20,6 +20,8 @@ import { type ReactNode, useCallback, useRef, useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
 import { LinkedEmailList } from "../inbox/LinkedEmailList";
+import { BackLink } from "../routing/BackLink";
+import { useReturn } from "../routing/PageRoute";
 import { countLabel } from "../shared/labels";
 import { useAction } from "../shared/useAction";
 import { useLoad } from "../shared/useLoad";
@@ -70,14 +72,9 @@ function LibraryFileHistory({
     <Page>
       <PageHeader
         back={
-          <Button
-            icon="arrowLeft"
-            onClick={() => onNavigate(libraryPath())}
-            size="sm"
-            variant="ghost"
-          >
+          <BackLink href={libraryPath()} onNavigate={onNavigate}>
             Library
-          </Button>
+          </BackLink>
         }
         description="Who uploaded, moved, or deleted this file, newest first. The history is kept after the file is deleted."
         eyebrow="File"
@@ -105,6 +102,7 @@ function LibraryBrowser({
   const error = actions.error ?? data.error;
   const unavailable = Boolean(folderId && data.error && !data.detail);
   const sections = useFolderSections(folderId);
+  const goBack = useReturn(onNavigate);
 
   return (
     <Page>
@@ -158,10 +156,7 @@ function LibraryBrowser({
                 <Button icon="refresh" onClick={() => void data.refresh()}>
                   Try again
                 </Button>
-                <Button
-                  icon="arrowLeft"
-                  onClick={() => onNavigate(libraryPath())}
-                >
+                <Button icon="arrowLeft" onClick={() => goBack(libraryPath())}>
                   Back to the library
                 </Button>
               </>
@@ -220,6 +215,7 @@ function useLibraryActions(
 ) {
   const action = useAction("Could not update the library.");
   const [folderForm, setFolderForm] = useState<FolderForm>();
+  const goBack = useReturn(onNavigate);
 
   // Opening another folder closes a create or rename form left open.
   const openedFolder = useRef(folderId);
@@ -241,7 +237,7 @@ function useLibraryActions(
       if (!(await confirmFolderDeletion(detail.folder))) return;
       await action.run(async () => {
         await balebase().api.libraryFolders.delete(detail.folder.id);
-        onNavigate(libraryPath());
+        goBack(libraryPath());
       });
     },
     error: action.error,
@@ -360,14 +356,9 @@ function LibraryHeader({
         )
       }
       back={
-        <Button
-          icon="arrowLeft"
-          onClick={() => onNavigate(libraryPath())}
-          size="sm"
-          variant="ghost"
-        >
+        <BackLink href={libraryPath()} onNavigate={onNavigate}>
           Library
-        </Button>
+        </BackLink>
       }
       eyebrow="Folder"
       tabs={tabs}

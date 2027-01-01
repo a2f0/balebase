@@ -7,7 +7,7 @@
  * | `refreshing`  | `firstPage` | `idle` with the page as a new generation   |
  * | `idle`        | `loadMore`  | `loadingMore`, when the list has a cursor  |
  * | `loadingMore` | `nextPage`  | `idle` with the page appended              |
- * | `refreshing`, `loadingMore` | `failed` | `idle` with the error, list kept |
+ * | `refreshing`, `loadingMore` | `failed` | `idle` with the error, list kept unless `gone` |
  *
  * Each request carries its own tag. A page or failure finishes only the
  * request in flight, so a page from a replaced first page, or a later page
@@ -35,7 +35,8 @@ export type CursorPagesEvent<T> =
   | { type: "firstPage"; request: number; page: CursorPage<T> }
   | { type: "loadMore"; request: number }
   | { type: "nextPage"; request: number; page: CursorPage<T> }
-  | { type: "failed"; request: number; error: string };
+  /** `gone`: the server now refuses the list, so what it showed goes too. */
+  | { type: "failed"; request: number; error: string; gone: boolean };
 
 export const initialCursorPages = { status: "idle", list: undefined } as const;
 
@@ -74,7 +75,11 @@ export function cursorPagesTransition<T>(
         : state;
     case "failed":
       return state.status !== "idle" && state.request === event.request
-        ? { status: "idle", list: state.list, error: event.error }
+        ? {
+            status: "idle",
+            list: event.gone ? undefined : state.list,
+            error: event.error,
+          }
         : state;
     default:
       return unhandled(event);

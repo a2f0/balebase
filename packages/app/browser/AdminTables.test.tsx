@@ -35,25 +35,25 @@ it("keeps root admin tables and their row menus on screen without sideways scrol
   try {
     browser = await launch(chromeLaunchOptions());
     for (const table of ["users", "organizations"]) {
+      const page = await browser.newPage();
+      await page.setContent(
+        `<!doctype html><html><head><style>${css}</style></head><body><div id="root"></div></body></html>`,
+      );
+      await page.evaluate(
+        async (code, name) => {
+          const url = URL.createObjectURL(
+            new Blob([code], { type: "text/javascript" }),
+          );
+          const { mount } = await import(url);
+          URL.revokeObjectURL(url);
+          mount(document.getElementById("root"), name);
+        },
+        source,
+        table,
+      );
+      await page.waitForSelector("tbody tr:nth-child(4)");
       for (const { stacked, width } of widths) {
-        const page = await browser.newPage();
         await page.setViewport({ width, height: 900 });
-        await page.setContent(
-          `<!doctype html><html><head><style>${css}</style></head><body><div id="root"></div></body></html>`,
-        );
-        await page.evaluate(
-          async (code, name) => {
-            const url = URL.createObjectURL(
-              new Blob([code], { type: "text/javascript" }),
-            );
-            const { mount } = await import(url);
-            URL.revokeObjectURL(url);
-            mount(document.getElementById("root"), name);
-          },
-          source,
-          table,
-        );
-        await page.waitForSelector("tbody tr:nth-child(4)");
         const layout = await page.evaluate(() => {
           const wrap = document.querySelector<HTMLElement>(".tableWrap");
           const header = document.querySelector("thead");
@@ -107,10 +107,12 @@ it("keeps root admin tables and their row menus on screen without sideways scrol
         expect(items[0]).toBe(
           table === "users" ? "Cancel deletion" : "Restore",
         );
-        await page.close();
+        await page.keyboard.press("Escape");
+        await page.waitForSelector('[role="menu"]', { hidden: true });
       }
+      await page.close();
     }
   } finally {
     await closeChrome(browser);
   }
-});
+}, 30_000);

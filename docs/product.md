@@ -40,6 +40,28 @@ and the native Capacitor shell do not collect clicks. Browser tests intercept
 CT requests locally, including tests that deliberately emulate a normal
 browser to check DNT, GPC, origin guards, and the absence of workspace routes.
 
+## Moving between pages
+
+Every section moves the same way. Opening a record from a list adds a browser
+history entry, and Back (or Forward) returns to the list as it was left: its
+filters, the rows it had loaded, and its scroll position. The list stays mounted
+but hidden while the record shows, and refreshes when it returns. The link at
+the top of a record, such as **Transactions** or **Issues**, goes back to that
+same list when the record was opened from it; opened another way, as in a new
+tab, it opens the list. A link in the sidebar always opens a page afresh. Filters
+refine the page on screen, so they add no entry of their own: Back leaves the
+list rather than undoing its filters one by one.
+
+Records open afresh, at the scroll position they were left at once they have
+loaded. Reloading keeps the scroll position too. Hidden lists are dropped when
+the person's access changes, when unsaved work on them is discarded, or when a
+newer link replaces the history they belong to; the eight most recent are kept.
+
+The parts are in `packages/app/src/routing`: `workspaceHistory.ts` moves between
+history entries, `PageStack.tsx` keeps the lists, and `scrollMemory.ts` the
+scroll positions. A section says which of its pages are lists in
+`workspaceRoutes.tsx`, and a record's page uses `BackLink` and `useReturn`.
+
 ## Authentication
 
 The API uses Better Auth with D1-backed email/password accounts and cookie
@@ -1200,12 +1222,11 @@ positive. Totals use every matching transaction, not just the visible rows.
 Mixed-currency payees have no numeric total and stay last in either direction;
 other totals are compared numerically without currency conversion.
 
-Browser Back (or Forward) from a transaction, account, or connection page
-returns to Finance as it was left: the same view, search, sorts, filters, rows
-shown, and scroll position. Finance stays loaded but hidden while the record
-shows and catches up once it returns. **All transactions** and other links to
-Finance open it afresh, and so does Back once the saved transactions were
-cleared in the meantime (access ended or a sign-out, in any tab).
+Back from a transaction, account, or connection page returns to Finance as it
+was left ([Moving between pages](#moving-between-pages)): the same view, search,
+sorts, filters, rows shown, and scroll position. A hidden Finance is dropped once
+the saved transactions are cleared (access ended or a sign-out, in any tab), so
+Back then opens it afresh.
 
 The overview keeps every one of the organization's transactions on the device
 (IndexedDB, per person and organization) and catches up on each visit, after a

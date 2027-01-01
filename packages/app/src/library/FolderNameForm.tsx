@@ -1,6 +1,7 @@
 import { Button, Card, Field } from "@balebase/ui/react";
 import { libraryFolderNameMaxLength } from "@balebase/validators/rules";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
+import { useFocusOnOpen } from "../shared/useFocusOnOpen";
 
 export type FolderForm = "create" | "rename";
 
@@ -18,9 +19,8 @@ export function FolderNameForm({
   onSave: (name: string) => Promise<void>;
 }) {
   const [name, setName] = useState(initialName);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useFocusOnOpen<HTMLInputElement>({ select: true });
   const trimmed = name.trim();
-  useEffect(() => input.current?.select(), []);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void onSave(trimmed);

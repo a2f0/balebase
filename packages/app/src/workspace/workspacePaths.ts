@@ -170,6 +170,11 @@ export function transactionIssuePath(id: string) {
   return `/issues/new/transactions/${encodeURIComponent(id)}`;
 }
 
+/** Finance's overview, and the start of every path in Finance. */
+export const financePath = "/finance";
+
+export const financeConnectionsPath = `${financePath}/connections`;
+
 export type FinancePage =
   "categories" | "connections" | "overview" | "reports" | "rules";
 
@@ -178,18 +183,18 @@ export const financePages: {
   page: FinancePage;
   path: string;
 }[] = [
-  { label: "Overview", page: "overview", path: "/finance" },
+  { label: "Overview", page: "overview", path: financePath },
   { label: "Reports", page: "reports", path: "/finance/reports" },
   { label: "Categories", page: "categories", path: "/finance/categories" },
   { label: "Rules", page: "rules", path: "/finance/rules" },
-  { label: "Connections", page: "connections", path: "/finance/connections" },
+  { label: "Connections", page: "connections", path: financeConnectionsPath },
 ];
 
 /** Expense category paths and unknown finance subpaths show the overview. */
 export function financePageFor(pathname: string): FinancePage {
   if (reportCategoryFiltersFor(pathname)) return "reports";
   return (
-    financePages.find(({ path }) => path !== "/finance" && path === pathname)
+    financePages.find(({ path }) => path !== financePath && path === pathname)
       ?.page ?? "overview"
   );
 }
@@ -206,7 +211,7 @@ export type ExpenseCategoryFilters = Pick<
 
 /** The overview path that bookmarks a category or the uncategorized bucket. */
 export function financeOverviewPath(filters: ExpenseCategoryFilters) {
-  return categoryPath(expenseCategoryPrefix, filters) ?? "/finance";
+  return categoryPath(expenseCategoryPrefix, filters) ?? financePath;
 }
 
 /** The category filters an overview path selects; plain /finance selects none. */
@@ -275,6 +280,36 @@ export function financeTransactionPath(id: string) {
   return `/finance/transactions/${encodeURIComponent(id)}`;
 }
 
+const financeRecordPrefixes = {
+  account: `${financePath}/accounts`,
+  connection: financeConnectionsPath,
+  transaction: `${financePath}/transactions`,
+};
+
+type FinanceRecordType = keyof typeof financeRecordPrefixes;
+
+/** The Finance record a path opens, if it opens one. */
+export function financeRecordForPath(
+  pathname: string,
+): { id: string; type: FinanceRecordType } | undefined {
+  for (const type of Object.keys(
+    financeRecordPrefixes,
+  ) as FinanceRecordType[]) {
+    const id = recordIdForPath(pathname, financeRecordPrefixes[type]);
+    if (id) return { id, type };
+  }
+  return undefined;
+}
+
+/** Whether a path shows Finance's overview, whatever its filters. */
+export function isFinanceOverview(pathname: string) {
+  return (
+    isWithin(pathname, financePath) &&
+    !financeRecordForPath(pathname) &&
+    financePageFor(pathname) === "overview"
+  );
+}
+
 export const billingPath = "/organization/billing";
 
 /** Groups and the access they grant. */
@@ -309,6 +344,15 @@ export function organizationRequirementPath(requirementId: string) {
 
 export function organizationRequirementIdForPath(pathname: string) {
   return recordIdForPath(pathname, "/organization/requests");
+}
+
+/** Whether a path opens one member, group, or request in settings. */
+export function isOrganizationRecord(pathname: string) {
+  return Boolean(
+    organizationMemberIdForPath(pathname) ||
+      organizationGroupIdForPath(pathname) ||
+      organizationRequirementIdForPath(pathname),
+  );
 }
 
 type OrganizationSettingsPage =

@@ -26,6 +26,8 @@ import {
 import { type FormEvent, useCallback, useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
+import { BackLink } from "../routing/BackLink";
+import { useReturn } from "../routing/PageRoute";
 import { AppButtonLink, AppLink } from "../shared/AppLink";
 import { countLabel } from "../shared/labels";
 import { useAction } from "../shared/useAction";
@@ -326,15 +328,9 @@ function BackToGroups({
 }) {
   return (
     <div>
-      <AppButtonLink
-        href={organizationGroupPath()}
-        icon="arrowLeft"
-        onNavigate={onNavigate}
-        size="sm"
-        variant="ghost"
-      >
+      <BackLink href={organizationGroupPath()} onNavigate={onNavigate}>
         All groups
-      </AppButtonLink>
+      </BackLink>
     </div>
   );
 }
@@ -504,11 +500,12 @@ function useGroupEditor(
       "Group updated.",
     );
   };
+  const goBack = useReturn(onNavigate);
   const remove = async () => {
     if (!(await confirmGroupDeletion(group.name))) return;
     await perform("delete", async () => {
       await balebase().api.organizationGroups.delete(group.id);
-      onNavigate(organizationGroupPath());
+      goBack(organizationGroupPath());
       await onChanged();
     });
   };

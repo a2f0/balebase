@@ -16,6 +16,7 @@ import {
 import type { FinanceAccountDetail } from "@balebase/validators/finance";
 import { useCallback } from "react";
 import { balebase } from "../balebase";
+import { BackLink } from "../routing/BackLink";
 import { AppLink } from "../shared/AppLink";
 import {
   formatCalendarDate,
@@ -24,7 +25,9 @@ import {
 } from "../shared/labels";
 import {
   financeConnectionPath,
+  financePath,
   financeTransactionPath,
+  isFinanceOverview,
 } from "../workspace/workspacePaths";
 import { connectionTone } from "./FinanceAccounts";
 import { FinanceSourceFields, type SourceField } from "./FinanceSourceFields";
@@ -61,6 +64,15 @@ export function FinanceAccountPage({
               View connection
             </Button>
           )
+        }
+        back={
+          <BackLink
+            href={financePath}
+            isList={isFinanceOverview}
+            onNavigate={onNavigate}
+          >
+            Finance
+          </BackLink>
         }
         eyebrow="Finance account"
         tabs={data && sections.tabs}

@@ -24,7 +24,7 @@ import { RequirementSections } from "../employeeForms/OrganizationRequirementPag
 import { requirementBadge } from "../employeeForms/requirementStatus";
 import { useManagedRequirements } from "../employeeForms/useManagedRequirements";
 import { usePaidFeaturesEnabled } from "../organizations/PaidFeatures";
-import { AppButtonLink } from "../shared/AppLink";
+import { BackLink } from "../routing/BackLink";
 import { ListRow } from "../shared/ListRow";
 import { countLabel, formatCalendarDate } from "../shared/labels";
 import { useLoad } from "../shared/useLoad";
@@ -121,8 +121,10 @@ function BackgroundCheckList({
                 );
                 created = ids[0];
               }, "Background check added.");
-              if (created && tag === requestTag.current)
-                onNavigate(backgroundCheckPath(created));
+              if (!created || tag !== requestTag.current) return;
+              // Back then shows the list with the check in it.
+              setRequesting(false);
+              onNavigate(backgroundCheckPath(created));
             }}
           />
         )}
@@ -338,15 +340,9 @@ function BackgroundCheckPage({
     <Page>
       <PageHeader
         back={
-          <AppButtonLink
-            href={backgroundCheckPath()}
-            icon="arrowLeft"
-            onNavigate={onNavigate}
-            size="sm"
-            variant="ghost"
-          >
+          <BackLink href={backgroundCheckPath()} onNavigate={onNavigate}>
             Background checks
-          </AppButtonLink>
+          </BackLink>
         }
         description={check && (check.targetName ?? check.targetEmail)}
         eyebrow="Records"

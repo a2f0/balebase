@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test";
 import { DialogHost } from "@balebase/ui/react";
 import type { FormDetail } from "@balebase/validators/forms";
 import { act } from "react";
+import { PageRouteProvider } from "../routing/PageRoute";
 import { installDom } from "../testing/dom";
+import { visits } from "../testing/visits";
 import { FormRunPage } from "./FormRunPage";
 
 const { button, click, mount, respond, settle } = installDom({
@@ -225,8 +227,42 @@ describe("discarding a form, mounted", () => {
     expect(readOnly?.hasAttribute("disabled")).toBe(true);
     expect(pass && readOnly?.contains(pass)).toBe(true);
 
-    await click("Forms");
+    await click(container.querySelector(".runBack"));
     expect(navigated).toEqual(["/forms?view=deleted"]);
+  });
+});
+
+describe("leaving a discarded form, mounted", () => {
+  it("steps back to the list of forms it was opened from", async () => {
+    const discarded = detail(2, "pass");
+    discarded.form.deletedAt = "2026-10-14T12:00:00.000Z";
+    respond((url) =>
+      url.href.endsWith("/activity")
+        ? Response.json({ events: [], nextCursor: null })
+        : Response.json(discarded),
+    );
+    const navigated: string[] = [];
+    const navigate = (path: string) => void navigated.push(path);
+    const stepped: boolean[] = [];
+    ({ container } = await mount(
+      <PageRouteProvider
+        value={{
+          isShown: () => true,
+          navigate,
+          route: visits("/forms/run-1").opened,
+          stepBack: (accepts) => {
+            stepped.push(accepts("/forms"), accepts("/projects/project-1"));
+            return true;
+          },
+        }}
+      >
+        <FormRunPage id="run-1" onNavigate={navigate} />
+      </PageRouteProvider>,
+    ));
+    await settle();
+    await click(container.querySelector(".runBack"));
+    expect(stepped).toEqual([true, false]);
+    expect(navigated).toEqual([]);
   });
 });
 

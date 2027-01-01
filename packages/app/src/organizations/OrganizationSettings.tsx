@@ -46,6 +46,7 @@ export function OrganizationSettings({
   activeOrganizationId,
   memberRole,
   onAccessChanged,
+  onDeleted,
   onNavigate,
   onWorkspaceChanged,
   organizations,
@@ -56,6 +57,8 @@ export function OrganizationSettings({
   activeOrganizationId: string | undefined;
   memberRole: string | undefined;
   onAccessChanged: () => Promise<void>;
+  /** The active organization is deleted: shows what the person has left. */
+  onDeleted: () => Promise<void>;
   onNavigate: (pathname: string) => void;
   onWorkspaceChanged: () => Promise<void>;
   organizations: WorkspaceOrganization[];
@@ -95,6 +98,7 @@ export function OrganizationSettings({
           memberId={organizationMemberIdForPath(pathname)}
           memberRole={memberRole}
           onAccessChanged={onAccessChanged}
+          onDeleted={onDeleted}
           onNavigate={onNavigate}
           onWorkspaceChanged={onWorkspaceChanged}
           organization={organization}
@@ -115,6 +119,7 @@ function OrganizationSettingsPageContent({
   memberId,
   memberRole,
   onAccessChanged,
+  onDeleted,
   onNavigate,
   onWorkspaceChanged,
   organization,
@@ -129,6 +134,7 @@ function OrganizationSettingsPageContent({
   memberId: string | undefined;
   memberRole: string | undefined;
   onAccessChanged: () => Promise<void>;
+  onDeleted: () => Promise<void>;
   onNavigate: (pathname: string) => void;
   onWorkspaceChanged: () => Promise<void>;
   organization: WorkspaceOrganization | undefined;
@@ -196,8 +202,8 @@ function OrganizationSettingsPageContent({
       accessError={accessError}
       memberRole={memberRole}
       onAccessChanged={onAccessChanged}
+      onDeleted={onDeleted}
       onWorkspaceChanged={onWorkspaceChanged}
-      onNavigate={onNavigate}
       organization={organization}
       organizations={organizations}
       ownerCount={ownerCount}
@@ -254,8 +260,8 @@ function OrganizationGeneral({
   accessError,
   memberRole,
   onAccessChanged,
+  onDeleted,
   onWorkspaceChanged,
-  onNavigate,
   organization,
   organizations,
   ownerCount,
@@ -263,8 +269,8 @@ function OrganizationGeneral({
   accessError: string | undefined;
   memberRole: string | undefined;
   onAccessChanged: () => Promise<void>;
+  onDeleted: () => Promise<void>;
   onWorkspaceChanged: () => Promise<void>;
-  onNavigate: (pathname: string) => void;
   organization: WorkspaceOrganization;
   organizations: WorkspaceOrganization[];
   ownerCount: number;
@@ -285,7 +291,7 @@ function OrganizationGeneral({
     organization,
     canLeave,
     onWorkspaceChanged,
-    onNavigate,
+    onDeleted,
   );
 
   return (
@@ -332,7 +338,7 @@ function useOrganizationGeneralActions(
   organization: WorkspaceOrganization,
   canLeave: boolean,
   onWorkspaceChanged: () => Promise<void>,
-  onNavigate: (pathname: string) => void,
+  onDeleted: () => Promise<void>,
 ) {
   // Follows the saved name until the person edits it.
   const [draft, setDraft] = useState<string>();
@@ -386,8 +392,7 @@ function useOrganizationGeneralActions(
     await perform("delete", async () => {
       if (!(await canLeaveWorkspace())) return;
       await balebase().api.organizationSettings.deleteCurrent();
-      await onWorkspaceChanged();
-      onNavigate("/");
+      await onDeleted();
     });
   };
   return {

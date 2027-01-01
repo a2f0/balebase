@@ -12,6 +12,7 @@ import {
 } from "@balebase/ui/react";
 import type { JobDefinition } from "@balebase/validators/adminJobs";
 import { useState } from "react";
+import { BackLink } from "../routing/BackLink";
 import { formatDateTime } from "../shared/labels";
 import { adminJobPath } from "../workspace/workspacePaths";
 import { AdminIdentity } from "./AdminIdentity";
@@ -77,14 +78,9 @@ export function AdminJobDetail({
           )
         }
         back={
-          <Button
-            icon="arrowLeft"
-            onClick={() => onNavigate(adminJobPath())}
-            size="sm"
-            variant="ghost"
-          >
+          <BackLink href={adminJobPath()} onNavigate={onNavigate}>
             Jobs
-          </Button>
+          </BackLink>
         }
         description={job?.description}
         eyebrow="Root Admin"

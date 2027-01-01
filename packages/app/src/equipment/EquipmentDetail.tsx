@@ -21,6 +21,8 @@ import { type ReactNode, useCallback, useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
 import { LinkedEmailList } from "../inbox/LinkedEmailList";
+import { BackLink } from "../routing/BackLink";
+import { useReturn } from "../routing/PageRoute";
 import { countLabel, formatCalendarDate } from "../shared/labels";
 import { useAction } from "../shared/useAction";
 import { useLoad } from "../shared/useLoad";
@@ -51,11 +53,12 @@ function useEquipmentDetail(
       setData((current) => (current ? { ...current, equipment } : current));
     }, message);
 
+  const goBack = useReturn(onNavigate);
   async function remove(item: EquipmentItem) {
     if (!(await confirmEquipmentDeletion(item))) return;
     await action.run(async () => {
       await balebase().api.equipment.delete(id);
-      onNavigate(equipmentPath());
+      goBack(equipmentPath());
     });
   }
 
@@ -107,7 +110,7 @@ export function EquipmentDetailPage({
         busy={busy}
         canEdit={Boolean(detail?.canManage && item && !editing)}
         item={item}
-        onBack={() => onNavigate(equipmentPath())}
+        onNavigate={onNavigate}
         onDelete={() => item && void remove(item)}
         onEdit={() => {
           sections.select("details");
@@ -184,7 +187,7 @@ function EquipmentDetailHeader({
   busy,
   canEdit,
   item,
-  onBack,
+  onNavigate,
   onDelete,
   onEdit,
   tabs,
@@ -193,7 +196,7 @@ function EquipmentDetailHeader({
   busy: boolean;
   canEdit: boolean;
   item: EquipmentItem | undefined;
-  onBack: () => void;
+  onNavigate: (path: string) => void;
   onDelete: () => void;
   onEdit: () => void;
   tabs: ReactNode;
@@ -222,9 +225,9 @@ function EquipmentDetailHeader({
         )
       }
       back={
-        <Button icon="arrowLeft" onClick={onBack} size="sm" variant="ghost">
+        <BackLink href={equipmentPath()} onNavigate={onNavigate}>
           Equipment
-        </Button>
+        </BackLink>
       }
       eyebrow={item ? equipmentTypeLabel(item.type) : "Equipment"}
       tabs={tabs}

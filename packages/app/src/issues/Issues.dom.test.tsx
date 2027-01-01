@@ -8,6 +8,7 @@ import { Issues } from "./Issues";
 
 const {
   click,
+  link,
   mount,
   respond,
   window: dom,
@@ -222,7 +223,7 @@ describe("workspace issues, mounted", () => {
     expect(
       container.querySelector(".pageHeader .badgeWarning")?.textContent,
     ).toBe("Open");
-    await click("Issues");
+    await click(link("Issues"));
     expect(paths).toEqual(["/issues"]);
     paths.length = 0;
     await click("Open transaction");

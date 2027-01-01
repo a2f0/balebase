@@ -9,9 +9,7 @@ import {
 it("guarded Back, Forward, and links ask first and keep history entries", async () => {
   const bundle = await Bun.build({
     entrypoints: [
-      fileURLToPath(
-        new URL("../src/workspace/navigationGuard.ts", import.meta.url),
-      ),
+      fileURLToPath(new URL("./navigationFixture.ts", import.meta.url)),
     ],
     target: "browser",
   });
@@ -45,8 +43,8 @@ it("guarded Back, Forward, and links ask first and keep history entries", async 
       URL.revokeObjectURL(url);
       const controller = createWorkspaceNavigation(
         window,
-        (pathname: string) => {
-          document.body.textContent = pathname;
+        (route: { pathname: string }) => {
+          document.body.textContent = route.pathname;
         },
       );
       let removeGuard: (() => void) | undefined;

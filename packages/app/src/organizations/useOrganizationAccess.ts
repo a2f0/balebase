@@ -108,6 +108,12 @@ export function useOrganizationAccess(
     isPending: Boolean(userId && organizationId && !current),
     /** Whether `can` reflects the server's answer, not a failure to read it. */
     confirmed: current?.confirmed ?? false,
+    /** What the person may see, by value: it changes when that does. */
+    granted: JSON.stringify([
+      current?.memberRole,
+      current?.paidFeaturesEnabled,
+      current?.capabilities,
+    ]),
     loadError,
     memberRole: current?.memberRole || undefined,
     ownerCount: current?.ownerCount ?? 0,

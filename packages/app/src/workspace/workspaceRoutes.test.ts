@@ -1,13 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { MyDocuments } from "../employeeForms/MyDocuments";
+import { Finance } from "../finance/Finance";
 import { FinanceAccountPage } from "../finance/FinanceAccountPage";
 import { FinanceConnectionPage } from "../finance/FinanceConnectionPage";
-import { FinanceSection } from "../finance/FinanceSection";
 import { FinanceTransactionPage } from "../finance/FinanceTransactionPage";
 import { Forms } from "../forms/Forms";
 import { Issues } from "../issues/Issues";
-import { workspaceRoute } from "./workspaceRoutes";
+import { workspacePage, workspaceRoute } from "./workspaceRoutes";
 
 type RouteContext = Parameters<ReturnType<typeof workspaceRoute>["render"]>[0];
 
@@ -46,20 +46,8 @@ function element(pathname: string) {
   return asElement(rendered(pathname), pathname);
 }
 
-/** The Finance section a path shows, with the record page it names. */
-function finance(pathname: string) {
-  const node = element(pathname) as ReactElement<
-    PageProps & { record: ReactNode }
-  >;
-  expect(node.type).toBe(FinanceSection);
-  expect(node.props.pathname).toBe(pathname);
-  // Saved transactions belong to this person in the active organization.
-  expect(node.props.scope).toEqual({
-    organizationId: "org-2",
-    userId: "user-1",
-  });
-  return node.props.record;
-}
+/** Saved transactions belong to this person in the active organization. */
+const scope = { organizationId: "org-2", userId: "user-1" };
 
 describe("workspace routes", () => {
   it("marks the sidebar entry for each section and the pages beneath it", () => {
@@ -116,14 +104,11 @@ describe("workspace routes", () => {
       ["/finance/transactions/t-1/", FinanceTransactionPage, "t-1"],
     ] as const;
     for (const [pathname, page, id] of pages) {
-      const node = asElement(finance(pathname), pathname);
+      const node = element(pathname);
       expect(node.type).toBe(page);
       expect(node.props.id).toBe(id);
       expect(node.props.onNavigate).toBe(navigate);
-      expect(node.props.scope).toEqual({
-        organizationId: "org-2",
-        userId: "user-1",
-      });
+      expect(node.props.scope).toEqual(scope);
       // Keyed so each record starts from its own state.
       expect(node.key).toBe(pathname);
     }
@@ -136,8 +121,41 @@ describe("workspace routes", () => {
       "/finance/accounts",
       "/finance/accounts/a/b",
     ]) {
-      expect(finance(pathname)).toBeUndefined();
+      const node = element(pathname);
+      expect(node.type).toBe(Finance);
+      expect(node.props.pathname).toBe(pathname);
+      expect(node.props.scope).toEqual(scope);
     }
+  });
+
+  it("keeps each section's lists for Back, and opens records afresh", () => {
+    const pages: [string, boolean, string?][] = [
+      ["/", true],
+      ["/library/folders/folder-1", true],
+      ["/library/files/file-1", false],
+      ["/issues", true],
+      ["/issues/issue-1", false],
+      ["/issues/new", false],
+      ["/contracts/templates", true],
+      ["/contracts/templates/template-1", false],
+      ["/finance", true],
+      ["/finance/reports", true, "/finance"],
+      ["/finance/expenses/category/travel", true, "/finance"],
+      ["/finance/transactions/t-1", false],
+      ["/organization", false],
+      ["/organization/people", true, "/organization"],
+      ["/organization/people/member-1", false],
+      ["/account/security", false, "/account"],
+      ["/root/users", true],
+      ["/root/users/user-1", false],
+    ];
+    for (const [pathname, kept, name = pathname] of pages)
+      expect([pathname, workspacePage(pathname)]).toEqual([
+        pathname,
+        { kept, name },
+      ]);
+    // The same page, with or without a slash at the end.
+    expect(workspacePage("/issues/")).toEqual(workspacePage("/issues"));
   });
 
   it("passes the path and shell context to the page it renders", () => {

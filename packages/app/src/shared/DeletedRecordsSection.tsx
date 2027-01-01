@@ -55,16 +55,21 @@ export function DeletedRecordsSection<T extends DeletedRecord>({
 }: DeletedRecordsSectionProps<T>) {
   const loaded = useLoad(load, loadError);
   const { reload } = loaded;
+  const counted = useRef(deletions);
   useEffect(() => {
-    if (deletions) void reload();
+    if (counted.current === deletions) return;
+    counted.current = deletions;
+    void reload();
   }, [deletions, reload]);
   const [restoreState, dispatch] = useReducer(
     restoreTransition,
     initialRestore,
   );
   const requests = useRef(0);
-  // Entering `restored` opens the record. An unmounted section runs no
-  // effects, so a restore that finishes after the person left stays put.
+  // A restore that finishes after the person left opens nothing, even once
+  // the list is shown again (see `PageStack`).
+  useEffect(() => () => dispatch({ type: "left" }), []);
+  // Entering `restored` opens the record.
   useEffect(() => {
     if (restoreState.status === "restored")
       onNavigate(pathFor(restoreState.id));

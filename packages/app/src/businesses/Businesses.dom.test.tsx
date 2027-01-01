@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { DialogHost } from "@balebase/ui/react";
 import type { Business } from "@balebase/validators/businesses";
-import { act } from "react";
+import { Activity, act } from "react";
 import { installDom } from "../testing/dom";
 import { Businesses } from "./Businesses";
 
@@ -113,6 +113,53 @@ function page(container: HTMLElement) {
     text: () => container.textContent ?? "",
   };
 }
+
+describe("returning to the list, mounted", () => {
+  const list = (mode: "hidden" | "visible") => (
+    <Activity mode={mode}>
+      <Businesses onNavigate={() => {}} pathname="/businesses" />
+    </Activity>
+  );
+
+  it("shows what changed meanwhile, not a load from before it", async () => {
+    const loads = [
+      Promise.withResolvers<Response>(),
+      Promise.withResolvers<Response>(),
+    ];
+    let started = 0;
+    respond(() => loads[started++]?.promise ?? Promise.reject(new Error()));
+    const listing = (name: string) =>
+      Response.json({ businesses: [business("b1", name)], canManage: true });
+    const view = await mount(list("visible"));
+    await view.render(list("hidden"));
+    await view.render(list("visible"));
+    await act(async () => loads[1]?.resolve(listing("Renamed LLC")));
+    await act(async () => loads[0]?.resolve(listing("Acme, Inc.")));
+    await settle();
+    expect(page(view.container).row()?.textContent).toContain("Renamed LLC");
+  });
+
+  it("drops the list once the server refuses it", async () => {
+    let refused = false;
+    respond(() =>
+      refused
+        ? Response.json({ error: "No access." }, { status: 403 })
+        : Response.json({
+            businesses: [business("b1", "Acme, Inc.")],
+            canManage: true,
+          }),
+    );
+    const view = await mount(list("visible"));
+    await settle();
+    expect(page(view.container).rows()).toBe(1);
+    refused = true;
+    await view.render(list("hidden"));
+    await view.render(list("visible"));
+    await settle();
+    expect(page(view.container).rows()).toBe(0);
+    expect(view.container.textContent).toContain("No access.");
+  });
+});
 
 describe("adding a business, mounted", () => {
   it("opens the form on arrival for the first business without moving focus", async () => {

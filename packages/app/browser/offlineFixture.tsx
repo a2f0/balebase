@@ -2,14 +2,13 @@ import { answerBase, offlineAnswers } from "@balebase/client-sdk";
 import { OfflineStore } from "@balebase/client-sdk/testing";
 import { DialogHost } from "@balebase/ui/react";
 import type { FormTemplate } from "@balebase/validators/forms";
-import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { balebase } from "../src/balebase";
 import { DeviceContext } from "../src/offline/offlineContext";
 import { useOfflineWorkspace } from "../src/offline/useOfflineWorkspace";
 import { DeviceProjects } from "../src/projects/DeviceProjects";
+import { useWorkspaceNavigation } from "../src/routing/workspaceHistory";
 import { apiUrl } from "../src/shared/config";
-import { useWorkspaceNavigation } from "../src/workspace/navigationGuard";
 
 const user = {
   id: "user-1",
@@ -67,8 +66,8 @@ const template: FormTemplate = {
 /** The device's projects, as the App shows them, without the rest of the App. */
 function App() {
   const device = useOfflineWorkspace();
-  const [path, setPath] = useState(location.pathname);
-  const navigate = useWorkspaceNavigation(setPath);
+  const { navigate, route } = useWorkspaceNavigation(() => undefined);
+  const path = route.pathname;
   if (path.startsWith("/issues/")) return <p>Synced issue</p>;
   if (path.startsWith("/forms/runs/")) return <p>Synced form</p>;
   return (

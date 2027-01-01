@@ -51,6 +51,7 @@ it("business notification layout stays at the bottom without moving content", as
   const state = businessListReducer(initialBusinessListState, {
     type: "loaded",
     data: { businesses: [{ ...acme, ein: "123456789" }], canManage: true },
+    request: 0,
   });
   const before = renderState(state);
   const after = renderState(state, true);

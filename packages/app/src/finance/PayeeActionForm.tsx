@@ -50,10 +50,14 @@ export function PayeeActionForm({
   const select = useRef<HTMLSelectElement>(null);
   // The menu that opened the form is gone; move focus to its field once it
   // can take it. A failed save can bring the form back while Finance is
-  // still busy, so this waits for that too, unless focus went elsewhere.
+  // still busy, so this waits for that too, unless focus went elsewhere. A
+  // page shown again with the form open stays at the place it was left.
+  const settled = useRef(false);
   useEffect(() => {
+    const settling = !busy && !settled.current;
+    settled.current = !busy;
     const active = document.activeElement;
-    if (busy || (active && active !== document.body)) return;
+    if (!settling || (active && active !== document.body)) return;
     select.current?.focus();
   }, [busy]);
   const rule = form.action === "rule";

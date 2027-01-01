@@ -1,10 +1,11 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { type ErrorNotice, errorNotice } from "./errors";
 
 /**
  * Runs a mutation: marks it busy, clears the last outcome, then shows its
  * error or the optional success notice. Resolves whether the work succeeded.
- * `failure` keeps the error's upgrade flag for `ErrorToast`.
+ * `failure` keeps the error's upgrade flag for `ErrorToast`. A page that is
+ * hidden for Back (see `PageStack`) forgets the outcome it has shown.
  */
 export function useAction(fallback: string) {
   const [busy, setBusy] = useState(false);
@@ -13,6 +14,13 @@ export function useAction(fallback: string) {
   const setError = useCallback((message: string | undefined) => {
     setFailure(message === undefined ? undefined : { message, upgrade: false });
   }, []);
+  useEffect(
+    () => () => {
+      setFailure(undefined);
+      setNotice(undefined);
+    },
+    [],
+  );
   const run = useCallback(
     async <T>(
       work: () => Promise<T>,

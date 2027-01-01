@@ -10,6 +10,7 @@ import {
 } from "@balebase/ui/react";
 import type { ContractDetail } from "@balebase/validators/contracts";
 import { balebase } from "../balebase";
+import { useReturn } from "../routing/PageRoute";
 import { ApiDownload } from "../shared/ApiDownload";
 import { formatCalendarDate, formatDateTime } from "../shared/labels";
 import { useAction } from "../shared/useAction";
@@ -104,6 +105,7 @@ function useSummaryActions(
   onChanged: (contract: ContractDetail | null) => void,
   onNavigate: (pathname: string) => void,
 ) {
+  const goBack = useReturn(onNavigate);
   const { busy, error, notice, run } = useAction(
     "Could not update the contract.",
   );
@@ -129,7 +131,7 @@ function useSummaryActions(
       if (!(await confirmContractDeletion(contract.title))) return;
       void run(async () => {
         await balebase().api.contracts.delete(contract.id);
-        onNavigate(contractPath());
+        goBack(contractPath());
       });
     },
     voidIt: async () => {

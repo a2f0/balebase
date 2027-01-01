@@ -12,6 +12,8 @@ import {
 } from "@balebase/ui/react";
 import type { OrganizationMember } from "@balebase/validators/organizationSettings";
 import { EmployeeForms } from "../employeeForms/EmployeeForms";
+import { BackLink } from "../routing/BackLink";
+import { useReturn } from "../routing/PageRoute";
 import { AppButtonLink } from "../shared/AppLink";
 import { formatDate } from "../shared/labels";
 import {
@@ -51,6 +53,7 @@ export function OrganizationMemberDetail({
   onNavigate: (pathname: string) => void;
   organization: WorkspaceOrganization;
 }) {
+  const goBack = useReturn(onNavigate);
   const state = useOrganizationPeopleData(organization.id);
   const actions = organizationPeopleActions(
     state,
@@ -122,7 +125,7 @@ export function OrganizationMemberDetail({
                   onAccessChanged,
                 )
               ) {
-                onNavigate(organizationPeoplePath());
+                goBack(organizationPeoplePath());
               }
             }}
             onRoleChange={actions.updateMemberRole}
@@ -173,18 +176,11 @@ function BackToPeople({
 }: {
   onNavigate: (pathname: string) => void;
 }) {
-  const path = organizationPeoplePath();
   return (
     <div>
-      <AppButtonLink
-        href={path}
-        icon="arrowLeft"
-        onNavigate={onNavigate}
-        size="sm"
-        variant="ghost"
-      >
+      <BackLink href={organizationPeoplePath()} onNavigate={onNavigate}>
         All people
-      </AppButtonLink>
+      </BackLink>
     </div>
   );
 }

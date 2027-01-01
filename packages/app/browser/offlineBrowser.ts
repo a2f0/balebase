@@ -67,20 +67,31 @@ export async function withOfflineBrowser(
 }
 
 /** Clicks the enabled button labelled `label` once it appears. */
-export async function press(page: Page, label: string) {
+export function press(page: Page, label: string) {
+  return pressElement(page, "button:not(:disabled)", label);
+}
+
+/** Clicks the link labelled `label` once it appears. */
+export function pressLink(page: Page, label: string) {
+  return pressElement(page, "a", label);
+}
+
+async function pressElement(page: Page, selector: string, label: string) {
   await page.waitForFunction(
-    (text) =>
-      [...document.querySelectorAll("button")].some(
-        (button) => button.textContent?.trim() === text && !button.disabled,
+    (selector, text) =>
+      [...document.querySelectorAll(selector)].some(
+        (element) => element.textContent?.trim() === text,
       ),
     { polling: 100 },
+    selector,
     label,
   );
   await page.evaluate(
-    (text) =>
-      [...document.querySelectorAll("button")]
-        .find((button) => button.textContent?.trim() === text)
+    (selector, text) =>
+      [...document.querySelectorAll<HTMLElement>(selector)]
+        .find((element) => element.textContent?.trim() === text)
         ?.click(),
+    selector,
     label,
   );
 }

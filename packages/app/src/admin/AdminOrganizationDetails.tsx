@@ -19,6 +19,7 @@ import type { OrganizationMember } from "@balebase/validators/organizationSettin
 import { useCallback } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
+import { BackLink } from "../routing/BackLink";
 import { countLabel, formatCalendarDate, formatDate } from "../shared/labels";
 import { useLoad } from "../shared/useLoad";
 import { adminOrganizationPath } from "../workspace/workspacePaths";
@@ -58,13 +59,9 @@ export function AdminOrganizationDetails({
           </Button>
         }
         back={
-          <Button
-            onClick={() => onNavigate(adminOrganizationPath())}
-            size="sm"
-            variant="link"
-          >
-            ← Organizations
-          </Button>
+          <BackLink href={adminOrganizationPath()} onNavigate={onNavigate}>
+            Organizations
+          </BackLink>
         }
         description="Organization details, people, and employee checks."
         eyebrow="Root Admin"

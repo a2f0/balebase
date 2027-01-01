@@ -17,6 +17,8 @@ export type ProjectListForm =
 
 export type ProjectListFormEvent =
   | { type: "addOpened" }
+  /** The new project was created; Back from its page shows the list alone. */
+  | { type: "added" }
   | { project: ProjectSummary; type: "editOpened" }
   | { type: "cancelled" }
   /** `form` saved; a refused save sends nothing and keeps it open. */
@@ -26,8 +28,7 @@ export const closedProjectListForm: ProjectListForm = { status: "closed" };
 
 /**
  * The list form's transitions. A form opens only over none; events that do
- * not apply leave the state unchanged. Creating a project needs no event: it
- * opens the new project's page.
+ * not apply leave the state unchanged.
  */
 export function projectListFormTransition(
   state: ProjectListForm,
@@ -36,6 +37,8 @@ export function projectListFormTransition(
   switch (event.type) {
     case "addOpened":
       return state.status === "closed" ? { status: "adding" } : state;
+    case "added":
+      return state.status === "adding" ? closedProjectListForm : state;
     case "editOpened":
       return state.status === "closed"
         ? { project: event.project, status: "editing" }

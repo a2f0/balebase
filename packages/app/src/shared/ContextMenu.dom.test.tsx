@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { ContextMenu, MenuButton } from "@balebase/ui/react";
-import { act } from "react";
+import { Activity, act } from "react";
 import { installDom } from "../testing/dom";
 
 const { mount, window: dom } = installDom({ url: "http://localhost:5173" });
@@ -314,4 +314,25 @@ describe("shared context menu", () => {
     await view.unmount();
     expect(menu()).toBeNull();
   });
+});
+
+it("is closed when its page is shown again", async () => {
+  const page = (mode: "hidden" | "visible") => (
+    <Activity mode={mode}>
+      <ContextMenu
+        items={[{ id: "open", label: "Open", onSelect: () => undefined }]}
+        label="Record actions"
+      >
+        {(_target, menuButton) => (
+          <MenuButton {...menuButton} label="Record actions" />
+        )}
+      </ContextMenu>
+    </Activity>
+  );
+  const view = await mount(page("visible"));
+  await act(async () => view.container.querySelector("button")?.click());
+  expect(document.querySelector('[role="menu"]')).not.toBeNull();
+  await view.render(page("hidden"));
+  await view.render(page("visible"));
+  expect(document.querySelector('[role="menu"]')).toBeNull();
 });

@@ -6,7 +6,9 @@ import { AdminUsers } from "./AdminUsers";
 
 const {
   button,
+  click,
   fill,
+  link,
   mount,
   respond,
   window: dom,
@@ -488,7 +490,7 @@ it("lists role changes and deletion requests with who made them", async () => {
   expect(rows[1]).toContain("Set the platform role");
   expect(rows[1]).toContain("User → Admin");
   expect(rows[1]).toContain("Operator (auth:set-role)");
-  await act(async () => button("Users").click());
+  await click(link("Users"));
   expect(navigations).toEqual(["/root/users"]);
 });
 

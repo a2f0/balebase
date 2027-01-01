@@ -11,16 +11,12 @@ import {
   useSectionTabs,
 } from "@balebase/ui/react";
 import type { Business } from "@balebase/validators/businesses";
-import {
-  type FormEvent,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, useCallback, useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
+import { BackLink } from "../routing/BackLink";
 import { formatCalendarDate } from "../shared/labels";
+import { useFocusOnOpen } from "../shared/useFocusOnOpen";
 import { useFocusWhenFolded } from "../shared/useFocusWhenFolded";
 import { useLoad } from "../shared/useLoad";
 import { businessPath } from "../workspace/workspacePaths";
@@ -73,23 +69,24 @@ export function BusinessDetailPage({
     <Page>
       <PageHeader
         actions={
-          <>
-            {detail?.canManage && !editing && (
-              <Button
-                icon="edit"
-                onClick={() => {
-                  sections.select("details");
-                  setEditing(true);
-                }}
-                ref={editButton}
-              >
-                Edit
-              </Button>
-            )}
-            <Button icon="arrowLeft" onClick={() => onNavigate(businessPath())}>
-              Businesses
+          detail?.canManage &&
+          !editing && (
+            <Button
+              icon="edit"
+              onClick={() => {
+                sections.select("details");
+                setEditing(true);
+              }}
+              ref={editButton}
+            >
+              Edit
             </Button>
-          </>
+          )
+        }
+        back={
+          <BackLink href={businessPath()} onNavigate={onNavigate}>
+            Businesses
+          </BackLink>
         }
         eyebrow="Business"
         tabs={business && sections.tabs}
@@ -204,9 +201,7 @@ function BusinessEditCard({
   const [baseline] = useState(() => businessForm(business));
   const [form, setForm] = useState<BusinessFormState>(baseline);
   const [busy, setBusy] = useState(false);
-  const nameField = useRef<HTMLInputElement>(null);
-  // The Edit button that opened the form is gone; move focus into the form.
-  useEffect(() => nameField.current?.focus(), []);
+  const nameField = useFocusOnOpen<HTMLInputElement>();
 
   async function save(event: FormEvent) {
     event.preventDefault();
