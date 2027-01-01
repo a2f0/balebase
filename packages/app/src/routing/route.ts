@@ -15,7 +15,8 @@ export interface Route {
 export interface NavigateOptions {
   /**
    * Changes the current entry instead of adding one, so Back skips what it
-   * showed: for a filter, sort, or tab, which refine the page on screen.
+   * showed: for a filter, sort, or tab, which refine the page on screen. The
+   * page stays scrolled where it is.
    */
   replace?: boolean;
 }

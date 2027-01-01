@@ -48,7 +48,9 @@ filters, the rows it had loaded, and its scroll position. The list stays mounted
 but hidden while the record shows, and refreshes when it returns. The link at
 the top of a record, such as **Transactions** or **Issues**, goes back to that
 same list when the record was opened from it; opened another way, as in a new
-tab, it opens the list. A link in the sidebar always opens a page afresh.
+tab, it opens the list. A link in the sidebar always opens a page afresh. Filters
+refine the page on screen, so they add no entry of their own: Back leaves the
+list rather than undoing its filters one by one.
 
 Records open afresh, at the scroll position they were left at once they have
 loaded. Reloading keeps the scroll position too. Hidden lists are dropped when

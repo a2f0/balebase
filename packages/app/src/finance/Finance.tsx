@@ -17,6 +17,7 @@ import type {
 import type { FinancePeriod } from "@balebase/validators/rules";
 import { useCallback, useRef, useState } from "react";
 import { balebase } from "../balebase";
+import type { Navigate } from "../routing/route";
 import { AppLink } from "../shared/AppLink";
 import { websiteUrl } from "../shared/config";
 import { useAction } from "../shared/useAction";
@@ -71,7 +72,7 @@ export function Finance({
   pathname,
   scope,
 }: {
-  onNavigate: (pathname: string) => void;
+  onNavigate: Navigate;
   opensByPayee?: boolean | undefined;
   /** The period the filters start on (the person's Account choice). */
   opensPeriod?: FinancePeriod | undefined;
@@ -130,9 +131,11 @@ export function Finance({
       onDisconnect={actions.disconnect}
       onFiltersChange={(next) => {
         onFiltersChange(next);
-        // Category filters live in the path so they can be bookmarked.
+        // Category filters live in the path so they can be bookmarked. On the
+        // list they refine it; from Categories they open it.
         const path = financeOverviewPath(next);
-        if (path !== pathname) onNavigate(path);
+        if (path !== pathname)
+          onNavigate(path, { replace: page === "overview" });
       }}
       onNavigate={onNavigate}
       onPeriodChange={(year) => onFiltersChange({ ...listing.filters, year })}

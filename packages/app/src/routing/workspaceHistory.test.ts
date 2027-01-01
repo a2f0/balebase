@@ -107,7 +107,7 @@ describe("workspace navigation", () => {
     navigation.dispose();
   });
 
-  it("gives each move's route, and keeps the entry when only the query changes", () => {
+  it("gives each move's route, and keeps the entry it replaces the address of", () => {
     const browser = fakeBrowser();
     const routes: Route[] = [];
     const navigation = createWorkspaceNavigation(browser, (route) =>
@@ -132,11 +132,8 @@ describe("workspace navigation", () => {
       ["replace", 1, "/library"],
     ]);
     const [refined, pushed, replaced] = routes;
-    expect(new Set([refined?.entry, pushed?.entry, replaced?.entry]).size).toBe(
-      3,
-    );
-    navigation.navigate("/library?folder=1", { replace: true });
-    expect(routes.at(-1)?.entry).toBe(replaced?.entry ?? "");
+    expect(pushed?.entry).not.toBe(refined?.entry ?? "");
+    expect(replaced?.entry).toBe(pushed?.entry ?? "");
     navigation.dispose();
   });
 

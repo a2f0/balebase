@@ -34,13 +34,11 @@ export function visits(pathname: string) {
       });
       return route("push", abandoned);
     },
-    /** Another page in this entry's place, as `replace` gives. */
-    replace: (pathname: string) => {
-      made += 1;
-      entries[position] = { entry: `entry-${made}`, pathname };
-      return route("replace");
+    /** This entry at another address, as `replace` gives. */
+    replace: (pathname: string, search = ""): Route => {
+      const { entry } = route("replace");
+      entries[position] = { entry, pathname };
+      return { ...route("replace"), search };
     },
-    /** The same page at another address, which keeps the entry. */
-    refine: (search: string): Route => ({ ...route("replace"), search }),
   };
 }

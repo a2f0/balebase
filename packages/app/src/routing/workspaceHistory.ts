@@ -183,7 +183,7 @@ class WorkspaceHistory {
       return;
     // The page on screen stays, and with it any unsaved work.
     if (options.replace && destination.pathname === source.pathname) {
-      this.#refine(destination);
+      this.#replace(destination, false);
       return;
     }
     const go = (abandoned: boolean) =>
@@ -283,29 +283,19 @@ class WorkspaceHistory {
     this.#show("push", abandoned);
   }
 
-  /** Another page in the current entry's place: an entry of its own. */
+  /** The entry at another address; its scroll position stays with it. */
   #replace(destination: URL, abandoned: boolean) {
     const { history } = this.#browser;
-    history.replaceState(
-      { ...tagged(history.state), [entryKey]: randomId() },
-      "",
-      addressOf(destination),
-    );
+    history.replaceState(history.state, "", addressOf(destination));
     this.#show("replace", abandoned);
   }
 
-  /** The same page at another address, such as one more filter. */
-  #refine(destination: URL) {
-    const { history } = this.#browser;
-    history.replaceState(history.state, "", addressOf(destination));
-    this.#route = currentRoute(this.#browser, "replace");
-    this.#onNavigated(this.#route);
-  }
-
   #show(via: Route["via"], abandoned: boolean) {
-    // A question the previous page asked has no page left to act on.
-    dismissDialogs();
+    const { pathname } = this.#route;
     this.#route = currentRoute(this.#browser, via, abandoned);
+    // A question the previous page asked has no page left to act on.
+    if (via !== "replace" || pathname !== this.#route.pathname)
+      dismissDialogs();
     this.#onNavigated(this.#route);
   }
 }
