@@ -26,9 +26,14 @@ export interface PayeeForm {
 /** The select's value for clearing the category. */
 export const uncategorizedValue = "uncategorized";
 
-/** Whether a key opens a list, or picks from it, rather than steps through. */
-function opensList({ altKey, key }: KeyboardEvent) {
-  return altKey || key === " " || key === "Enter";
+/**
+ * Whether a key changes a closed list, stepping through it, rather than opens
+ * it. Arrow keys step, but open it on Apple devices or with Alt.
+ */
+function stepsThrough({ altKey, key }: KeyboardEvent) {
+  if (key.startsWith("Arrow"))
+    return !altKey && !navigator.userAgent.includes("Mac");
+  return (key.length === 1 && key !== " ") || /^(End|Home|Page)/.test(key);
 }
 
 /**
@@ -70,8 +75,8 @@ export function PayeeActionForm({
   }, [busy]);
   const rule = form.action === "rule";
   const atOnce = categorizesAtOnce && !rule;
-  // On Windows and Linux, an arrow key or a letter changes a closed list: a
-  // step on the way to a category, not yet a pick of it.
+  // A key can change a closed list: a step on the way to a category, not yet
+  // a pick of it. From then on, only a click picks without confirming.
   const stepping = useRef(false);
   function pick(categoryId: string) {
     const picked = { ...form, categoryId };
@@ -122,7 +127,7 @@ export function PayeeActionForm({
             disabled={busy}
             onChange={(event) => pick(event.target.value)}
             onKeyDown={(event) => {
-              stepping.current = !opensList(event);
+              if (stepsThrough(event)) stepping.current = true;
             }}
             onPointerDown={() => {
               stepping.current = false;

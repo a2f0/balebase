@@ -611,15 +611,16 @@ describe("Finance filters", () => {
     expect(form.isConnected).toBe(false);
   });
 
-  it("waits to confirm a category the keyboard stepped to in the closed list", async () => {
+  /** What is sent when `keys` are pressed on a payee's list and it changes. */
+  async function changedAfter(keys: string[]) {
     const writes = payeeFixture();
     await mountFinance("/finance?view=payees");
     const { form, select } = await choosePayeeAction(
       "Shell",
       "Categorize 3 transactions…",
     );
-    const press = (key: string) =>
-      act(async () => {
+    for (const key of keys) {
+      await act(async () => {
         select.dispatchEvent(
           new dom.KeyboardEvent("keydown", {
             bubbles: true,
@@ -627,17 +628,44 @@ describe("Finance filters", () => {
           }) as unknown as Event,
         );
       });
-    await press("ArrowDown");
-    await pick(select, "meals");
-    expect(writes).toEqual([]);
-    expect(form.textContent).toContain("Categorize");
-    // Opening the list and picking from it is deliberate.
-    await press(" ");
+    }
     await pick(select, "uncategorized");
-    expect(writes.map(({ body }) => body)).toEqual([
-      { categoryId: null, transactionIds: ["shell-3"] },
-    ]);
-    expect(form.isConnected).toBe(false);
+    return { form, select, writes };
+  }
+
+  // A Space after a letter is part of the name being typed.
+  it.each([[["ArrowDown"]], [["o"]], [["o", " "]], [["End"]]])(
+    "waits to confirm a category %j stepped to in the closed list",
+    async (keys) => {
+      const { form, select, writes } = await changedAfter(keys);
+      expect(writes).toEqual([]);
+      expect(button("Categorize").disabled).toBe(false);
+      // A click opens the list: picking from it is deliberate.
+      await act(async () => {
+        select.dispatchEvent(
+          new dom.Event("pointerdown", { bubbles: true }) as unknown as Event,
+        );
+      });
+      await pick(select, "meals");
+      expect(writes).toHaveLength(1);
+      expect(form.isConnected).toBe(false);
+    },
+  );
+
+  it("applies a category picked from a list the keyboard opened", async () => {
+    expect((await changedAfter([" "])).writes).toHaveLength(1);
+  });
+
+  it("applies a category picked from a list an arrow key opened on a Mac", async () => {
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+    });
+    try {
+      expect((await changedAfter(["ArrowDown"])).writes).toHaveLength(1);
+    } finally {
+      Reflect.deleteProperty(navigator, "userAgent");
+    }
   });
 
   it("still applies a category picked before confirming was turned off", async () => {
