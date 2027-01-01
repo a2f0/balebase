@@ -68,7 +68,13 @@ function fakeBrowser(earlier: string[] = [], origin = "https://app.test") {
 }
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+/**
+ * Lets every move that follows from the last one land. Each takes one task, so
+ * this counts tasks: a fixed wait can be too short on a busy machine.
+ */
+async function settle() {
+  for (let task = 0; task < 10; task += 1) await nextTask();
+}
 const removals: (() => void)[] = [];
 
 afterEach(() => {
