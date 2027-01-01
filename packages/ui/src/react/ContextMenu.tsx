@@ -87,6 +87,8 @@ export function ContextMenu({
 
 function useContextMenu(enabled: boolean, openOnClick: boolean) {
   const [location, setLocation] = useState<MenuLocation>();
+  // A page hidden with its menu open shows again without it.
+  useEffect(() => () => setLocation(undefined), []);
   const close = useCallback(
     (restoreFocus = false) => {
       setLocation(undefined);

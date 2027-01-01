@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import type { DeletedEquipment as DeletedItem } from "@balebase/validators/equipment";
+import { Activity } from "react";
 import { installDom } from "../testing/dom";
 
 const { click, mount, respond, settle } = installDom({
@@ -53,6 +54,17 @@ async function chooseRestore() {
   );
 }
 
+/** The section in a page that can be hidden and shown again. */
+function pages() {
+  const visited: string[] = [];
+  const page = (mode: "hidden" | "visible") => (
+    <Activity mode={mode}>
+      <DeletedEquipment onNavigate={(pathname) => visited.push(pathname)} />
+    </Activity>
+  );
+  return { page, visited };
+}
+
 describe("DeletedEquipment", () => {
   it("restores an item and opens it", async () => {
     const { finish, requests } = serve();
@@ -82,6 +94,41 @@ describe("DeletedEquipment", () => {
     finish();
     await settle();
     expect(requests).toContain("POST /api/equipment/laptop/restore");
+    expect(visited).toEqual([]);
+  });
+
+  it("opens a restored item once, not again when its list is shown again", async () => {
+    const { finish, requests } = serve();
+    const { page, visited } = pages();
+    const view = await mount(page("visible"));
+    await settle();
+    await chooseRestore();
+    finish();
+    await settle();
+    expect(visited).toEqual(["/equipment/laptop"]);
+    await view.render(page("hidden"));
+    await view.render(page("visible"));
+    await settle();
+    expect(visited).toEqual(["/equipment/laptop"]);
+    // The list can restore the next one.
+    await chooseRestore();
+    await settle();
+    expect(
+      requests.filter((request) => request.startsWith("POST")),
+    ).toHaveLength(2);
+  });
+
+  it("opens nothing on return when a restore finished meanwhile", async () => {
+    const { finish } = serve();
+    const { page, visited } = pages();
+    const view = await mount(page("visible"));
+    await settle();
+    await chooseRestore();
+    await view.render(page("hidden"));
+    finish();
+    await settle();
+    await view.render(page("visible"));
+    await settle();
     expect(visited).toEqual([]);
   });
 });

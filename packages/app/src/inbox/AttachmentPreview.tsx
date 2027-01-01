@@ -177,11 +177,12 @@ function PreviewDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const pageCount = pdf.document?.numPages ?? 0;
-  // Unmounting removes the dialog from the top layer, so there is no cleanup:
-  // closing it there would fire onClose after a StrictMode remount.
+  // Back can hide the page with this open (see `PageStack`), and a modal
+  // dialog left open there would block the page that shows instead.
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
+    return () => element?.close();
   }, []);
   // A click on the dialog itself, rather than its content, hit the backdrop.
   const closeFromBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
@@ -193,7 +194,10 @@ function PreviewDialog({
       aria-label={`Preview of ${attachment.filename}`}
       className="previewDialog"
       onClick={closeFromBackdrop}
-      onClose={onClose}
+      // A dialog Strict Mode closed is open again by the time it hears so.
+      onClose={(event) => {
+        if (!event.currentTarget.open) onClose();
+      }}
       ref={dialog}
     >
       <div className="previewDialogFrame">

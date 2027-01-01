@@ -69,10 +69,12 @@ function historyLoader(
   let busy = false;
   let pageCount = 1;
   let timer: ReturnType<typeof setTimeout>;
-  function fail(cause: unknown, error: "error" | "loadMoreError") {
-    if (gone(cause)) data = undefined;
+  function fail(cause: unknown, older: boolean) {
     const message = errorMessage(cause, "Could not load job history.");
-    publish({ data, [error]: message });
+    if (gone(cause)) {
+      data = undefined;
+      publish({ data, error: message, loadMoreError: undefined });
+    } else publish(older ? { loadMoreError: message } : { error: message });
   }
   async function load(cursor?: string) {
     if (!active || busy) return false;
@@ -102,7 +104,7 @@ function historyLoader(
       }
     } catch (cause) {
       if (!active) return true;
-      fail(cause, cursor ? "loadMoreError" : "error");
+      fail(cause, Boolean(cursor));
     } finally {
       busy = false;
       if (active) {

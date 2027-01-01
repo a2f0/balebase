@@ -160,6 +160,24 @@ describe("workspace navigation", () => {
     navigation.dispose();
   });
 
+  it("goes back once for a back link clicked twice", async () => {
+    const browser = fakeBrowser();
+    const navigation = createWorkspaceNavigation(browser, () => undefined);
+    navigation.navigate("/issues");
+    navigation.navigate("/issues/1");
+    const toIssues = () =>
+      navigation.stepBack((pathname) => pathname === "/issues");
+    expect([toIssues(), toIssues()]).toEqual([true, true]);
+    await settle();
+    expect(browser.location.pathname).toBe("/issues");
+    // And again from the next record.
+    navigation.navigate("/issues/2");
+    expect(toIssues()).toBe(true);
+    await settle();
+    expect(browser.location.pathname).toBe("/issues");
+    navigation.dispose();
+  });
+
   it("says when a page was left with its unsaved work given up", async () => {
     const browser = fakeBrowser();
     const abandoned: boolean[] = [];

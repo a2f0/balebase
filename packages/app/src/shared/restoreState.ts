@@ -6,10 +6,12 @@
  * | `idle`, `failed`   | `restoreStarted`   | `restoring` with its request |
  * | `restoring`        | `restoreSucceeded` | `restored` with the record   |
  * | `restoring`        | `restoreFailed`    | `failed` with the error      |
+ * | any                | `left`             | `idle`                       |
  *
  * A result finishes only the request in flight. Entering `restored` opens
  * the record, so no restore starts after one succeeds. Any other event is
- * ignored: no second restore starts while one runs.
+ * ignored: no second restore starts while one runs. Leaving the list (`left`)
+ * starts over, so a result that arrives later opens nothing.
  */
 export type RestoreState =
   | { status: "idle" }
@@ -18,6 +20,7 @@ export type RestoreState =
   | { status: "failed"; error: string };
 
 export type RestoreEvent =
+  | { type: "left" }
   | { type: "restoreStarted"; request: number }
   | { type: "restoreSucceeded"; request: number; id: string }
   | { type: "restoreFailed"; request: number; error: string };
@@ -29,6 +32,8 @@ export function restoreTransition(
   event: RestoreEvent,
 ): RestoreState {
   switch (event.type) {
+    case "left":
+      return initialRestore;
     case "restoreStarted":
       return state.status === "idle" || state.status === "failed"
         ? { status: "restoring", request: event.request }

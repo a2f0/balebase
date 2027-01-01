@@ -45,6 +45,14 @@ describe("restoreTransition", () => {
       { error: "Gone.", request: 1, type: "restoreFailed" },
       failed,
     ],
+    ["forgets a restored record once left", restored, { type: "left" }, idle],
+    ["forgets a failure once left", failed, { type: "left" }, idle],
+    [
+      "forgets the restore in flight once left",
+      restoring,
+      { type: "left" },
+      idle,
+    ],
   ])("%s", (_name, state, event, next) => {
     expect(restoreTransition(state, event)).toEqual(next);
   });

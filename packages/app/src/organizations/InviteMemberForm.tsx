@@ -1,5 +1,5 @@
 import { Button, Card, Field, Select, Toast } from "@balebase/ui/react";
-import { type FormEvent, type Ref, useEffect, useRef, useState } from "react";
+import { type FormEvent, type Ref, useState } from "react";
 import { balebase } from "../balebase";
 import { ErrorToast } from "../billing/ErrorToast";
 import {
@@ -9,6 +9,7 @@ import {
 } from "../employeeForms/employeeOnboarding";
 import { RequirementDraftEditor } from "../employeeForms/RequirementDraftEditor";
 import { useAction } from "../shared/useAction";
+import { useFocusOnOpen } from "../shared/useFocusOnOpen";
 import {
   assignableOrganizationRoles,
   formatRoles,
@@ -40,13 +41,9 @@ export function InviteMemberForm({
     onSuccess,
     organizationId,
   });
-  const emailField = useRef<HTMLInputElement>(null);
-  // Opened from the header button, which is now gone; move focus into the
-  // form. Decided once, so a later reload does not pull focus here.
+  // Decided once, so a later reload does not pull focus here.
   const [openedOnDemand] = useState(Boolean(onCancel));
-  useEffect(() => {
-    if (openedOnDemand) emailField.current?.focus();
-  }, [openedOnDemand]);
+  const emailField = useFocusOnOpen<HTMLInputElement>({ open: openedOnDemand });
 
   return (
     <Card

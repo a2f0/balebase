@@ -117,6 +117,7 @@ class WorkspaceHistory {
   #restored = { steps: 0 };
   #restoring = false;
   readonly #scroll: Pick<ScrollMemory, "leave">;
+  #steppingBack = false;
 
   constructor(
     browser: Window,
@@ -139,6 +140,7 @@ class WorkspaceHistory {
   }
 
   pop(next: number | undefined) {
+    this.#steppingBack = false;
     if (this.#restoring) {
       this.#continueRestore(next);
       return;
@@ -202,9 +204,12 @@ class WorkspaceHistory {
 
   stepBack(accepts: (pathname: string) => boolean) {
     if (this.#restoring || this.#asking) return false;
+    // A second click before the browser gets there asks for the same step.
+    if (this.#steppingBack) return true;
     const { history } = this.#browser;
     const from = stateValue(history.state, fromKey);
     if (typeof from !== "string" || !accepts(from)) return false;
+    this.#steppingBack = true;
     history.go(-1);
     return true;
   }

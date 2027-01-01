@@ -12,10 +12,11 @@ import {
 } from "@balebase/ui/react";
 import type { ExpenseCategory } from "@balebase/validators/finance";
 import { financeLimits } from "@balebase/validators/rules";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { balebase } from "../balebase";
 import { ListRow } from "../shared/ListRow";
 import { countLabel } from "../shared/labels";
+import { useFocusOnOpen } from "../shared/useFocusOnOpen";
 import {
   periodTransactionCount,
   readHideEmptyCategories,
@@ -386,10 +387,8 @@ function RenameCategoryRow({
   onSave: (name: string) => Promise<void>;
 }) {
   const [name, setName] = useState(category.name);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useFocusOnOpen<HTMLInputElement>({ select: true });
   const trimmed = name.trim();
-  // The Rename button that had focus is gone; move focus to the field.
-  useEffect(() => input.current?.select(), []);
   return (
     <li className="row">
       <form

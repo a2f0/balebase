@@ -600,6 +600,19 @@ describe("job history shown again", () => {
     expect(history.runs()).toHaveLength(2);
   });
 
+  it("says so when the server refuses older runs", async () => {
+    respondRuns((cursor) =>
+      cursor
+        ? Response.json({ error: "No access." }, { status: 403 })
+        : Response.json({ runs: [queued], nextCursor: "older" }),
+    );
+    const history = await mountHistory();
+    await act(async () => IntersectionObserverFixture.intersect());
+    expect(history.runs()).toHaveLength(0);
+    expect(history.text()).toContain("No access.");
+    expect(history.text()).not.toContain("Loading run history");
+  });
+
   it("drops its runs once the server refuses them", async () => {
     let refused = false;
     respondRuns(() =>

@@ -28,6 +28,7 @@ import {
 import { balebase } from "../balebase";
 import { ListRow, type ListRowItem } from "../shared/ListRow";
 import { countLabel } from "../shared/labels";
+import { useFocusOnOpen } from "../shared/useFocusOnOpen";
 import { useLoad } from "../shared/useLoad";
 import { rulesChanged } from "./financeRuleAction";
 import type { RunChange } from "./financeSave";
@@ -428,15 +429,12 @@ function EditRuleRow({
   const [payeeName, setPayeeName] = useState(rule.payeeName);
   const [matchType, setMatchType] = useState(rule.matchType);
   const [categoryId, setCategoryId] = useState(rule.category.id);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useFocusOnOpen<HTMLInputElement>({ select: true });
   // A save finishing after this form closed (the rules went with access, or
   // the page changed) must not close whatever shows by then.
   const open = useRef(true);
-  // The menu that opened this form is gone; move focus to the payee.
   useEffect(() => {
     open.current = true;
-    input.current?.focus();
-    input.current?.select();
     return () => {
       open.current = false;
     };

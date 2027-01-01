@@ -24,6 +24,7 @@ import {
 import { balebase } from "../balebase";
 import { ListRow, type ListRowItem } from "../shared/ListRow";
 import { countLabel, formatCalendarDate } from "../shared/labels";
+import { useFocusOnOpen } from "../shared/useFocusOnOpen";
 import { useFocusWhenFolded } from "../shared/useFocusWhenFolded";
 import { gone } from "../shared/useLoad";
 import { businessIdForPath, businessPath } from "../workspace/workspacePaths";
@@ -236,13 +237,10 @@ function BusinessCreateForm({
 }) {
   const [form, setForm] = useState<BusinessFormState>(emptyBusinessForm);
   const [busy, setBusy] = useState(false);
-  const nameField = useRef<HTMLInputElement>(null);
-  const openedOnDemand = Boolean(onCancel);
-  // The header button that opened the form is gone; move focus into the form.
   // A form that is simply open on arrival leaves focus where it was.
-  useEffect(() => {
-    if (openedOnDemand) nameField.current?.focus();
-  }, [openedOnDemand]);
+  const nameField = useFocusOnOpen<HTMLInputElement>({
+    open: Boolean(onCancel),
+  });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
