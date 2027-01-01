@@ -38,7 +38,9 @@ import { authCallbackUrl } from "./shared/config";
 import { useSession } from "./shared/useSession";
 import { capabilityGate } from "./workspace/capabilityGate";
 import {
+  currentLocation,
   guardWorkspaceChange,
+  openSessionPage,
   useDismissDialogsOnWorkspaceChange,
   useWorkspaceNavigation,
 } from "./workspace/navigationGuard";
@@ -308,7 +310,9 @@ function AuthenticatedWorkspace({
     session.user.id,
     workspace.activeOrganizationId,
   );
-  const addAccount = () => navigate(addAccountPath(currentLocation()));
+  // Signing in there changes the session; navigating asks about the rest.
+  const addAccount = () =>
+    openSessionPage((from) => navigate(addAccountPath(from)));
   const route = workspaceRoute(pathname);
   const hasWorkspace = workspace.organizations.length > 0;
   const showContent =
@@ -349,7 +353,7 @@ function AuthenticatedWorkspace({
               {showContent ? (
                 route.render({
                   access,
-                  addAccount,
+                  addAccount: () => void addAccount(),
                   library,
                   navigate,
                   onSecurityChanged: async () => {
@@ -458,10 +462,6 @@ function initialPathname() {
     `${moved}${window.location.search}${window.location.hash}`,
   );
   return moved;
-}
-
-function currentLocation() {
-  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
 }
 
 function AdminAccessDenied({ onNavigate }: { onNavigate: () => void }) {

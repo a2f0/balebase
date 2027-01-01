@@ -18,6 +18,7 @@ import { OrganizationRequirementPage } from "../employeeForms/OrganizationRequir
 import { AppLink } from "../shared/AppLink";
 import { throwIfRefused } from "../shared/errors";
 import { useAction } from "../shared/useAction";
+import { canLeaveWorkspace } from "../workspace/navigationGuard";
 import {
   organizationAccessPath,
   organizationGroupIdForPath,
@@ -372,6 +373,7 @@ function useOrganizationGeneralActions(
     if (!canLeave) return;
     if (!(await confirmLeave(organization.name))) return;
     await perform("leave", async () => {
+      if (!(await canLeaveWorkspace())) return;
       const { error } = await balebase().auth.organization.leave({
         organizationId: organization.id,
       });
@@ -382,6 +384,7 @@ function useOrganizationGeneralActions(
   const remove = async () => {
     if (!(await confirmOrganizationDeletion(organization.name))) return;
     await perform("delete", async () => {
+      if (!(await canLeaveWorkspace())) return;
       await balebase().api.organizationSettings.deleteCurrent();
       await onWorkspaceChanged();
       onNavigate("/");

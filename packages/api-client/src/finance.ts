@@ -130,6 +130,8 @@ const endpoints = {
     path: "/api/finance/transactions/category",
     body: "json",
     response: "json",
+    // Changes chosen meanwhile wait for this one, so it may not stall.
+    timeoutMs: 60_000,
   }),
   listCategories: endpoint<typeof financeRoutes.listCategories>({
     method: "GET",

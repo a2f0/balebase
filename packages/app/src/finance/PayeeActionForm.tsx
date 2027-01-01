@@ -11,8 +11,8 @@ import { RuleMatchTypeField } from "./RuleMatchTypeField";
 
 /**
  * An open payee form and what it holds. It lives with the payee list, not
- * the row: categorizing can drop the row from the filters' list while it
- * saves, and a failed save brings the row back with the form as it was.
+ * the row: a category change that fails to save, or a reload, can take the
+ * row out of the filters' list and bring it back with the form as it was.
  */
 export interface PayeeForm {
   action: "categorize" | "rule";

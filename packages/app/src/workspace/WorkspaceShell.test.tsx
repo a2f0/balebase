@@ -21,7 +21,7 @@ function navigationGroups(
       contentKey={undefined}
       onAccountChange={async () => undefined}
       onAccountSettings={() => undefined}
-      onAddAccount={() => undefined}
+      onAddAccount={async () => undefined}
       onNavigate={() => undefined}
       onOrganizationChange={async () => undefined}
       onOrganizationCreate={async () => undefined}

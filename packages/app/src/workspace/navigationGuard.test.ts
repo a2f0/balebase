@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import {
   addNavigationGuard,
+  addWorkspaceGuard,
+  canLeaveWorkspace,
   createWorkspaceNavigation,
+  guardWorkspaceChange,
 } from "./navigationGuard";
 
 /**
@@ -67,6 +70,10 @@ function fakeBrowser(earlier: string[] = [], origin = "https://app.test") {
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+/** Waits for a move of several steps, however slowly a busy machine takes it. */
+async function until(arrived: () => boolean) {
+  for (let turn = 0; turn < 200 && !arrived(); turn++) await settle();
+}
 const removals: (() => void)[] = [];
 
 afterEach(() => {
@@ -149,15 +156,13 @@ describe("workspace navigation", () => {
 
     // Back three entries at once, past the workspace's first entry.
     browser.history.go(-3);
-    await settle();
-    await settle();
+    await until(() => pages.at(-1) === "/welcome");
     expect(browser.location.pathname).toBe("/welcome");
     expect(pages.at(-1)).toBe("/welcome");
 
     // The workspace knows where it is: Forward lands on its first entry.
     browser.history.go(1);
-    await settle();
-    await settle();
+    await until(() => pages.at(-1) === "/");
     expect(browser.location.pathname).toBe("/");
     expect(pages.at(-1)).toBe("/");
     navigation.dispose();
@@ -210,6 +215,67 @@ describe("workspace navigation", () => {
     await settle();
     expect(browser.location.pathname).toBe("/activity");
     expect(pages.at(-1)).toBe("/activity");
+    navigation.dispose();
+  });
+});
+
+describe("changing account or organization", () => {
+  /** Runs a change past both kinds of guard; returns what happened. */
+  async function change(workspaceAnswer: boolean, editorAnswer: boolean) {
+    const order: string[] = [];
+    removals.push(
+      addNavigationGuard(() => {
+        order.push("editor");
+        return editorAnswer;
+      }),
+      addWorkspaceGuard(async () => {
+        await settle();
+        order.push("saves");
+        return workspaceAnswer;
+      }),
+    );
+    await guardWorkspaceChange(async () => {
+      order.push("changed");
+    })();
+    return order;
+  }
+
+  it("waits for background saves, then asks about what an editor holds", async () => {
+    expect(await change(true, true)).toEqual(["saves", "editor", "changed"]);
+  });
+
+  it("stays when saves are to be kept", async () => {
+    expect(await change(false, true)).toEqual(["saves"]);
+  });
+
+  it("stays when an editor's work is to be kept", async () => {
+    expect(await change(true, false)).toEqual(["saves", "editor"]);
+  });
+
+  it("asks once for changes that overlap", async () => {
+    let asked = 0;
+    removals.push(
+      addWorkspaceGuard(async () => {
+        asked++;
+        await settle();
+        return true;
+      }),
+    );
+    expect(
+      await Promise.all([canLeaveWorkspace(), canLeaveWorkspace()]),
+    ).toEqual([true, true]);
+    expect(asked).toBe(1);
+    await canLeaveWorkspace();
+    expect(asked).toBe(2);
+  });
+
+  it("does not ask about background saves within the workspace", async () => {
+    const browser = fakeBrowser();
+    removals.push(addWorkspaceGuard(() => false));
+    const navigation = createWorkspaceNavigation(browser, () => undefined);
+    navigation.navigate("/activity");
+    await settle();
+    expect(browser.location.pathname).toBe("/activity");
     navigation.dispose();
   });
 });

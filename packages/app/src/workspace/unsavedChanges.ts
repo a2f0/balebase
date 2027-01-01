@@ -14,21 +14,26 @@ export function confirmDiscardChanges(
   });
 }
 
+/** Warns when the tab closes, with the browser's own prompt: all it allows. */
+export function warnBeforeClosing() {
+  const close = (event: BeforeUnloadEvent) => {
+    event.preventDefault();
+    event.returnValue = "";
+  };
+  window.addEventListener("beforeunload", close);
+  return () => window.removeEventListener("beforeunload", close);
+}
+
 export function useUnsavedChanges(dirty: boolean, message?: string) {
   useEffect(() => {
     if (!dirty) return;
     const removeGuard = addNavigationGuard(() =>
       confirmDiscardChanges(message),
     );
-    // Closing the tab can only use the browser's own prompt.
-    const close = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", close);
+    const stopWarning = warnBeforeClosing();
     return () => {
       removeGuard();
-      window.removeEventListener("beforeunload", close);
+      stopWarning();
     };
   }, [dirty, message]);
 }

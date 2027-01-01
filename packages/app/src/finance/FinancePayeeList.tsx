@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { ListRow, type ListRowItem } from "../shared/ListRow";
 import { countLabel, formatCalendarDate } from "../shared/labels";
 import { formatMoney } from "./financeFormat";
+import type { Categorize } from "./financeOverviewHandlers";
 import type { CreateRule } from "./financeRuleAction";
 import {
   PayeeActionForm,
@@ -24,11 +25,7 @@ interface PayeeListActions {
   categories: ExpenseCategory[];
   /** Every transaction the filters match; a payee's are those under its name. */
   matching: FinanceTransaction[];
-  /** Gives transactions one category (null clears it); true once saved. */
-  onCategorizeMany: (
-    transactions: FinanceTransaction[],
-    categoryId: string | null,
-  ) => Promise<boolean>;
+  onCategorize: Categorize;
   /**
    * Creates a payee's rule as Finance's action (its busy state, messages,
    * and reload outlive this view); resolves whether it saved.
@@ -46,7 +43,7 @@ export function FinancePayeeList({
   busy,
   categories,
   matching,
-  onCategorizeMany,
+  onCategorize,
   onCreateRule,
   onSelect,
   payees,
@@ -61,7 +58,8 @@ export function FinancePayeeList({
       else next.delete(payee);
       return next;
     });
-  // A save closes its form once it lands, unless the form changed since.
+  // Categorizing closes the form at once and saves in the background. A rule
+  // closes its form once it saves, unless the form changed since.
   async function submit(payee: string) {
     const form = current.current.get(payee);
     if (!form) return;
@@ -74,12 +72,13 @@ export function FinancePayeeList({
       });
     }
   }
-  function save(payee: string, input: PayeeForm) {
+  async function save(payee: string, input: PayeeForm) {
     if (input.action === "categorize") {
-      return onCategorizeMany(
+      onCategorize(
         matching.filter((row) => transactionTitle(row) === payee),
         input.categoryId === uncategorizedValue ? null : input.categoryId,
       );
+      return true;
     }
     return onCreateRule({
       applyToExisting: input.applyToExisting,

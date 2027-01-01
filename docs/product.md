@@ -1242,30 +1242,41 @@ transactions at once: check rows (Shift-click checks a range), or the toolbar's
 checkbox for every shown row, then pick a category or **Uncategorized**. The
 toolbar's checkbox clears a partial selection, and changing filters starts a
 new one. Each changed transaction records its own category event; rows already
-in the category are left alone. Each category
-has a slug derived from its name and unique within the organization; renaming a
-category changes its slug, and `uncategorized` is reserved. Selecting a
-category's row, or **Show transactions** in its menu (the row's menu button
-or a right-click, which also offers **Rename** and **Delete**), opens
-`/finance/expenses/category/<slug>`, the overview filtered to that category's
-transactions in the chosen period. Categories has the overview's period
-choice (**All time**, **Current year**, **Previous year**, by transaction
-date), shared with the overview, and each row counts the category's
-transactions in that period and sums their amounts as rows show them
-(spending negative, refunds offsetting it, pending included), one amount per
-currency. **Hide categories with no transactions** leaves
-out categories with none in the period and says how many it hides; the choice
-is kept on the device. Deleting a category leaves all of its transactions
-uncategorized, whatever the period. Creating, renaming (with the old and new
-name and slug), deleting (with how many transactions it leaves uncategorized),
-and adding the common set (naming the categories added) appear in Activity under
-**Expense categories**, which requires Finance access. `/finance/reports` totals
-expenses by category over a period: posted outflows count as spending, refunds
-assigned to a category reduce it, and unassigned transfers and loan or card
-payments are reported separately so money moved between the organization's own
-accounts is not double-counted. Totals are grouped by currency. Earlier
-free-text category overrides were converted into categories by migration
-`0034`.
+in the category are left alone.
+
+Category changes show at once and save in the background, so the list stays
+usable: one request at a time, in the order chosen, sending only a row's latest
+choice and the rows waiting for one category together (up to 250). Finance
+reads its data again once they have all saved. Leaving Finance does not
+interrupt them. While any are unsaved, closing the tab warns; signing out,
+adding or switching account, and switching, joining, or leaving an organization
+wait up to five seconds and then ask. A failed request puts back only its own
+rows, and a message on Finance's pages, kept until someone returns to them,
+names the rows with **Retry**. Report totals, and adding or applying a rule,
+wait for every change to save, and a transaction's page for its own.
+
+Each category has a slug derived from its name and unique within the
+organization; renaming a category changes its slug, and `uncategorized` is
+reserved. Selecting a category's row, or **Show transactions** in its menu (the
+row's menu button or a right-click, which also offers **Rename** and
+**Delete**), opens `/finance/expenses/category/<slug>`, the overview filtered
+to that category's transactions in the chosen period. Categories has the
+overview's period choice (**All time**, **Current year**, **Previous year**, by
+transaction date), shared with the overview, and each row counts the category's
+transactions in that period and sums their amounts as rows show them (spending
+negative, refunds offsetting it, pending included), one amount per currency.
+**Hide categories with no transactions** leaves out categories with none in the
+period and says how many it hides; the choice is kept on the device. Deleting a
+category leaves all of its transactions uncategorized, whatever the period.
+Creating, renaming (with the old and new name and slug), deleting (with how
+many transactions it leaves uncategorized), and adding the common set (naming
+the categories added) appear in Activity under **Expense categories**, which
+requires Finance access. `/finance/reports` totals expenses by category over a
+period: posted outflows count as spending, refunds assigned to a category
+reduce it, and unassigned transfers and loan or card payments are reported
+separately so money moved between the organization's own accounts is not
+double-counted. Totals are grouped by currency. Earlier free-text category
+overrides were converted into categories by migration `0034`.
 
 Selecting a category in Reports opens `/finance/reports/category/<slug>` (or
 `/finance/reports/category/uncategorized`), which lists the transactions its
