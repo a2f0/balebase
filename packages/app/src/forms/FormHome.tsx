@@ -18,9 +18,10 @@ import type {
   FormSummary,
   FormTemplateSummary,
 } from "@balebase/validators/forms";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { balebase } from "../balebase";
 import { ErrorToast } from "../billing/ErrorToast";
+import { usePageQuery } from "../routing/usePageQuery";
 import { InfiniteScroll } from "../shared/InfiniteScroll";
 import { countLabel, formatDate } from "../shared/labels";
 import { useAction } from "../shared/useAction";
@@ -100,23 +101,11 @@ export function FormHome({
   );
 }
 
-/**
- * Active or deleted form runs, paged. `?view=deleted` opens the deleted list
- * once (Back from a discarded form) and then leaves the address.
- */
+/** Active form runs, or with `?view=deleted` the deleted ones, paged. */
 function useFormRunList() {
-  const [view, setView] = useState<FormRunView>(() =>
-    new URLSearchParams(window.location.search).get("view") === "deleted"
-      ? "deleted"
-      : "active",
-  );
-
-  useEffect(() => {
-    if (window.location.search) {
-      window.history.replaceState(window.history.state, "", "/forms");
-    }
-  }, []);
-
+  const { change, query } = usePageQuery();
+  const view: FormRunView =
+    query.get("view") === "deleted" ? "deleted" : "active";
   const fetchPage = useCallback(
     async (cursor?: string) => {
       const page = await balebase().api.forms.listRuns(cursor, view);
@@ -126,7 +115,8 @@ function useFormRunList() {
   );
   return {
     ...useCursorPages(fetchPage, "Could not load forms."),
-    changeView: setView,
+    changeView: (next: FormRunView) =>
+      change({ view: next === "deleted" ? next : undefined }),
     view,
   };
 }

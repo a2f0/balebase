@@ -6,11 +6,12 @@ import type {
 } from "@balebase/validators/finance";
 import { act } from "react";
 import { installDom } from "../testing/dom";
+import { TestPage } from "../testing/TestPage";
 import { FinanceRules } from "./FinanceRules";
 
-const { click, fill, mount, queryButton, respond, settle, window } = installDom(
-  { url: "http://localhost:5173/finance/rules" },
-);
+const { click, fill, mount, queryButton, respond, settle } = installDom({
+  url: "http://localhost:5173/finance/rules",
+});
 
 const nothingToSave = async () => undefined;
 /** Waits for Finance's category changes, as its queue does. */
@@ -96,6 +97,7 @@ function page(
   return (
     <>
       <FinanceRules
+        carriedPath={(path) => path}
         categories={shown}
         categoriesSaved={() => categoriesSaved()}
         onChanged={async () => {
@@ -335,13 +337,21 @@ describe("categorization rules", () => {
 
   it("fills the payee a transaction's menu sent, once", async () => {
     stubApi([]);
-    window.history.replaceState(null, "", "/finance/rules?payee=Shell+%26+Co");
-    const { container } = await render();
+    const moves: string[] = [];
+    const { container } = await mount(
+      <TestPage
+        onMove={(path) => moves.push(path)}
+        path="/finance/rules?payee=Shell+%26+Co"
+      >
+        {page({ changed: 0, navigated: [], refused: 0 }, categories)}
+      </TestPage>,
+    );
+    await settle();
     expect(
       container.querySelector<HTMLInputElement>('input[placeholder="Shell"]')
         ?.value,
     ).toBe("Shell & Co");
-    expect(window.location.search).toBe("");
+    expect(moves).toEqual(["/finance/rules"]);
   });
 
   it("fills transactions only once category changes have saved", async () => {

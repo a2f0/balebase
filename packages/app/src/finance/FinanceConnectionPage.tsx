@@ -11,7 +11,6 @@ import {
   PageHeader,
   PageSection,
   Toast,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type {
   FinanceConnectionAccount,
@@ -28,6 +27,7 @@ import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
 import { BackLink } from "../routing/BackLink";
 import { useReturn } from "../routing/PageRoute";
+import { usePageTabs } from "../routing/usePageTabs";
 import { AppLink } from "../shared/AppLink";
 import { countLabel, formatDateTime, formatLabel } from "../shared/labels";
 import { useAction } from "../shared/useAction";
@@ -116,7 +116,7 @@ export function FinanceConnectionPage({
 
 /** A connection's overview, accounts, source data, and history tabs. */
 function useConnectionSections() {
-  return useSectionTabs([
+  return usePageTabs([
     { id: "overview", label: "Overview" },
     { id: "accounts", label: "Accounts" },
     { id: "source", label: "Source data" },

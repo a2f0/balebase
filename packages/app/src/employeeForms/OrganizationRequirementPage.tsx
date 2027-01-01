@@ -7,12 +7,12 @@ import {
   LoadingState,
   SectionTabs,
   Toast,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type { EmployeeRequirement } from "@balebase/validators/employeeForms";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { usePaidFeaturesEnabled } from "../organizations/PaidFeatures";
 import { BackLink } from "../routing/BackLink";
+import { usePageTabs } from "../routing/usePageTabs";
 import { AppButtonLink, AppLink } from "../shared/AppLink";
 import { formatCalendarDate, formatDate } from "../shared/labels";
 import {
@@ -136,7 +136,7 @@ export function RequirementSections({
   onNavigate: (pathname: string) => void;
   requirement: EmployeeRequirement;
 }) {
-  const sections = useSectionTabs([
+  const sections = usePageTabs([
     { id: "details", label: "Details" },
     { id: "activity", label: "Activity" },
   ]);

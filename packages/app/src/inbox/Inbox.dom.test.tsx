@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import type {
   InboundEmailDetail,
   InboxFolder,
 } from "@balebase/validators/inbox";
 import { act } from "react";
 import { installDom } from "../testing/dom";
+import { TestPage } from "../testing/TestPage";
 import { Inbox } from "./Inbox";
 
 const {
@@ -18,15 +19,16 @@ const {
 } = installDom({ url: "http://localhost:5173/inbox" });
 let container: HTMLElement;
 
-afterEach(() => {
-  dom.history.replaceState(null, "", "/inbox");
-});
-
-async function render() {
+/** The Inbox at `path`; returns the addresses it moves to. */
+async function render(path = "/inbox") {
+  const moves: string[] = [];
   ({ container } = await mount(
-    <Inbox canManage={false} canAccessFinance={false} onNavigate={() => {}} />,
+    <TestPage onMove={(path) => moves.push(path)} path={path}>
+      <Inbox canManage={false} canAccessFinance={false} onNavigate={() => {}} />
+    </TestPage>,
   ));
   await settle();
+  return moves;
 }
 
 function fixture(linkCount = 0, listed = true, unlink?: Promise<void>) {
@@ -302,9 +304,9 @@ describe("Inbox, mounted", () => {
         address: "default@example.org",
       });
     });
-    dom.history.replaceState(null, "", "/inbox?email=email-1&folder=archived");
-    await render();
+    const moves = await render("/inbox?email=email-1&folder=archived");
     await click("Trash");
+    expect(moves).toEqual(["/inbox?folder=archived", "/inbox?folder=trash"]);
     await act(async () =>
       delayed.resolve(Response.json({ emails: [], mailboxId: "old" })),
     );
@@ -322,10 +324,10 @@ describe("Inbox, mounted", () => {
   it("opens a linked archived email even when the listing is empty", async () => {
     const { setStatus } = fixture(1, false);
     setStatus("archived");
-    dom.history.replaceState(null, "", "/inbox?email=email-1&folder=archived");
-    await render();
+    const moves = await render("/inbox?email=email-1&folder=archived");
     expect(button("Archived").getAttribute("aria-pressed")).toBe("true");
     expect(container.textContent).toContain("Your purchase receipt");
-    expect(dom.location.search).toBe("");
+    // The message leaves the address, so a reload opens its folder normally.
+    expect(moves).toEqual(["/inbox?folder=archived"]);
   });
 });

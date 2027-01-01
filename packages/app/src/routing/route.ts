@@ -28,4 +28,7 @@ export type Navigate = (path: string, options?: NavigateOptions) => void;
  * reports whether it did. Back returns to a list as it was left, which a new
  * entry for the same list could not.
  */
-export type StepBack = (accepts: (pathname: string) => boolean) => boolean;
+export type StepBack = (accepts: IsPage) => boolean;
+
+/** Whether an address shows the page meant, whatever its filters. */
+export type IsPage = (pathname: string, search: string) => boolean;

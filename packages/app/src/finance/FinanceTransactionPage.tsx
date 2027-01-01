@@ -8,7 +8,6 @@ import {
   PageBody,
   PageHeader,
   PageSection,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type {
   FinanceTransaction,
@@ -19,10 +18,11 @@ import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
 import { IssueList } from "../issues/IssueList";
 import { BackLink } from "../routing/BackLink";
+import { usePageTabs } from "../routing/usePageTabs";
 import { useAction } from "../shared/useAction";
 import {
   financePath,
-  isFinanceOverview,
+  listsTransactions,
   transactionIssuePath,
 } from "../workspace/workspacePaths";
 import { categorySaved, categorySavedElsewhere } from "./categoryQueue";
@@ -54,7 +54,7 @@ export function FinanceTransactionPage({
     () => ({ status: "all", type: "finance_transaction", targetId: id, q: "" }),
     [id],
   );
-  const sections = useSectionTabs([
+  const sections = usePageTabs([
     { id: "issues", label: "Issues" },
     { id: "source", label: "Source data" },
     { id: "activity", label: "Activity" },
@@ -74,7 +74,7 @@ export function FinanceTransactionPage({
         back={
           <BackLink
             href={financePath}
-            isList={isFinanceOverview}
+            isList={listsTransactions}
             onNavigate={onNavigate}
           >
             Transactions

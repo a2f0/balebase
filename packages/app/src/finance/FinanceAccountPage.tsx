@@ -11,12 +11,12 @@ import {
   PageBody,
   PageHeader,
   PageSection,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type { FinanceAccountDetail } from "@balebase/validators/finance";
 import { useCallback } from "react";
 import { balebase } from "../balebase";
 import { BackLink } from "../routing/BackLink";
+import { usePageTabs } from "../routing/usePageTabs";
 import { AppLink } from "../shared/AppLink";
 import {
   formatCalendarDate,
@@ -46,7 +46,7 @@ export function FinanceAccountPage({
   scope?: CacheScope | undefined;
 }) {
   const { data, error, guard, setData } = useAccount(id, scope);
-  const sections = useSectionTabs([
+  const sections = usePageTabs([
     { id: "overview", label: "Overview" },
     { id: "transactions", label: "Recent transactions" },
     { id: "source", label: "Source data" },

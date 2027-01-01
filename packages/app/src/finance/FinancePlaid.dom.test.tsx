@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, it } from "bun:test";
-import type {
-  FinanceConnection,
-  FinanceData,
-} from "@balebase/validators/finance";
+import type { FinanceData } from "@balebase/validators/finance";
 import { act } from "react";
 import { installDom } from "../testing/dom";
 import { Finance } from "./Finance";
+import { brokenConnection as broken } from "./financeFixture";
 
 const {
   mount,
@@ -16,18 +14,6 @@ const {
   globals: (window) => ({ localStorage: window.localStorage }),
 });
 
-const broken: FinanceConnection = {
-  accountCount: 4,
-  createdAt: "2026-10-17T17:26:46.998Z",
-  dailySync: true,
-  errorCode: "ITEM_LOGIN_REQUIRED",
-  id: "axos",
-  institutionId: "ins_138430",
-  institutionName: "Axos Bank - Personal",
-  lastSyncedAt: "2026-10-27T00:01:01.686Z",
-  status: "error",
-  syncStatus: "failed",
-};
 const data: FinanceData = {
   accounts: [],
   categories: [],
@@ -109,7 +95,7 @@ beforeEach(() => {
 
 async function mountConnections() {
   ({ container } = await mount(
-    <Finance onNavigate={() => {}} pathname="/finance/connections" />,
+    <Finance onNavigate={() => {}} pathname="/finance/connections" search="" />,
   ));
 }
 

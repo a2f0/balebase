@@ -28,7 +28,15 @@ function fakeWindow(height: number, stored = new Map<string, string>()) {
     addEventListener: (type: string, listener: () => void) =>
       listenersOf(type).add(listener),
     clearTimeout: (timer: () => void) => timers.delete(timer),
-    document: { body: {} },
+    document: {
+      body: { style: { removeProperty() {}, setProperty() {} } },
+      documentElement: {
+        clientHeight: 0,
+        get scrollHeight() {
+          return page.height;
+        },
+      },
+    },
     history: { scrollRestoration: "auto" },
     removeEventListener: (type: string, listener: () => void) =>
       listenersOf(type).delete(listener),
@@ -58,6 +66,7 @@ function fakeWindow(height: number, stored = new Map<string, string>()) {
     },
     grow: (height: number) => {
       page.height = height;
+      page.top = Math.min(page.top, height);
       for (const changed of [...observers]) changed();
     },
     page,
@@ -109,6 +118,31 @@ describe("scroll memory", () => {
     emit(type);
     grow(2_000);
     expect(page.top).toBe(100);
+  });
+
+  it("stops following once the page is scrolled by other means", () => {
+    const { browser, grow, page } = fakeWindow(5_000);
+    const memory = createScrollMemory(browser);
+    page.top = 1_200;
+    memory.leave("list");
+    page.height = 400;
+    memory.restore("list");
+    page.top = 150;
+    grow(2_000);
+    expect(page.top).toBe(150);
+  });
+
+  it("keeps following a page that shrinks before it grows", () => {
+    const { browser, grow, page } = fakeWindow(5_000);
+    const memory = createScrollMemory(browser);
+    page.top = 1_200;
+    memory.leave("list");
+    page.height = 400;
+    memory.restore("list");
+    grow(100);
+    expect(page.top).toBe(100);
+    grow(2_000);
+    expect(page.top).toBe(1_200);
   });
 
   it("stops following after a while, or once another page shows", () => {

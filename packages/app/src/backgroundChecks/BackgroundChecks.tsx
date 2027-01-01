@@ -121,10 +121,11 @@ function BackgroundCheckList({
                 );
                 created = ids[0];
               }, "Background check added.");
-              if (!created || tag !== requestTag.current) return;
-              // Back then shows the list with the check in it.
+              if (!created) return;
+              // Left open, the form would ask for the same check again.
               setRequesting(false);
-              onNavigate(backgroundCheckPath(created));
+              if (tag === requestTag.current)
+                onNavigate(backgroundCheckPath(created));
             }}
           />
         )}

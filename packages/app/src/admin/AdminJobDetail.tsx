@@ -8,11 +8,11 @@ import {
   PageHeader,
   PageSection,
   Toast,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type { JobDefinition } from "@balebase/validators/adminJobs";
 import { useState } from "react";
 import { BackLink } from "../routing/BackLink";
+import { usePageTabs } from "../routing/usePageTabs";
 import { formatDateTime } from "../shared/labels";
 import { adminJobPath } from "../workspace/workspacePaths";
 import { AdminIdentity } from "./AdminIdentity";
@@ -36,7 +36,7 @@ export function AdminJobDetail({
   const catalog = useJobCatalog();
   const job = catalog.data?.find(({ id }) => id === jobId);
   const [startedRun, setStartedRun] = useState<StartedRun>();
-  const sections = useSectionTabs([
+  const sections = usePageTabs([
     { id: "history", label: "Run history" },
     job?.manual && { id: "schedule", label: "Schedule changes" },
     job?.manual && { id: "requests", label: "Manual requests" },

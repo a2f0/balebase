@@ -6,6 +6,7 @@ import { IntersectionObserverFixture } from "../testing/intersectionObserver";
 import { transactionIssuePath } from "../workspace/workspacePaths";
 import { createFinanceDomHarness, isFeed } from "./financeDomFixture";
 import {
+  brokenConnection,
   financeData as data,
   datedTransactions as dated,
   financeDomTransaction as transaction,
@@ -24,6 +25,7 @@ const {
   button,
   choose,
   click,
+  follow,
   menuItems,
   moneyTotals,
   mountFinance,
@@ -36,6 +38,21 @@ const {
 } = finance;
 
 describe("Finance filters", () => {
+  it("lists every transaction when the address names another organization's account", async () => {
+    respond(() =>
+      Response.json({
+        ...data,
+        transactions: [transaction("Fuel", { accountId: "checking" })],
+      }),
+    );
+    await mountFinance("/finance?account=elsewhere");
+    expect(selectedAccounts()).toEqual([]);
+    expect(rowNames()).toEqual(["Fuel"]);
+    // The next choice leaves it out of the address too.
+    await click("Checking");
+    expect(finance.currentPath).toBe("/finance?account=checking");
+  });
+
   it("filters saved transactions on the device without asking the server again", async () => {
     let requests = 0;
     respond(() => {
@@ -94,7 +111,7 @@ describe("Finance filters", () => {
     await click("Current year");
     await click("Uncategorized expenses");
     expect(finance.currentPath).toBe(
-      "/finance/expenses/category/uncategorized",
+      `/finance/expenses/category/uncategorized?account=checking&account=savings&year=${year}`,
     );
     // Uncategorized expenses leave out categorized rows, transfers, and refunds.
     expect(rowNames()).toEqual(["Fuel", "Rent"]);
@@ -125,7 +142,7 @@ describe("Finance filters", () => {
     expect(requests).toBe(2);
   });
 
-  it("shows saved transactions a page at a time and starts over when filters change", async () => {
+  it("shows each list of saved transactions a page at a time", async () => {
     const rows = dated(
       Array.from({ length: 300 }, (_, index) => `Row ${index}`),
     );
@@ -149,8 +166,9 @@ describe("Finance filters", () => {
     expect(rowNames()).toHaveLength(250);
     expect(finance.container.textContent).toContain("250 of 299 shown");
     expect(moneyTotals()).toEqual(["$0.00", "$2,990.00"]);
+    // A list shown again is as long as it was, so Back can find its place.
     await click("All time");
-    expect(rowNames()).toHaveLength(250);
+    expect(rowNames()).toHaveLength(300);
     expect(requests).toBe(2);
   });
 
@@ -208,7 +226,7 @@ describe("Finance filters", () => {
     expect(requests).toBe(2);
   });
 
-  it("orders searched payee totals and retains each view's sort through drilldown", async () => {
+  it("orders searched payee totals and keeps the payees' order through drilldown", async () => {
     respond(() =>
       Response.json({
         ...data,
@@ -229,7 +247,8 @@ describe("Finance filters", () => {
     await sortHistory("-payee");
     expect(rowNames()).toEqual(["Zulu", "Middle", "Alpha"]);
     await click("By payee");
-    expect(payeeNames()).toEqual(["Alpha", "Middle", "Zulu"]);
+    // Both views can order by payee; only payees can by their totals.
+    expect(payeeNames()).toEqual(["Zulu", "Middle", "Alpha"]);
     expect(finance.container.textContent).toContain(
       "3 payees · 3 transactions",
     );
@@ -238,32 +257,23 @@ describe("Finance filters", () => {
     expect(payeeNames()).toEqual(["Middle", "Alpha", "Zulu"]);
     await sortHistory("-total");
     expect(payeeNames()).toEqual(["Zulu", "Alpha", "Middle"]);
-    await sortHistory("-payee");
-    expect(payeeNames()).toEqual(["Zulu", "Middle", "Alpha"]);
-    await sortHistory("payee");
-    expect(payeeNames()).toEqual(["Alpha", "Middle", "Zulu"]);
+    // Transactions, which have no totals to order by, are newest first.
     await click("Transactions");
     expect(rowNames()).toEqual(["Zulu", "Middle", "Alpha"]);
-    await sortHistory("payee");
-    expect(rowNames()).toEqual(["Alpha", "Middle", "Zulu"]);
     await click("By payee");
-    expect(payeeNames()).toEqual(["Alpha", "Middle", "Zulu"]);
-    const alpha = finance.container.querySelector<HTMLButtonElement>(
-      '[aria-label="Show transactions for Alpha"]',
-    );
-    if (!alpha) throw new Error("Missing Alpha payee");
-    await act(async () => alpha.click());
+    expect(payeeNames()).toEqual(["Zulu", "Alpha", "Middle"]);
+    await follow("Alpha");
     expect(rowNames()).toEqual(["Alpha"]);
     expect(moneyTotals()).toEqual(["$0.00", "$40.00"]);
-    await click("Name: Alpha");
-    expect(rowNames()).toEqual(["Alpha", "Middle", "Zulu"]);
+    await follow("All transactions");
+    expect(payeeNames()).toEqual(["Zulu", "Alpha", "Middle"]);
     await searchHistory("absent");
     expect(rowNames()).toEqual([]);
     expect(finance.container.textContent).toContain(
       "No transactions match these filters",
     );
     await click("Clear filters");
-    expect(rowNames()).toHaveLength(4);
+    expect(payeeNames()).toEqual(["Zulu", "Middle", "Alpha"]);
   });
 
   it("composes substring search with category, account, and year filters", async () => {
@@ -408,14 +418,12 @@ describe("Finance filters", () => {
       "2 payees · 255 transactions",
     );
     expect(moneyTotals()).toEqual(["$0.00", "$2,565.50"]);
-    // Choosing a payee lists its transactions under the same filters.
-    const name = finance.container.querySelector<HTMLButtonElement>(
-      '[aria-label="Show transactions for Shell"]',
+    // Choosing a payee opens its transactions under the same filters.
+    await follow("Shell");
+    expect(finance.currentPath).toBe(
+      `/finance/expenses/category/uncategorized?payee=Shell&view=payees&year=${year}`,
     );
-    if (!name) throw new Error("No Shell payee");
-    await act(async () => name.click());
-    expect(button("By payee").getAttribute("aria-pressed")).toBe("false");
-    expect(button("Name: Shell").getAttribute("aria-pressed")).toBe("true");
+    expect(finance.container.textContent).not.toContain("By payee");
     expect(new Set(rowNames())).toEqual(new Set(["Shell"]));
     expect(finance.container.textContent).toContain("250 of 254 shown");
     expect(moneyTotals()).toEqual(["$0.00", "$2,540.00"]);
@@ -557,7 +565,7 @@ describe("Finance filters", () => {
         path: "/api/finance/transactions/category",
       },
     ]);
-    expect(finance.currentPath).toBe("/finance");
+    expect(finance.currentPath).toBe("/finance?view=payees");
     expect(button("By payee").getAttribute("aria-pressed")).toBe("true");
     expect(
       finance.container.querySelector("form.financePayeeAction"),
@@ -683,7 +691,7 @@ describe("Finance filters", () => {
         path: "/api/finance/categorization-rules",
       },
     ]);
-    expect(finance.currentPath).toBe("/finance");
+    expect(finance.currentPath).toBe("/finance?view=payees");
     expect(form.isConnected).toBe(false);
     expect(finance.container.textContent).toContain(
       "Added a rule for “Shell” and categorized 2 transactions.",
@@ -836,7 +844,7 @@ describe("Finance filters", () => {
     ).toBeNull();
   });
 
-  it("annotates, raises an issue, or filters by name from a row's menu", async () => {
+  it("annotates, raises an issue, or opens the payee from a row's menu", async () => {
     respond(() =>
       Response.json({
         ...data,
@@ -893,11 +901,17 @@ describe("Finance filters", () => {
     ).not.toBeNull();
     await openRowMenu("Shell");
     await choose("Show only “Shell”");
+    expect(finance.currentPath).toBe("/finance?payee=Shell");
     expect(rowNames()).toEqual(["Shell", "Shell", "Shell"]);
-    expect(button("Name: Shell").getAttribute("aria-pressed")).toBe("true");
     await click("Previous year");
     expect(rowNames()).toEqual(["Shell", "Shell"]);
-    await click("Name: Shell");
+    // Every row there is the payee's, and clearing filters keeps them so.
+    await openRowMenu("Shell");
+    expect(menuItems()).not.toContain("Show only “Shell”");
+    await click("Clear filters");
+    expect(rowNames()).toEqual(["Shell", "Shell", "Shell"]);
+    await click("Previous year");
+    await follow("All transactions");
     expect(rowNames()).toEqual(["Olive Garden", "Shell", "Shell"]);
     await click("All time");
     expect(rowNames()).toEqual(["Shell", "Olive Garden", "Shell", "Shell"]);
@@ -907,6 +921,35 @@ describe("Finance filters", () => {
     await openRowMenu("Shell");
     await choose("Create rule for “Shell”");
     expect(finance.currentPath).toBe("/finance/rules?payee=Shell");
+  });
+
+  it("keeps the year on the way to a payee's rule and back", async () => {
+    respond(() =>
+      Response.json({
+        ...data,
+        transactions: [
+          transaction("Shell", { transactionDate: `${year}-05-01` }),
+        ],
+      }),
+    );
+    await mountFinance(`/finance?q=shell&year=${year}`);
+    await openRowMenu("Shell");
+    await choose("Create rule for “Shell”");
+    expect(finance.currentPath).toBe(`/finance/rules?payee=Shell&year=${year}`);
+    await follow("Overview");
+    expect(finance.currentPath).toBe(`/finance?year=${year}`);
+  });
+
+  it("keeps the year on the way to connections that need review", async () => {
+    respond(() =>
+      Response.json({
+        ...data,
+        connections: [brokenConnection],
+      }),
+    );
+    await mountFinance("/finance?year=2025");
+    await click("Review connections");
+    expect(finance.currentPath).toBe("/finance/connections?year=2025");
   });
 
   it("offers Create rule only once there is a category to give", async () => {

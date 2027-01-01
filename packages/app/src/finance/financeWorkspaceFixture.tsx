@@ -35,7 +35,7 @@ export function FinanceWorkspace({
             ? { kept: false, name: pathname }
             : { kept: true, name: "/finance" }
         }
-        render={({ navigate, route: { pathname } }) =>
+        render={({ navigate, route: { pathname, search } }) =>
           financeRecordForPath(pathname) ? (
             record
           ) : (
@@ -45,6 +45,7 @@ export function FinanceWorkspace({
               opensPeriod="allTime"
               pathname={pathname}
               scope={scope}
+              search={search}
             />
           )
         }

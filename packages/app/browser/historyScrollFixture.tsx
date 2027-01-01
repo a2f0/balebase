@@ -106,7 +106,7 @@ export function mount(
     mode === "jobs" ? (
       <AdminJobHistory jobs={[]} initialRun={undefined} />
     ) : (
-      <Finance pathname="/finance" onNavigate={() => {}} />
+      <Finance onNavigate={() => {}} pathname="/finance" search="" />
     ),
   );
 }

@@ -25,7 +25,6 @@ import {
 } from "../workspace/workspacePaths";
 import {
   categoryShare,
-  presetRange,
   type ReportPreset,
   type ReportRange,
   reportPresets,
@@ -40,6 +39,12 @@ import {
   ReportCategoryBack,
   type ReportCategoryProps,
 } from "./FinanceReportCategory";
+import {
+  carriedReport,
+  changedPeriod,
+  type ReportPeriod,
+  reportPeriodAt,
+} from "./financeAddress";
 import { formatMoney } from "./financeFormat";
 
 /**
@@ -59,32 +64,32 @@ export function FinanceReports({
   /** The report was refused: access ended. */
   onRefused: (cause: unknown) => Promise<void>;
 }) {
-  const [preset, setPreset] = useState<ReportPreset>("this-month");
-  const [custom, setCustom] = useState<ReportRange>(() =>
-    presetRange("this-month", new Date()),
-  );
-  const range = preset === "custom" ? custom : presetRange(preset, new Date());
+  const { address, onNavigate } = listing;
+  const { preset, range } = reportPeriodAt(address.search, new Date());
+  const changePeriod = (period: ReportPeriod) =>
+    onNavigate(changedPeriod(address, period), { replace: true });
   const invalid = Boolean(range.from && range.to && range.from > range.to);
   const controls = (
     <ReportControls
-      custom={custom}
       invalid={invalid}
-      onCustom={setCustom}
-      onPreset={setPreset}
+      // Custom dates start from the period they replace.
+      onPreset={(preset) => changePeriod({ preset, range })}
+      onRange={(range) => changePeriod({ preset: "custom", range })}
       preset={preset}
+      range={range}
     />
   );
   if (category) {
     return (
       <>
         <div className="stack">
-          <ReportCategoryBack onNavigate={listing.onNavigate} />
+          <ReportCategoryBack {...listing} category={category} />
           {controls}
         </div>
         <FinanceReportCategory
           {...listing}
           category={category}
-          key={financeReportPath(category)}
+          key={address.pathname}
           range={range}
         />
       </>
@@ -96,9 +101,10 @@ export function FinanceReports({
       categories={listing.data.categories}
       controls={controls}
       invalid={invalid}
-      onNavigate={listing.onNavigate}
+      onNavigate={onNavigate}
       onRefused={onRefused}
       range={range}
+      search={address.search}
     />
   );
 }
@@ -112,6 +118,7 @@ function ReportTotals({
   onNavigate,
   onRefused,
   range,
+  search,
 }: {
   busy: boolean;
   categories: ExpenseCategory[];
@@ -120,6 +127,7 @@ function ReportTotals({
   onNavigate: (pathname: string) => void;
   onRefused: (cause: unknown) => Promise<void>;
   range: ReportRange;
+  search: string;
 }) {
   const state = useExpenseReport(range, invalid, busy, onRefused);
   return (
@@ -132,6 +140,10 @@ function ReportTotals({
         categories={categories}
         onNavigate={onNavigate}
         range={range}
+        // A category opens for the same period.
+        reportPath={(category) =>
+          carriedReport(financeReportPath(category), search)
+        }
         state={state}
       />
       <p className="financeReportNote">
@@ -186,17 +198,17 @@ function useExpenseReport(
 }
 
 function ReportControls({
-  custom,
   invalid,
-  onCustom,
   onPreset,
+  onRange,
   preset,
+  range,
 }: {
-  custom: ReportRange;
   invalid: boolean;
-  onCustom: (range: ReportRange) => void;
   onPreset: (preset: ReportPreset) => void;
+  onRange: (range: ReportRange) => void;
   preset: ReportPreset;
+  range: ReportRange;
 }) {
   return (
     <div className="financeReportControls">
@@ -220,10 +232,10 @@ function ReportControls({
               aria-invalid={invalid || undefined}
               className="input inputSm"
               onChange={(event) =>
-                onCustom({ ...custom, from: event.target.value || null })
+                onRange({ ...range, from: event.target.value || null })
               }
               type="date"
-              value={custom.from ?? ""}
+              value={range.from ?? ""}
             />
           </Field>
           <Field label="To">
@@ -231,10 +243,10 @@ function ReportControls({
               aria-invalid={invalid || undefined}
               className="input inputSm"
               onChange={(event) =>
-                onCustom({ ...custom, to: event.target.value || null })
+                onRange({ ...range, to: event.target.value || null })
               }
               type="date"
-              value={custom.to ?? ""}
+              value={range.to ?? ""}
             />
           </Field>
           {invalid && (
@@ -252,11 +264,13 @@ function ReportContent({
   categories,
   onNavigate,
   range,
+  reportPath,
   state,
 }: {
   categories: ExpenseCategory[];
   onNavigate: (pathname: string) => void;
   range: ReportRange;
+  reportPath: ReportPath;
   state: ExpenseReportState;
 }) {
   // Dates out of order total nothing; the period says how to fix them.
@@ -283,6 +297,7 @@ function ReportContent({
           key={currency.currency}
           onNavigate={onNavigate}
           rangeLabel={rangeLabel(range)}
+          reportPath={reportPath}
           showCurrency={multiple}
         />
       ))}
@@ -295,12 +310,14 @@ function CurrencyReport({
   currency,
   onNavigate,
   rangeLabel,
+  reportPath,
   showCurrency,
 }: {
   categories: ExpenseCategory[];
   currency: ExpenseReportCurrency;
   onNavigate: (pathname: string) => void;
   rangeLabel: string;
+  reportPath: ReportPath;
   showCurrency: boolean;
 }) {
   const [showEmpty, setShowEmpty] = useState(false);
@@ -351,7 +368,7 @@ function CurrencyReport({
         {[...active, ...(showEmpty ? empty : [])].map((item) => (
           <CategoryTotalRow
             currency={code}
-            href={categoryHref(item, categories)}
+            href={categoryHref(item, categories, reportPath)}
             spending={spending}
             item={item}
             key={item.id ?? "uncategorized"}
@@ -363,17 +380,19 @@ function CurrencyReport({
   );
 }
 
+/** The address of a category's expenses. */
+type ReportPath = (category: ExpenseCategoryFilters) => string;
+
 /** Where a total's expenses are listed, unless its category is unknown. */
 function categoryHref(
   item: ExpenseCategoryTotal,
   categories: ExpenseCategory[],
+  reportPath: ReportPath,
 ) {
   if (item.id === null)
-    return financeReportPath({ categorySlug: null, uncategorized: true });
+    return reportPath({ categorySlug: null, uncategorized: true });
   const slug = categories.find(({ id }) => id === item.id)?.slug;
-  return (
-    slug && financeReportPath({ categorySlug: slug, uncategorized: false })
-  );
+  return slug && reportPath({ categorySlug: slug, uncategorized: false });
 }
 
 function CategoryTotalRow({

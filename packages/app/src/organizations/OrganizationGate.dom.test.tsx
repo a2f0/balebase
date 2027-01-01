@@ -1,15 +1,12 @@
-import { afterEach, beforeAll, describe, expect, it } from "bun:test";
+import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import type { BillingStatus } from "@balebase/validators/billing";
 import { act, useState } from "react";
 import { installDom } from "../testing/dom";
+import { TestPage } from "../testing/TestPage";
 
-const {
-  clickLink,
-  mount,
-  respond,
-  settle,
-  window: dom,
-} = installDom({ url: "http://localhost:5173/" });
+const { clickLink, mount, respond, settle } = installDom({
+  url: "http://localhost:5173/",
+});
 let OrganizationGate: typeof import("./OrganizationGate").OrganizationGate;
 let OrganizationBilling: typeof import("../billing/OrganizationBilling").OrganizationBilling;
 let useOrganizationAccess: typeof import("./useOrganizationAccess").useOrganizationAccess;
@@ -51,10 +48,12 @@ function Workspace({ initialPath }: { initialPath: string }) {
         signOut={async () => {}}
       >
         {pathname === "/organization/billing" ? (
-          <OrganizationBilling
-            onPlanChanged={access.refresh}
-            organizationId="org-1"
-          />
+          <TestPage path={billingPath}>
+            <OrganizationBilling
+              onPlanChanged={access.refresh}
+              organizationId="org-1"
+            />
+          </TestPage>
         ) : (
           <p>Forms page</p>
         )}
@@ -63,8 +62,10 @@ function Workspace({ initialPath }: { initialPath: string }) {
   );
 }
 
-afterEach(() => {
-  dom.history.replaceState(null, "", "/");
+/** Where Billing opens; Stripe adds the Checkout session it returns from. */
+let billingPath = "";
+beforeEach(() => {
+  billingPath = "/organization/billing";
 });
 
 /** Serves the API; a confirmed Checkout gives the user a seat. */
@@ -131,11 +132,7 @@ describe("organization seat gate", () => {
     expect(container.textContent).not.toContain("Forms page");
 
     // Stripe returns here; Billing confirms after access already loaded.
-    dom.history.replaceState(
-      null,
-      "",
-      "/forms?checkout=success&session_id=cs_paid",
-    );
+    billingPath = "/organization/billing?checkout=success&session_id=cs_paid";
     await click(link("Go to Billing"));
     expect(container.textContent).toContain("Your Pro subscription is active.");
     expect(requests.filter((path) => path.endsWith("/access"))).toHaveLength(2);

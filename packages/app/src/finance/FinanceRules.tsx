@@ -6,12 +6,15 @@ import { useFinanceSave } from "./financeSave";
 
 /** Finance's Rules tab: categorization rules and the form that adds them. */
 export function FinanceRules({
+  carriedPath,
   categories,
   categoriesSaved,
   onChanged,
   onNavigate,
   onRefused,
 }: {
+  /** Another Finance page's address, with the year and accounts kept. */
+  carriedPath: (path: string) => string;
   categories: ExpenseCategory[] | undefined;
   /** Waits for category changes to save; throws if some did not. */
   categoriesSaved: () => Promise<void>;
@@ -32,7 +35,10 @@ export function FinanceRules({
       {categories?.length === 0 && (
         <Banner
           actions={
-            <Button onClick={() => onNavigate(financeCategoriesPath)} size="sm">
+            <Button
+              onClick={() => onNavigate(carriedPath(financeCategoriesPath))}
+              size="sm"
+            >
               Open categories
             </Button>
           }

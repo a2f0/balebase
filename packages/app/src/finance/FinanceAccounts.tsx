@@ -17,9 +17,13 @@ import type {
 } from "@balebase/validators/finance";
 import { AppLink } from "../shared/AppLink";
 import { countLabel, formatDate, formatLabel } from "../shared/labels";
-import { financeConnectionPath } from "../workspace/workspacePaths";
+import {
+  financeConnectionPath,
+  financeConnectionsPath,
+} from "../workspace/workspacePaths";
 import { syncPending } from "./financeConnectionActions";
 import { formatMoney } from "./financeFormat";
+import type { OverviewHandlers } from "./financeOverviewHandlers";
 
 interface ConnectionHandlers {
   busy: boolean;
@@ -107,9 +111,10 @@ function ConnectionList({
  * that stopped syncing and would otherwise leave balances quietly stale.
  */
 export function FinanceConnectionAlert({
+  carriedPath,
   connections,
   onNavigate,
-}: {
+}: Pick<OverviewHandlers, "carriedPath"> & {
   connections: FinanceConnection[] | undefined;
   onNavigate: (pathname: string) => void;
 }) {
@@ -120,7 +125,10 @@ export function FinanceConnectionAlert({
   return (
     <Banner
       actions={
-        <Button onClick={() => onNavigate("/finance/connections")} size="sm">
+        <Button
+          onClick={() => onNavigate(carriedPath(financeConnectionsPath))}
+          size="sm"
+        >
           Review connections
         </Button>
       }

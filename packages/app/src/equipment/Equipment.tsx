@@ -92,6 +92,7 @@ function useEquipmentListing() {
     error: action.error ?? loaded.error,
     listing: loaded.data,
     notice: action.notice,
+    reload: loaded.reload,
     setAdding,
   };
 }
@@ -101,7 +102,7 @@ function EquipmentListPage({
 }: {
   onNavigate: (pathname: string) => void;
 }) {
-  const { add, adding, error, listing, notice, setAdding } =
+  const { add, adding, error, listing, notice, reload, setAdding } =
     useEquipmentListing();
   const [typeFilter, setTypeFilter] = useState("all");
   const [assigneeFilter, setAssigneeFilter] =
@@ -175,7 +176,7 @@ function EquipmentListPage({
                 onNavigate={onNavigate}
               />
             </PageSection>
-            <DeletedEquipment onNavigate={onNavigate} />
+            <DeletedEquipment onNavigate={onNavigate} onRestored={reload} />
           </>
         )}
       </PageBody>

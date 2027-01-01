@@ -1,21 +1,21 @@
 import { randomId } from "@balebase/client-sdk";
 import { dismissDialogs } from "@balebase/ui/react";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { canNavigate, navigationGuarded } from "../workspace/navigationGuard";
-import type { Navigate, NavigateOptions, Route, StepBack } from "./route";
+import type {
+  IsPage,
+  Navigate,
+  NavigateOptions,
+  Route,
+  StepBack,
+} from "./route";
 import { createScrollMemory, type ScrollMemory } from "./scrollMemory";
 
 const positionKey = "workspacePosition";
 /** Names an entry for good: positions are reused once Back and a new page
  * replace the entries after them. */
 const entryKey = "workspaceEntry";
-/** The path the entry was opened from, which the entry before it shows. */
+/** The address the entry was opened from, which the entry before it shows. */
 const fromKey = "workspaceFrom";
 
 /**
@@ -26,7 +26,9 @@ export function useWorkspaceNavigation(movedPath: MovedPath) {
   const [scroll] = useState(() => createScrollMemory(window));
   const [route, setRoute] = useState(() => openedRoute(window, movedPath));
   const controller = useRef<WorkspaceNavigation | null>(null);
-  useEffect(() => {
+  // Before the page paints or runs its own effects, either of which may
+  // navigate.
+  useLayoutEffect(() => {
     const navigation = createWorkspaceNavigation(window, setRoute, scroll);
     controller.current = navigation;
     return () => {
@@ -92,8 +94,7 @@ export function createWorkspaceNavigation(
     },
     navigate: (path: string, options?: NavigateOptions) =>
       workspace.navigate(path, options),
-    stepBack: (accepts: (pathname: string) => boolean) =>
-      workspace.stepBack(accepts),
+    stepBack: (accepts: IsPage) => workspace.stepBack(accepts),
   };
 }
 
@@ -202,13 +203,15 @@ class WorkspaceHistory {
     });
   }
 
-  stepBack(accepts: (pathname: string) => boolean) {
+  stepBack(accepts: IsPage) {
     if (this.#restoring || this.#asking) return false;
     // A second click before the browser gets there asks for the same step.
     if (this.#steppingBack) return true;
     const { history } = this.#browser;
     const from = stateValue(history.state, fromKey);
-    if (typeof from !== "string" || !accepts(from)) return false;
+    if (typeof from !== "string") return false;
+    const { pathname, search } = new URL(from, this.#browser.location.href);
+    if (!accepts(pathname, search)) return false;
     this.#steppingBack = true;
     history.go(-1);
     return true;
@@ -279,7 +282,7 @@ class WorkspaceHistory {
     this.#browser.history.pushState(
       {
         [entryKey]: randomId(),
-        [fromKey]: this.#route.pathname,
+        [fromKey]: `${this.#route.pathname}${this.#route.search}`,
         [positionKey]: this.#route.position + 1,
       },
       "",

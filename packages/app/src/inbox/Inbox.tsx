@@ -26,6 +26,7 @@ import type {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
+import { usePageQuery } from "../routing/usePageQuery";
 import { ApiDownload } from "../shared/ApiDownload";
 import {
   countLabel,
@@ -64,12 +65,10 @@ export function Inbox(context: InboxContext) {
 }
 
 function useInboxModel() {
-  const [folder, setFolder] = useState<InboxFolder>(() => {
-    const requested = new URLSearchParams(window.location.search).get("folder");
-    return requested === "archived" || requested === "trash"
-      ? requested
-      : "inbox";
-  });
+  const { change, query } = usePageQuery();
+  const requested = query.get("folder");
+  const folder: InboxFolder =
+    requested === "archived" || requested === "trash" ? requested : "inbox";
   const [mailbox, setMailbox] = useState<string>();
   const messages = useInboxMessages(folder, mailbox);
   const actions = useInboxActions(messages);
@@ -77,7 +76,7 @@ function useInboxModel() {
     if (nextFolder === folder) return;
     actions.clear();
     setMailbox(mailbox ?? messages.listedMailbox);
-    setFolder(nextFolder);
+    change({ folder: nextFolder === "inbox" ? undefined : nextFolder });
   }
   return { actions, folder, messages, selectFolder, mailbox, setMailbox };
 }
@@ -163,19 +162,16 @@ function useInboxMessages(folder: InboxFolder, mailbox: string | undefined) {
 
 /**
  * The message named by `?email=`. The first listing consumes `pending`, and
- * the query is removed so later reloads open the inbox normally.
+ * the message leaves the address so later reloads open its folder normally.
  */
 function useLinkedEmailId() {
+  const { change, query } = usePageQuery();
   const [openedByLink] = useState(() => {
-    const id = new URLSearchParams(window.location.search).get("email");
+    const id = query.get("email");
     return id && id.length <= 100 ? id : undefined;
   });
   const pending = useRef(openedByLink);
-  useEffect(() => {
-    if (window.location.search) {
-      window.history.replaceState(window.history.state, "", "/inbox");
-    }
-  }, []);
+  useEffect(() => change({ email: undefined }), [change]);
   return { openedByLink, pending };
 }
 

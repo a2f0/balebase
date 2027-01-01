@@ -11,7 +11,6 @@ import {
   LoadingState,
   SectionTabs,
   Toast,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type {
   OrganizationCapability,
@@ -28,6 +27,7 @@ import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
 import { BackLink } from "../routing/BackLink";
 import { useReturn } from "../routing/PageRoute";
+import { usePageTabs } from "../routing/usePageTabs";
 import { AppButtonLink, AppLink } from "../shared/AppLink";
 import { countLabel } from "../shared/labels";
 import { useAction } from "../shared/useAction";
@@ -242,7 +242,7 @@ function GroupDetail({
 }) {
   const admins = group.builtIn === "admins";
   const editor = useGroupEditor(group, onChanged, onNavigate);
-  const sections = useSectionTabs([
+  const sections = usePageTabs([
     { id: "members", label: "Members" },
     !admins && { id: "access", label: "Access" },
     { id: "history", label: "History" },

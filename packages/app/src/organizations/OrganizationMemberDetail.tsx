@@ -8,12 +8,12 @@ import {
   LoadingState,
   SectionTabs,
   Toast,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type { OrganizationMember } from "@balebase/validators/organizationSettings";
 import { EmployeeForms } from "../employeeForms/EmployeeForms";
 import { BackLink } from "../routing/BackLink";
 import { useReturn } from "../routing/PageRoute";
+import { usePageTabs } from "../routing/usePageTabs";
 import { AppButtonLink } from "../shared/AppLink";
 import { formatDate } from "../shared/labels";
 import {
@@ -64,7 +64,7 @@ export function OrganizationMemberDetail({
   const member = data?.members.find(({ id }) => id === memberId);
   const back = <BackToPeople onNavigate={onNavigate} />;
   const canManage = canManageOrganization(data?.memberRole);
-  const sections = useSectionTabs([
+  const sections = usePageTabs([
     { id: "profile", label: "Profile" },
     canManage && { id: "requirements", label: "Forms and checks" },
   ]);

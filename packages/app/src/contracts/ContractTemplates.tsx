@@ -11,7 +11,6 @@ import {
   PageHeader,
   Select,
   Toast,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type {
   ContractTemplate,
@@ -29,6 +28,7 @@ import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
 import { BackLink } from "../routing/BackLink";
 import { useReturn } from "../routing/PageRoute";
+import { usePageTabs } from "../routing/usePageTabs";
 import { AppLink } from "../shared/AppLink";
 import { formatDate } from "../shared/labels";
 import { useAction } from "../shared/useAction";
@@ -93,6 +93,7 @@ function TemplateList({
         writtenTemplateInput(newAuthoredDraft(), "Untitled template"),
       );
       if (!created) throw new Error("Contract template not found.");
+      void list.reload();
       return created;
     });
   }
@@ -343,7 +344,7 @@ function useTemplateSections(
   id: string,
   onNavigate: (pathname: string) => void,
 ) {
-  const sections = useSectionTabs([
+  const sections = usePageTabs([
     { id: "template", label: "Template" },
     { id: "activity", label: "Activity" },
   ] as const);

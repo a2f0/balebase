@@ -18,8 +18,11 @@ async function restoreEquipment(id: string) {
  */
 export function DeletedEquipment({
   onNavigate,
+  onRestored,
 }: {
   onNavigate: (pathname: string) => void;
+  /** Reads the list above again. */
+  onRestored: () => Promise<unknown>;
 }) {
   return (
     <DeletedRecordsSection
@@ -29,6 +32,7 @@ export function DeletedEquipment({
       load={loadDeletedEquipment}
       loadError="Could not load deleted equipment."
       onNavigate={onNavigate}
+      onRestored={onRestored}
       pathFor={equipmentPath}
       restore={restoreEquipment}
       restoreError="Could not restore the equipment."

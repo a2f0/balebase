@@ -11,7 +11,6 @@ import {
   PageHeader,
   PageSection,
   Select,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type { Issue, IssueInput } from "@balebase/validators/issues";
 import { useCallback, useState } from "react";
@@ -19,6 +18,7 @@ import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
 import { BackLink } from "../routing/BackLink";
 import { useReturn } from "../routing/PageRoute";
+import { usePageTabs } from "../routing/usePageTabs";
 import { formatLabel } from "../shared/labels";
 import { useLoad } from "../shared/useLoad";
 import {
@@ -215,7 +215,7 @@ function IssueDetail({
   // A reload replaces edits in the form with what was stored.
   const [formVersion, setFormVersion] = useState(0);
   const [busy, setBusy] = useState(false);
-  const sections = useSectionTabs([
+  const sections = usePageTabs([
     { id: "details", label: "Details" },
     // Transaction issues have no photos.
     issue?.target.type !== "finance_transaction" && {

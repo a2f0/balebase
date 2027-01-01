@@ -9,7 +9,6 @@ import {
   PageSection,
   Select,
   Toast,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type { Person } from "@balebase/validators/fields";
 import type {
@@ -30,6 +29,7 @@ import {
 import { useDevice } from "../offline/offlineContext";
 import { BackLink } from "../routing/BackLink";
 import { useReturn } from "../routing/PageRoute";
+import { usePageTabs } from "../routing/usePageTabs";
 import { ListRow } from "../shared/ListRow";
 import { countLabel } from "../shared/labels";
 import { useAction } from "../shared/useAction";
@@ -199,7 +199,7 @@ export function ProjectDetailPage({
  * and its history, each on its own tab.
  */
 function useProjectSections() {
-  return useSectionTabs([
+  return usePageTabs([
     { id: "members", label: "Members" },
     { id: "forms", label: "Forms" },
     { id: "setup", label: "Project setup" },

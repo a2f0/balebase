@@ -146,6 +146,24 @@ describe("workspace navigation", () => {
     navigation.dispose();
   });
 
+  it("steps back by the whole address, where a page's query matters", async () => {
+    const browser = fakeBrowser();
+    const navigation = createWorkspaceNavigation(browser, () => {});
+    navigation.navigate("/finance?payee=Shell");
+    navigation.navigate("/finance/transactions/t1");
+    const asked: string[] = [];
+    const listing = (query: string) => (pathname: string, search: string) => {
+      asked.push(`${pathname}${search}`);
+      return search === query;
+    };
+    expect(navigation.stepBack(listing(""))).toBe(false);
+    expect(navigation.stepBack(listing("?payee=Shell"))).toBe(true);
+    await settle();
+    expect(asked).toEqual(["/finance?payee=Shell", "/finance?payee=Shell"]);
+    expect(browser.location.search).toBe("?payee=Shell");
+    navigation.dispose();
+  });
+
   it("steps back only to an entry the caller accepts", async () => {
     const browser = fakeBrowser();
     const pages: string[] = [];

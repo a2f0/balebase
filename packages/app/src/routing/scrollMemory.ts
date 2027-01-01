@@ -32,13 +32,25 @@ export function createScrollMemory(browser: Window) {
   function follow(top: number) {
     const { ResizeObserver } = browser as Window & typeof globalThis;
     if (typeof ResizeObserver === "undefined") return;
+    // The browser otherwise scrolls by what loads above, as a person might.
+    // Chrome can ignore this on the root element, but not on the body.
+    const { style } = browser.document.body;
+    style.setProperty("overflow-anchor", "none");
+    let reached = browser.scrollY;
     const observer = new ResizeObserver(() => {
+      // Scrolled by other means, such as the scrollbar or find-in-page. A page
+      // that shrank moves up by itself, so only what it can still show counts.
+      const { clientHeight, scrollHeight } = browser.document.documentElement;
+      const expected = Math.min(reached, scrollHeight - clientHeight);
+      if (Math.abs(browser.scrollY - expected) > 2) return stop();
       if (scrollTo(browser, top)) stop();
+      reached = browser.scrollY;
     });
     const timer = browser.setTimeout(stop, waitMs);
     function stop() {
       observer.disconnect();
       browser.clearTimeout(timer);
+      style.removeProperty("overflow-anchor");
       for (const type of interruptions)
         browser.removeEventListener(type, stop, true);
       if (following?.stop === stop) following = undefined;

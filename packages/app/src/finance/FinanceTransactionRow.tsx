@@ -24,7 +24,6 @@ import {
 import { AppLink } from "../shared/AppLink";
 import { formatCalendarDate, formatLabel } from "../shared/labels";
 import {
-  financeRulePath,
   financeTransactionPath,
   inboxEmailPath,
   transactionIssuePath,
@@ -47,8 +46,12 @@ export interface AnnotationHandlers {
   onSelectAnnotation: (transactionId: string) => void;
   /** Newer data is loading: a note waits for it, so it replaces none unseen. */
   refreshing?: boolean | undefined;
-  /** Lists only transactions shown under a name; absent outside the list. */
-  onFilterByName?: ((name: string) => void) | undefined;
+  /** The address of a payee's transactions; absent outside a list. */
+  payeePath?: ((name: string) => string) | undefined;
+  /** The payee whose transactions are listed, whose rows need no way there. */
+  payeeShown?: string | null | undefined;
+  /** The address to add a payee's rule at; absent outside a list. */
+  rulePath?: ((name: string) => string) | undefined;
   selectedTransactionId: string | undefined;
 }
 
@@ -82,9 +85,11 @@ export function FinanceTransactionRow(props: TransactionRowProps) {
 
 function transactionMenuItems({
   categories,
-  onFilterByName,
   onNavigate,
   onSelectAnnotation,
+  payeePath,
+  payeeShown,
+  rulePath,
   selectedTransactionId,
   transaction,
 }: AnnotationHandlers & { transaction: FinanceTransaction }) {
@@ -108,23 +113,23 @@ function transactionMenuItems({
       onSelect: () => onNavigate(transactionIssuePath(transaction.id)),
     },
   ];
-  if (onFilterByName) {
+  if (payeePath && payeeShown !== title) {
     items.push({
       icon: "search",
       id: "same-name",
       label: `Show only “${title}”`,
-      onSelect: () => onFilterByName(title),
+      onSelect: () => onNavigate(payeePath(title)),
     });
   }
   // A rule names a category: with none yet, the overview offers setting
   // categories up instead (and a payee sent to Rules would be lost there).
   // A name longer than a rule can match gets none.
-  if (onFilterByName && categories.length > 0 && ruleNameFits(title)) {
+  if (rulePath && categories.length > 0 && ruleNameFits(title)) {
     items.push({
       icon: "layers",
       id: "create-rule",
       label: `Create rule for “${title}”`,
-      onSelect: () => onNavigate(financeRulePath(title)),
+      onSelect: () => onNavigate(rulePath(title)),
     });
   }
   return items;

@@ -6,7 +6,7 @@ import type {
 import { renderToStaticMarkup } from "react-dom/server";
 import type { FinancePage } from "../workspace/workspacePaths";
 import { FinanceView } from "./Finance";
-import { initialFilters } from "./useFinanceData";
+import { listingAt } from "./financeAddress";
 
 const emptyData: FinanceData = {
   accounts: [],
@@ -53,6 +53,8 @@ const connection = (
   ...overrides,
 });
 
+const address = { pathname: "/finance", search: "" };
+
 function renderFinance(
   data: FinanceData | undefined,
   options: {
@@ -64,7 +66,10 @@ function renderFinance(
 ) {
   return renderToStaticMarkup(
     <FinanceView
-      filters={initialFilters}
+      address={address}
+      listing={listingAt(address, { view: "list", year: null })}
+      carriedPath={(path) => path}
+      listingPath={() => address.pathname}
       loading={false}
       categoriesSaved={async () => undefined}
       categorizing={false}
@@ -72,9 +77,8 @@ function renderFinance(
       loadError={options.loadError}
       savedCopy={undefined}
       saving={undefined}
-      visible={250}
-      onFiltersChange={() => undefined}
-      onLoadMore={async () => false}
+      onListingChange={() => undefined}
+      paging={{ showMore: async () => false, shownIn: () => 250 }}
       busy={false}
       data={data}
       error={options.error}
@@ -86,7 +90,6 @@ function renderFinance(
       onDeleteData={async () => undefined}
       onDisconnect={async () => undefined}
       onNavigate={() => undefined}
-      onPeriodChange={() => undefined}
       onReload={async () => undefined}
       onRefused={async () => undefined}
       onRepair={async () => undefined}

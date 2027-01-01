@@ -6,7 +6,7 @@ import { visits } from "../testing/visits";
 import { BackLink } from "./BackLink";
 import { PageRouteProvider, useReturn } from "./PageRoute";
 import { PageStack } from "./PageStack";
-import type { Route } from "./route";
+import type { Route, StepBack } from "./route";
 
 const { click, mount } = installDom({ url: "http://localhost:5173/list" });
 
@@ -16,7 +16,7 @@ interface Workspace {
   access?: string;
   discardWhen?: (discard: () => void) => () => void;
   navigate?: (path: string) => void;
-  stepBack?: (accepts: (pathname: string) => boolean) => boolean;
+  stepBack?: StepBack;
 }
 
 const never = () => undefined;
@@ -181,7 +181,7 @@ describe("useReturn", () => {
     const moves: Workspace = {
       navigate: (path) => opened.push(path),
       stepBack: (accepts) => {
-        if (!accepts(previous)) return false;
+        if (!accepts(previous, "")) return false;
         opened.push("back");
         return true;
       },

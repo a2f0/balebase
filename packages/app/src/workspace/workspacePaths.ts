@@ -310,6 +310,14 @@ export function isFinanceOverview(pathname: string) {
   );
 }
 
+/** Whether a path lists transactions: the overview, or a report category. */
+export function listsTransactions(pathname: string) {
+  return (
+    isFinanceOverview(pathname) ||
+    reportCategoryFiltersFor(pathname) !== undefined
+  );
+}
+
 export const billingPath = "/organization/billing";
 
 /** Groups and the access they grant. */

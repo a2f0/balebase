@@ -251,7 +251,7 @@ describe("leaving a discarded form, mounted", () => {
           navigate,
           route: visits("/forms/run-1").opened,
           stepBack: (accepts) => {
-            stepped.push(accepts("/forms"), accepts("/projects/project-1"));
+            stepped.push(accepts("/forms", ""), accepts("/projects/p", ""));
             return true;
           },
         }}

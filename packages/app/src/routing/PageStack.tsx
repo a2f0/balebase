@@ -37,7 +37,7 @@ export function PageStack({
    * hidden. Returns how to stop. Keep its identity (a `useCallback`).
    */
   discardWhen: (discard: () => void) => (() => void) | undefined;
-  pageFor: (pathname: string) => PageKind;
+  pageFor: (pathname: string, search: string) => PageKind;
   render: (page: PageRoute) => ReactNode;
 }) {
   const workspace = usePageRoute();
@@ -45,7 +45,7 @@ export function PageStack({
   const [state, setState] = useState(initialPageStack);
   const [shownAccess, setShownAccess] = useState(access);
   let stack = pageStackTransition(state, {
-    page: pageFor(route.pathname),
+    page: pageFor(route.pathname, route.search),
     route,
     type: "arrived",
   });

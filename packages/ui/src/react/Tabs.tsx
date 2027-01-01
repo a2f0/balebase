@@ -21,19 +21,31 @@ export interface SectionTab<Id extends string = string> {
  * By default every panel stays mounted and only the selected one shows, so a
  * hidden section keeps its unsaved edits and its feed stays current;
  * `mount: "selected"` renders only the selected panel, so switching starts it
- * afresh. A falsy entry
- * leaves its tab out, for sections only some people see; a single section
- * shows without a tab strip.
+ * afresh. A falsy entry leaves its tab out, for sections only some people see;
+ * a single section shows without a tab strip.
+ *
+ * The strip remembers the chosen tab, unless the page does: pass `chosen`, in
+ * which an unknown tab means the first, and `onChoose`.
  */
 export function useSectionTabs<Id extends string>(
   entries: readonly (SectionTab<Id> | false | null | undefined)[],
-  { initial, mount = "all" }: { initial?: Id; mount?: "all" | "selected" } = {},
+  {
+    chosen: controlled,
+    mount = "all",
+    onChoose,
+  }: {
+    chosen?: string | null;
+    mount?: "all" | "selected";
+    onChoose?: (id: Id) => void;
+  } = {},
 ) {
   const tabs = entries.filter((entry): entry is SectionTab<Id> =>
     Boolean(entry),
   );
   const base = useId();
-  const [chosen, setChosen] = useState<Id | undefined>(initial);
+  const [own, setOwn] = useState<Id>();
+  const chosen = onChoose ? controlled : own;
+  const choose = onChoose ?? setOwn;
   const selected = tabs.find(({ id }) => id === chosen)?.id ?? tabs[0]?.id;
   // Section IDs can hold spaces ("Claude Code"), so DOM IDs use positions.
   const position = (id: Id) => tabs.findIndex((tab) => tab.id === id);
@@ -68,7 +80,7 @@ export function useSectionTabs<Id extends string>(
         </div>
       );
     },
-    select: setChosen,
+    select: choose,
     selected,
     tabs:
       tabs.length < 2
@@ -80,7 +92,7 @@ export function useSectionTabs<Id extends string>(
               className="tab"
               id={tabId(id)}
               key={id}
-              onClick={() => setChosen(id)}
+              onClick={() => choose(id)}
               onKeyDown={moveBetweenTabs}
               role="tab"
               tabIndex={id === selected ? 0 : -1}

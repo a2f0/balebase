@@ -19,10 +19,17 @@ const installed = installDom({
     IntersectionObserver: IntersectionObserverFixture,
   }),
 });
-const { window: dom } = installed;
+const { link, window: dom } = installed;
 const finance = createFinanceDomHarness(installed);
-const { click, mountFinance, moneyTotals, respond, rowNames, searchHistory } =
-  finance;
+const {
+  click,
+  follow,
+  mountFinance,
+  moneyTotals,
+  respond,
+  rowNames,
+  searchHistory,
+} = finance;
 
 const thisMonth = presetRange("this-month", new Date()).from ?? "";
 const lastMonth = presetRange("last-month", new Date()).to ?? "";
@@ -72,25 +79,6 @@ function respondWithReport() {
     }
     if (isFeed(url)) feeds++;
     return Response.json({ ...data, transactions });
-  });
-}
-
-function link(label: string) {
-  const match = [...finance.container.querySelectorAll("a")].find(
-    (item) => item.textContent?.trim() === label,
-  );
-  if (!match) throw new Error(`Missing link: ${label}`);
-  return match;
-}
-
-async function follow(label: string) {
-  await act(async () => {
-    link(label).dispatchEvent(
-      new dom.MouseEvent("click", {
-        bubbles: true,
-        cancelable: true,
-      }) as unknown as MouseEvent,
-    );
   });
 }
 
@@ -150,12 +138,26 @@ describe("Report categories", () => {
     expect(rowNames()).toEqual(["Old lunch"]);
     // The period carries back to the totals.
     await follow("All categories");
-    expect(finance.currentPath).toBe("/finance/reports");
+    expect(finance.currentPath).toBe("/finance/reports?period=last-month");
     const { from, to } = presetRange("last-month", new Date());
     expect(reports.at(-1)).toBe(`?from=${from}&to=${to}`);
     expect(finance.button("Last month").getAttribute("aria-pressed")).toBe(
       "true",
     );
+  });
+
+  it("drops a category's selected rows for good once the period changes", async () => {
+    await mountFinance(mealsPath);
+    const all = finance.container.querySelector<HTMLInputElement>(
+      '[aria-label="Select all shown transactions"]',
+    );
+    await act(async () => all?.click());
+    expect(text()).toContain("2 selected");
+    await click("Last month");
+    expect(text()).not.toContain("selected");
+    await click("This month");
+    expect(rowNames()).toEqual(["Lunch refund", "Lunch"]);
+    expect(text()).not.toContain("selected");
   });
 
   it("recategorizes an uncategorized expense in place and totals again on return", async () => {
@@ -196,17 +198,14 @@ describe("Report categories", () => {
     await click("Clear filters");
     expect(rowNames()).toHaveLength(2);
     await click("By payee");
-    await act(async () =>
-      finance.container
-        .querySelector<HTMLButtonElement>(
-          '[aria-label="Show transactions for Lunch"]',
-        )
-        ?.click(),
-    );
+    await follow("Lunch");
+    expect(finance.currentPath).toBe(`${mealsPath}?payee=Lunch&view=payees`);
     expect(rowNames()).toEqual(["Lunch"]);
-    await click("Name: Lunch");
-    expect(rowNames()).toHaveLength(2);
-    expect(finance.currentPath).toBe(mealsPath);
+    // Up one level: to the category's payees, then to every category.
+    await follow("Meals");
+    expect(finance.currentPath).toBe(`${mealsPath}?view=payees`);
+    await follow("All categories");
+    expect(finance.currentPath).toBe("/finance/reports");
   });
 
   it("keeps a category's name filter out of the overview", async () => {

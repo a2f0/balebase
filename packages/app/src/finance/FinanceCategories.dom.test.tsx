@@ -22,6 +22,7 @@ const {
   button,
   choose,
   click,
+  follow,
   menuItems,
   mountFinance,
   openRowMenu,
@@ -93,14 +94,14 @@ describe("Finance categories and rules", () => {
               : ""
           }`,
       );
-    const navigate = await mountFinance("/finance/categories");
+    await mountFinance("/finance/categories");
     expect(button("All time").getAttribute("aria-pressed")).toBe("true");
     expect(counts()).toEqual([
       "Meals: 3 transactions = -$35.50",
       "Travel: 2 transactions = -EUR\u00a07.00 · USD\u00a03.00",
     ]);
     await click("Current year");
-    expect(finance.currentPath).toBe("/finance/categories");
+    expect(finance.currentPath).toBe(`/finance/categories?year=${year}`);
     expect(counts()).toEqual([
       "Meals: 2 transactions = -$25.50",
       "Travel: 0 transactions",
@@ -111,14 +112,16 @@ describe("Finance categories and rules", () => {
       "Travel: 2 transactions = -EUR\u00a07.00 · USD\u00a03.00",
     ]);
     // The period is the overview's: it holds there and back.
-    await navigate("/finance");
+    await follow("Overview");
     expect(button("Previous year").getAttribute("aria-pressed")).toBe("true");
     await click("Current year");
-    await navigate("/finance/categories");
+    await follow("Categories");
     expect(button("Current year").getAttribute("aria-pressed")).toBe("true");
     // A category opens its transactions in the same period.
     await click("Meals");
-    expect(finance.currentPath).toBe("/finance/expenses/category/meals");
+    expect(finance.currentPath).toBe(
+      `/finance/expenses/category/meals?year=${year}`,
+    );
     expect(button("Current year").getAttribute("aria-pressed")).toBe("true");
     expect(rowNames()).toEqual(["This year"]);
   });
@@ -460,7 +463,7 @@ describe("Finance categories and rules", () => {
     expect(rowNames()).toEqual(["Coffee", "Supplies", "Lunch"]);
   });
 
-  it("follows Back to a category path and keeps the other filters", async () => {
+  it("lists what an address says, such as Back's", async () => {
     respond(() =>
       Response.json({
         ...data,
@@ -476,25 +479,28 @@ describe("Finance categories and rules", () => {
     );
     const navigate = await mountFinance();
     await click("Previous year");
-    await navigate("/finance/expenses/category/meals");
+    const filtered = finance.currentPath;
+    expect(rowNames()).toEqual(["Lunch"]);
+    await navigate(`/finance/expenses/category/meals?q=lun&year=${year - 1}`);
     expect(button("Category: Meals").getAttribute("aria-pressed")).toBe("true");
     expect(button("Previous year").getAttribute("aria-pressed")).toBe("true");
     expect(rowNames()).toEqual(["Lunch"]);
-    await navigate("/finance/categories");
     await navigate("/finance");
+    expect(rowNames()).toHaveLength(4);
+    await navigate(filtered);
     expect(button("Previous year").getAttribute("aria-pressed")).toBe("true");
     expect(rowNames()).toEqual(["Lunch"]);
   });
 
   it("explains a category path that matches no category", async () => {
     respond(() => Response.json({ ...data, transactions: [] }));
-    await mountFinance("/finance/expenses/category/dining");
+    await mountFinance("/finance/expenses/category/dining?year=2025");
     expect(button("Category: dining").getAttribute("aria-pressed")).toBe(
       "true",
     );
     expect(finance.container.textContent).toContain("Category not found");
     await click("View categories");
-    expect(finance.currentPath).toBe("/finance/categories");
+    expect(finance.currentPath).toBe("/finance/categories?year=2025");
   });
 
   it("removes newly categorized expenses immediately and restores them if saving fails", async () => {

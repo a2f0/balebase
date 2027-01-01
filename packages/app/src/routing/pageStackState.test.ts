@@ -115,7 +115,7 @@ describe("pageStackTransition", () => {
     [
       "keeps the page when only its query changes",
       "/issues",
-      (visit) => [visit.replace("/issues", "?q=roof")],
+      (visit) => [visit.replace("/issues?q=roof")],
       ["1 shown /issues"],
     ],
   ])("%s", (_, opened, moves, pages) => {

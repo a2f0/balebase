@@ -1,5 +1,3 @@
-import type { FinanceFilters } from "@balebase/client-sdk";
-import { useState } from "react";
 import { BackLink } from "../routing/BackLink";
 import {
   type ExpenseCategoryFilters,
@@ -8,31 +6,63 @@ import {
 import type { ReportRange } from "./expenseReport";
 import { FinanceSavedCopyBanner } from "./FinanceSavedCopyBanner";
 import { FinanceTransactionHistory } from "./FinanceTransactionHistory";
+import {
+  carriedReport,
+  type FinanceAddress,
+  totalsCategoryOf,
+  withFilters,
+} from "./financeAddress";
 import type { OverviewHandlers } from "./financeOverviewHandlers";
 import { reportTransactions } from "./financeTransactions";
-import {
-  type FinanceListingState,
-  initialFilters,
-  transactionPageSize,
-} from "./useFinanceData";
+import { PayeeBack } from "./PayeeBack";
+import type { FinanceState } from "./useFinanceData";
 
 /** What a report category's list reads and acts with. */
 export type ReportCategoryProps = Pick<
   OverviewHandlers,
-  "busy" | "onAnnotate" | "onCategorize" | "onCreateRule" | "onNavigate"
+  | "busy"
+  | "carriedPath"
+  | "listing"
+  | "listingPath"
+  | "onAnnotate"
+  | "onCategorize"
+  | "onCreateRule"
+  | "onListingChange"
+  | "onNavigate"
+  | "paging"
 > &
   Pick<
-    FinanceListingState,
+    FinanceState,
     "data" | "loadError" | "loading" | "refreshing" | "savedCopy" | "saving"
-  > & { onReload: () => Promise<void> };
+  > & { address: FinanceAddress; onReload: () => Promise<void> };
 
-/** A way back to every category's total, above the report's period. */
+/**
+ * The way up, above the report's period: from one payee's expenses to its
+ * category's, and from those to every category's total.
+ */
 export function ReportCategoryBack({
-  onNavigate,
-}: Pick<OverviewHandlers, "onNavigate">) {
+  category,
+  ...props
+}: Pick<
+  ReportCategoryProps,
+  "address" | "data" | "listing" | "listingPath" | "onNavigate"
+> & { category: ExpenseCategoryFilters }) {
+  const { address, data, listing, onNavigate } = props;
+  if (listing.filters.name !== null)
+    return (
+      <PayeeBack {...props}>
+        {categoryTitle(category, data?.categories ?? [])}
+      </PayeeBack>
+    );
   return (
     <div>
-      <BackLink href={financeReportsPath} onNavigate={onNavigate}>
+      <BackLink
+        href={carriedReport(financeReportsPath, address.search)}
+        isList={(pathname, search) =>
+          totalsCategoryOf(address, { pathname, search })
+        }
+        onNavigate={onNavigate}
+      >
         All categories
       </BackLink>
     </div>
@@ -44,63 +74,41 @@ export function ReportCategoryBack({
  * transactions saved on this device, to review or recategorize in place.
  */
 export function FinanceReportCategory({
-  busy,
+  address: _,
   category,
   data,
-  loadError,
   loading,
-  onAnnotate,
-  onCategorize,
-  onCreateRule,
-  onNavigate,
-  onReload,
   range,
   refreshing,
   savedCopy,
-  saving,
+  ...props
 }: ReportCategoryProps & {
   category: ExpenseCategoryFilters;
   range: ReportRange;
 }) {
-  // Kept apart from the overview's filters, which its own paths select.
-  const [name, setName] = useState<string | null>(null);
-  const [visible, setVisible] = useState(transactionPageSize);
   const categories = data?.categories ?? [];
-  const filters: FinanceFilters = { ...initialFilters, ...category, name };
+  // The report's dates apply here, not the year and accounts of the overview.
+  const listing = withFilters(props.listing, { accountIds: [], year: null });
+  const { filters } = listing;
   // A load that failed before any transactions arrived matched nothing yet.
-  const unread = loading || (loadError && !data?.transactions.length);
+  const unread = loading || (props.loadError && !data?.transactions.length);
   const matching =
     unread || !data
       ? undefined
       : reportTransactions(data.transactions, filters, range, categories);
   return (
     <>
-      <FinanceSavedCopyBanner onReload={onReload} savedCopy={savedCopy} />
+      <FinanceSavedCopyBanner onReload={props.onReload} savedCopy={savedCopy} />
       <FinanceTransactionHistory
+        {...props}
         accountName={undefined}
-        busy={busy}
+        busy={props.busy}
         categories={categories}
-        filters={filters}
-        loadError={loadError}
+        listing={listing}
         matching={matching}
-        onAnnotate={onAnnotate}
-        onCategorize={onCategorize}
-        onClearFilter={() => undefined}
-        onCreateRule={onCreateRule}
-        onFiltersChange={(next) => {
-          setName(next.name);
-          setVisible(transactionPageSize);
-        }}
-        onLoadMore={async () => {
-          setVisible((count) => count + transactionPageSize);
-          return true;
-        }}
-        onNavigate={onNavigate}
-        onReload={onReload}
         refreshing={refreshing}
-        report={{ range, title: categoryTitle(category, categories) }}
-        saving={saving}
-        visible={visible}
+        report
+        title={filters.name ?? categoryTitle(category, categories)}
       />
     </>
   );

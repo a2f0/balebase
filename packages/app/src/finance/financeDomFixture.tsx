@@ -8,11 +8,12 @@ import type { FinancePeriod } from "@balebase/validators/rules";
 import { act, type ReactNode } from "react";
 import type { installDom } from "../testing/dom";
 import { IntersectionObserverFixture } from "../testing/intersectionObserver";
+import { addressOf } from "../testing/visits";
 import { Finance } from "./Finance";
 
 type InstalledFinanceDom = Pick<
   ReturnType<typeof installDom>,
-  "mount" | "respond" | "window"
+  "clickLink" | "link" | "mount" | "respond" | "window"
 >;
 type Handler = Parameters<InstalledFinanceDom["respond"]>[0];
 type FinanceDomWindow = InstalledFinanceDom["window"];
@@ -171,6 +172,8 @@ async function selectSort(
  * that clears `IntersectionObserverFixture.instances`.
  */
 export function createFinanceDomHarness({
+  clickLink,
+  link,
   mount: installMount,
   respond: respondFetch,
   window: dom,
@@ -188,7 +191,7 @@ export function createFinanceDomHarness({
     return view;
   }
 
-  /** Renders Finance at a path; the result navigates as Back or a link would. */
+  /** Renders Finance at an address; the result navigates as Back or a link would. */
   async function mountFinance(
     pathname = "/finance",
     opensByPayee = false,
@@ -199,10 +202,10 @@ export function createFinanceDomHarness({
       return (
         <>
           <Finance
+            {...addressOf(path)}
             onNavigate={navigate}
             opensByPayee={opensByPayee}
             opensPeriod={opensPeriod}
-            pathname={path}
           />
           <DialogHost />
         </>
@@ -225,6 +228,11 @@ export function createFinanceDomHarness({
     button: (label: string) => findButton(container, label),
     choose: chooseMenuItem,
     click: (label: string) => clickButton(container, dom, label),
+    /** Clicks the link with this text. */
+    follow: (label: string) =>
+      act(async () => {
+        clickLink(link(label, container));
+      }),
     menuItems,
     moneyTotals: () => moneyTotalsOf(container),
     mount,

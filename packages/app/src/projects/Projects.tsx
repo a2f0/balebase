@@ -218,6 +218,7 @@ function ProjectListPage({
             <DeletedProjects
               deletions={changes.deletions}
               onNavigate={onNavigate}
+              onRestored={loaded.reload}
             />
             <OtherDeviceForms onNavigate={onNavigate} />
           </>

@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { Navigate, Route, StepBack } from "./route";
+import type { IsPage, Navigate, Route, StepBack } from "./route";
 
 /** A page's own route: a hidden page keeps the one it was left on. */
 export interface PageRoute {
@@ -13,7 +13,7 @@ export interface PageRoute {
   stepBack: StepBack;
 }
 
-const PageRouteContext = createContext<PageRoute | undefined>(undefined);
+export const PageRouteContext = createContext<PageRoute | undefined>(undefined);
 
 export const PageRouteProvider = PageRouteContext.Provider;
 
@@ -31,12 +31,16 @@ export function usePageRoute(): PageRoute {
  */
 export function useReturn(onNavigate: (path: string) => void) {
   const page = useContext(PageRouteContext);
-  return (
-    path: string,
-    isList: (pathname: string) => boolean = (pathname) => pathname === path,
-  ) => {
+  return (path: string, isList: IsPage = shows(path)) => {
     // The person moved on while the record was being deleted, say.
     if (page && !page.isShown()) return;
     if (!page?.stepBack(isList)) onNavigate(path);
   };
+}
+
+/** Accepts the page at `path`, with its query if it has one. */
+function shows(path: string): IsPage {
+  const [listed, query] = path.split("?");
+  return (pathname, search) =>
+    pathname === listed && (query === undefined || search === `?${query}`);
 }

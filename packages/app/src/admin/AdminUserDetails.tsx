@@ -7,13 +7,13 @@ import {
   PageBody,
   PageHeader,
   PageSection,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type { AdminUserOrganization } from "@balebase/validators/adminUsers";
 import { useCallback } from "react";
 import { balebase } from "../balebase";
 import { formatRoles } from "../organizations/organizationState";
 import { BackLink } from "../routing/BackLink";
+import { usePageTabs } from "../routing/usePageTabs";
 import { AppLink } from "../shared/AppLink";
 import { countLabel, formatDate } from "../shared/labels";
 import { useLoad } from "../shared/useLoad";
@@ -38,7 +38,7 @@ export function AdminUserDetails({
     ),
     "Could not load the user's organizations.",
   );
-  const sections = useSectionTabs([
+  const sections = usePageTabs([
     { id: "organizations", label: "Organizations" },
     { id: "history", label: "History" },
   ]);

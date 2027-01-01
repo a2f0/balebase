@@ -26,6 +26,7 @@ import {
   useState,
 } from "react";
 import { balebase } from "../balebase";
+import { usePageQuery } from "../routing/usePageQuery";
 import { ListRow, type ListRowItem } from "../shared/ListRow";
 import { countLabel } from "../shared/labels";
 import { useFocusOnOpen } from "../shared/useFocusOnOpen";
@@ -156,16 +157,10 @@ function useCategoryRefresh(
  * `?payee=<name>` (Create rule on a transaction) fills the payee once, then
  * leaves the address, so reloading or sharing it opens an empty form.
  */
-function requestedPayee() {
-  if (typeof window === "undefined") return "";
-  const params = new URLSearchParams(window.location.search);
-  const payee = params.get("payee");
-  if (payee === null) return "";
-  window.history.replaceState(
-    window.history.state,
-    "",
-    window.location.pathname,
-  );
+function useRequestedPayee() {
+  const { change, query } = usePageQuery();
+  const [payee] = useState(() => query.get("payee") ?? "");
+  useEffect(() => change({ payee: undefined }), [change]);
   return payee;
 }
 
@@ -178,7 +173,7 @@ function AddRuleForm({
   categories: ExpenseCategory[];
   run: RunChange;
 }) {
-  const [requested] = useState(requestedPayee);
+  const requested = useRequestedPayee();
   const [payeeName, setPayeeName] = useState(requested);
   const [matchType, setMatchType] = useState<FinanceRuleMatchType>("exact");
   const [categoryId, setCategoryId] = useState("");

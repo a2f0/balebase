@@ -18,6 +18,7 @@ import type {
 } from "@balebase/validators/billing";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { balebase } from "../balebase";
+import { usePageQuery } from "../routing/usePageQuery";
 import { countLabel, formatLabel } from "../shared/labels";
 import { openCurrentBillingSession } from "./billingSession";
 import { InlineCheckout } from "./InlineCheckout";
@@ -48,6 +49,10 @@ export function OrganizationBilling({
   useEffect(() => {
     planChanged.current = onPlanChanged;
   }, [onPlanChanged]);
+  // Checkout returns here with its session in the address.
+  const pageQuery = usePageQuery();
+  const address = useRef(pageQuery);
+  address.current = pageQuery;
   const redirect = createBillingAction(actionSequence, {
     setBusy,
     setCheckout,
@@ -62,14 +67,14 @@ export function OrganizationBilling({
     setBusy(false);
     setCheckout(undefined);
     if (!organizationId) return;
-    const query = new URLSearchParams(window.location.search);
+    const query = address.current.query;
     const sessionId = query.get("session_id") ?? undefined;
     try {
       const nextStatus = await balebase().api.billing.status(sessionId);
       if (sequence !== loadSequence.current) return;
       setStatus(nextStatus);
       setNotice(checkoutNotice(query, nextStatus));
-      clearCheckoutQuery(query);
+      address.current.change({ checkout: undefined, session_id: undefined });
       // Workspace access loaded before this confirmation and may still say
       // the organization needs an upgrade.
       if (nextStatus.checkout === "complete") void planChanged.current();
@@ -204,16 +209,6 @@ function checkoutNotice(
     };
   }
   return undefined;
-}
-
-function clearCheckoutQuery(query: URLSearchParams) {
-  if (query.has("checkout") || query.has("session_id")) {
-    window.history.replaceState(
-      window.history.state,
-      "",
-      "/organization/billing",
-    );
-  }
 }
 
 function CurrentPlanCard({ status }: { status: BillingStatus }) {

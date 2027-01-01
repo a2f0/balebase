@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { EmployeeRequirement } from "@balebase/validators/employeeForms";
+import { Activity, type ReactNode } from "react";
 import { PaidFeaturesContext } from "../organizations/PaidFeatures";
 import { installDom } from "../testing/dom";
 import { BackgroundChecks } from "./BackgroundChecks";
@@ -138,8 +139,8 @@ describe("background checks", () => {
     expect(visited).toEqual(["/background-checks/created"]);
   });
 
-  it("opens nothing for a request that answers after the page went away", async () => {
-    const visited: string[] = [];
+  /** Asks for a check, leaving the request unanswered. */
+  async function requestCheck(page: (mode: "hidden" | "visible") => ReactNode) {
     let answer: ((response: Response) => void) | undefined;
     respond(async (url, init) => {
       if (url.pathname === "/api/organization-settings/people")
@@ -150,14 +151,7 @@ describe("background checks", () => {
         });
       return Response.json({ requirements: [] });
     });
-    const view = await mount(
-      <PaidFeaturesContext value>
-        <BackgroundChecks
-          onNavigate={(path) => visited.push(path)}
-          pathname="/background-checks"
-        />
-      </PaidFeaturesContext>,
-    );
+    const view = await mount(page("visible"));
     await click("Request a check");
     await settle();
     await fill(view.container.querySelector("select"), "member:member-pat");
@@ -167,10 +161,48 @@ describe("background checks", () => {
     );
     await click("Add check");
     expect(answer).toBeDefined();
+    return {
+      answer: async () => {
+        answer?.(Response.json({ ids: ["late"] }, { status: 201 }));
+        await settle();
+      },
+      view,
+    };
+  }
+
+  /** The list in a page that can be hidden and shown again. */
+  function pages() {
+    const visited: string[] = [];
+    const page = (mode: "hidden" | "visible") => (
+      <Activity mode={mode}>
+        <PaidFeaturesContext value>
+          <BackgroundChecks
+            onNavigate={(path) => visited.push(path)}
+            pathname="/background-checks"
+          />
+        </PaidFeaturesContext>
+      </Activity>
+    );
+    return { page, visited };
+  }
+
+  it("opens nothing for a request that answers after the page went away", async () => {
+    const { page, visited } = pages();
+    const { answer, view } = await requestCheck(page);
     await view.unmount();
-    answer?.(Response.json({ ids: ["late"] }, { status: 201 }));
-    await settle();
+    await answer();
     expect(visited).toEqual([]);
+  });
+
+  it("closes the form once its request answers, though the person left and came back", async () => {
+    const { page, visited } = pages();
+    const { answer, view } = await requestCheck(page);
+    await view.render(page("hidden"));
+    await view.render(page("visible"));
+    await answer();
+    expect(visited).toEqual([]);
+    // Still open, it would ask for the same check again.
+    expect(view.container.querySelector("select")).toBeNull();
   });
 
   it("keeps the request form closed to new checks without paid features", async () => {

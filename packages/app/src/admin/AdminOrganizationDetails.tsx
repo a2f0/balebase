@@ -9,7 +9,6 @@ import {
   PageBody,
   PageHeader,
   PageSection,
-  useSectionTabs,
 } from "@balebase/ui/react";
 import type {
   AdminOrganizationDetail,
@@ -20,6 +19,7 @@ import { useCallback } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
 import { BackLink } from "../routing/BackLink";
+import { usePageTabs } from "../routing/usePageTabs";
 import { countLabel, formatCalendarDate, formatDate } from "../shared/labels";
 import { useLoad } from "../shared/useLoad";
 import { adminOrganizationPath } from "../workspace/workspacePaths";
@@ -44,7 +44,7 @@ export function AdminOrganizationDetails({
     ),
     "Could not load organization details.",
   );
-  const sections = useSectionTabs([
+  const sections = usePageTabs([
     { id: "overview", label: "Overview" },
     { id: "people", label: "People" },
     { id: "requirements", label: "Employee forms and checks" },
