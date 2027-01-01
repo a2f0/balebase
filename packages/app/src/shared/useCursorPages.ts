@@ -83,7 +83,7 @@ export function useCursorPages<T>(
         type: "failed",
         request,
         error: errorMessage(cause, fallback),
-        gone: false,
+        gone: gone(cause),
       });
     }
     return true;

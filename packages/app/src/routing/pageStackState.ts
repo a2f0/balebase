@@ -28,6 +28,11 @@ interface StackedPage extends PageKind {
   route: Route;
   shownAt: number;
   status: "hidden" | "shown";
+  /**
+   * The arrival that last brought the page on screen. Moving between its own
+   * addresses stays in the visit; coming back to it starts another.
+   */
+  visit: number;
 }
 
 type Entry = Pick<Route, "entry" | "position">;
@@ -83,6 +88,7 @@ function arrive(
   const named = state.pages.filter(({ name }) => name === kind.name);
   const target = named.find((page) => holds(page, route.entry)) ??
     named.find((page) => page === shown) ?? { entries: [], id: shownAt };
+  const visit = shown && target.id === shown.id ? shown.visit : shownAt;
   const arrived: StackedPage = {
     ...kind,
     id: target.id,
@@ -93,6 +99,7 @@ function arrive(
     route,
     shownAt,
     status: "shown",
+    visit,
   };
   const hidden = state.pages
     .filter(

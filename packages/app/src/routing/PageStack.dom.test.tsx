@@ -43,7 +43,7 @@ function workspace(
           isRecord(pathname) ? (
             <RecordPage onNavigate={navigate} pathname={pathname} />
           ) : (
-            <List />
+            <List onNavigate={navigate} />
           )
         }
       />
@@ -53,8 +53,12 @@ function workspace(
 
 const effects: string[] = [];
 
-function List() {
+/** What the list, or the record, opened last was given to open another. */
+let openRecord: (path: string) => void = never;
+
+function List({ onNavigate }: { onNavigate: (path: string) => void }) {
   const [count, setCount] = useState(0);
+  openRecord = onNavigate;
   useEffect(() => {
     effects.push("shown");
     return () => {
@@ -82,6 +86,7 @@ function RecordPage({
 }) {
   const goBack = useReturn(onNavigate);
   finishDeletion = () => goBack("/list");
+  openRecord = onNavigate;
   return (
     <p>
       Record {pathname}
@@ -189,6 +194,24 @@ describe("useReturn", () => {
     previous = "/account";
     await click(link);
     expect(opened).toEqual(["back", "/list"]);
+  });
+
+  it("goes nowhere for what finishes after its page was left", async () => {
+    const visit = visits("/list");
+    const opened: string[] = [];
+    const moves = { navigate: (path: string) => void opened.push(path) };
+    const view = await mount(workspace(visit.opened, moves));
+    const uploaded = openRecord;
+    await view.render(workspace(visit.push("/list/a"), moves));
+    const saved = openRecord;
+    uploaded("/list/uploaded");
+    await view.render(workspace(visit.back(), moves));
+    // Back on the list by now, but what was started before is still late.
+    uploaded("/list/uploaded");
+    saved("/list/saved");
+    expect(opened).toEqual([]);
+    openRecord("/list/b");
+    expect(opened).toEqual(["/list/b"]);
   });
 
   it("goes nowhere once the person has left the record", async () => {

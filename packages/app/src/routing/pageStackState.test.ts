@@ -127,6 +127,21 @@ describe("pageStackTransition", () => {
     expect(described(state)).toEqual(pages);
   });
 
+  it("starts a visit each time a page comes on screen", () => {
+    const visit = visits("/finance");
+    const shownVisit = (state: PageStackState) =>
+      state.pages.find(({ status }) => status === "shown")?.visit;
+    let state = arrive(initialPageStack, visit.opened);
+    const first = shownVisit(state);
+    // Between its own addresses, the page stays in the same visit.
+    state = arrive(state, visit.push("/finance/reports"));
+    expect(shownVisit(state)).toBe(first);
+    state = arrive(state, visit.push("/finance/1"));
+    const record = shownVisit(state);
+    state = arrive(state, visit.back());
+    expect(new Set([first, record, shownVisit(state)]).size).toBe(3);
+  });
+
   it("drops the longest unseen pages past the limit", () => {
     const visit = visits("/list-a");
     let state = arrive(initialPageStack, visit.opened);

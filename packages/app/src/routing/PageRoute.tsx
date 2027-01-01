@@ -3,7 +3,10 @@ import type { Navigate, Route, StepBack } from "./route";
 
 /** A page's own route: a hidden page keeps the one it was left on. */
 export interface PageRoute {
-  /** Whether the page is the one on screen, asked when something finishes. */
+  /**
+   * Whether the page is still on screen, in the visit this was given in:
+   * asked when something started then finishes.
+   */
   isShown: () => boolean;
   navigate: Navigate;
   route: Route;

@@ -1,8 +1,11 @@
 import {
   Activity,
   type ReactNode,
+  type RefObject,
+  useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -12,6 +15,7 @@ import {
   type PageKind,
   pageStackTransition,
 } from "./pageStackState";
+import type { Navigate } from "./route";
 
 /**
  * The page on screen, over the lists it was reached from. Those stay mounted
@@ -60,25 +64,60 @@ export function PageStack({
       ),
     [discardWhen],
   );
-  const shown = useRef<number>(undefined);
+  const current = useRef<number>(undefined);
   useLayoutEffect(() => {
-    shown.current = stack.pages.find(({ status }) => status === "shown")?.id;
+    current.current = stack.pages.find(
+      ({ status }) => status === "shown",
+    )?.visit;
   });
-  return stack.pages.map((page) => {
-    const pageRoute: PageRoute = {
-      ...workspace,
-      isShown: () => shown.current === page.id,
-      route: page.route,
-    };
-    return (
-      <Activity
-        key={page.id}
-        mode={page.status === "hidden" ? "hidden" : "visible"}
-      >
-        <PageRouteProvider value={pageRoute}>
-          {render(pageRoute)}
-        </PageRouteProvider>
-      </Activity>
-    );
-  });
+  return stack.pages.map(({ id, route, status, visit }) => (
+    <Activity key={id} mode={status === "hidden" ? "hidden" : "visible"}>
+      <StackedPage
+        current={current}
+        render={render}
+        route={route}
+        visit={visit}
+        workspace={workspace}
+      />
+    </Activity>
+  ));
+}
+
+/**
+ * One page, with its own route. What it is given to navigate with works only
+ * during this visit to it: what a click started, such as an upload, takes the
+ * person nowhere once they have left, even if they are back by the time it
+ * finishes.
+ */
+function StackedPage({
+  current,
+  render,
+  route,
+  visit,
+  workspace,
+}: {
+  /** The visit to the page on screen. */
+  current: RefObject<number | undefined>;
+  render: (page: PageRoute) => ReactNode;
+  route: PageRoute["route"];
+  visit: number;
+  workspace: PageRoute;
+}) {
+  const isShown = useCallback(
+    () => current.current === visit,
+    [current, visit],
+  );
+  // The same function throughout a visit, for the page's effects to depend on.
+  const { navigate: move, stepBack } = workspace;
+  const navigate: Navigate = useCallback(
+    (path, options) => {
+      if (isShown()) move(path, options);
+    },
+    [isShown, move],
+  );
+  const page = useMemo(
+    () => ({ isShown, navigate, route, stepBack }),
+    [isShown, navigate, route, stepBack],
+  );
+  return <PageRouteProvider value={page}>{render(page)}</PageRouteProvider>;
 }
