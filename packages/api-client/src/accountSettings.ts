@@ -34,6 +34,14 @@ const endpoints = {
     body: "json",
     response: "json",
   }),
+  updateFinanceCategorize: endpoint<
+    typeof accountSettingsRoutes.updateFinanceCategorize
+  >({
+    method: "PATCH",
+    path: "/api/account-settings/finance-categorize",
+    body: "json",
+    response: "json",
+  }),
   securityEvents: endpoint<typeof accountSettingsRoutes.securityEvents>({
     method: "GET",
     path: "/api/account-settings/security-events",
@@ -81,6 +89,12 @@ export function accountSettingsApi(transport: Transport) {
     updateFinancePeriod(period: FinancePeriod) {
       return transport.call(endpoints.updateFinancePeriod, {
         body: { period },
+      });
+    },
+    /** Categorizes a payee's transactions once a category is picked, or not. */
+    updateFinanceCategorize(atOnce: boolean) {
+      return transport.call(endpoints.updateFinanceCategorize, {
+        body: { atOnce },
       });
     },
     /** The signed-in person's latest security and profile changes. */

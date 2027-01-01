@@ -4,7 +4,7 @@ import {
   type FinanceRuleMatchType,
   financeLimits,
 } from "@balebase/validators/rules";
-import { useEffect, useRef } from "react";
+import { type KeyboardEvent, useEffect, useRef } from "react";
 import { countLabel } from "../shared/labels";
 import type { PayeeGroup } from "./payeeGroups";
 import { RuleMatchTypeField } from "./RuleMatchTypeField";
@@ -27,12 +27,25 @@ export interface PayeeForm {
 export const uncategorizedValue = "uncategorized";
 
 /**
+ * Whether a key can change a closed list, stepping through it, rather than
+ * open it. Up and Down step, but open it on Apple devices or with Alt.
+ */
+function stepsThrough({ altKey, key }: KeyboardEvent) {
+  if (key === "ArrowDown" || key === "ArrowUp")
+    return !altKey && !navigator.userAgent.includes("Mac");
+  // Firefox steps with these on a Mac too; a letter does everywhere.
+  return /^(Arrow|End|Home|Page)/.test(key) || /^\S$/u.test(key);
+}
+
+/**
  * A payee row's form, in place of the row: gives the payee's matching
- * transactions one category, or creates a rule for the payee.
+ * transactions one category, as soon as it is picked unless the person asked
+ * to confirm it, or creates a rule for the payee.
  */
 export function PayeeActionForm({
   busy,
   categories,
+  categorizesAtOnce,
   form,
   onCancel,
   onChange,
@@ -41,10 +54,11 @@ export function PayeeActionForm({
 }: {
   busy: boolean;
   categories: ExpenseCategory[];
+  categorizesAtOnce: boolean;
   form: PayeeForm;
   onCancel: () => void;
   onChange: (form: PayeeForm) => void;
-  onSubmit: () => void;
+  onSubmit: (form: PayeeForm) => void;
   payee: PayeeGroup;
 }) {
   const select = useRef<HTMLSelectElement>(null);
@@ -61,6 +75,15 @@ export function PayeeActionForm({
     select.current?.focus();
   }, [busy]);
   const rule = form.action === "rule";
+  const atOnce = categorizesAtOnce && !rule;
+  // A key can change a closed list: a step on the way to a category, not yet
+  // a pick of it. From then on, only a click picks without confirming.
+  const stepping = useRef(false);
+  function pick(categoryId: string) {
+    const picked = { ...form, categoryId };
+    if (atOnce && categoryId && !stepping.current) onSubmit(picked);
+    else onChange(picked);
+  }
   return (
     <li className="row">
       <form
@@ -70,7 +93,7 @@ export function PayeeActionForm({
         className="financePayeeAction"
         onSubmit={(event) => {
           event.preventDefault();
-          onSubmit();
+          onSubmit(form);
         }}
       >
         {rule && (
@@ -103,9 +126,13 @@ export function PayeeActionForm({
         >
           <Select
             disabled={busy}
-            onChange={(event) =>
-              onChange({ ...form, categoryId: event.target.value })
-            }
+            onChange={(event) => pick(event.target.value)}
+            onKeyDown={(event) => {
+              if (stepsThrough(event)) stepping.current = true;
+            }}
+            onPointerDown={() => {
+              stepping.current = false;
+            }}
             ref={select}
             required
             value={form.categoryId}
@@ -136,15 +163,19 @@ export function PayeeActionForm({
           <Button disabled={busy} onClick={onCancel} size="sm" variant="ghost">
             Cancel
           </Button>
-          <Button
-            busy={busy}
-            disabled={!form.categoryId || (rule && !form.payeeName)}
-            size="sm"
-            type="submit"
-            variant="primary"
-          >
-            {rule ? "Create rule" : "Categorize"}
-          </Button>
+          {/* A category stepped to, or picked before confirming was turned
+              off, still needs its button: picking it again changes nothing. */}
+          {(!atOnce || form.categoryId) && (
+            <Button
+              busy={busy}
+              disabled={!form.categoryId || (rule && !form.payeeName)}
+              size="sm"
+              type="submit"
+              variant="primary"
+            >
+              {rule ? "Create rule" : "Categorize"}
+            </Button>
+          )}
         </div>
       </form>
     </li>

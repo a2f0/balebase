@@ -45,6 +45,13 @@ export const accountSettingsRoutes = {
     body: z.object({ period: z.enum(financePeriods) }),
     response: z.object({ period: z.enum(financePeriods) }),
   }),
+  /** Whether picking a payee's category applies it, with no confirmation. */
+  updateFinanceCategorize: route({
+    method: "PATCH",
+    path: "/api/account-settings/finance-categorize",
+    body: z.object({ atOnce: z.boolean() }),
+    response: z.object({ atOnce: z.boolean() }),
+  }),
   securityEvents: route({
     method: "GET",
     path: "/api/account-settings/security-events",

@@ -22,6 +22,7 @@ export type ReportCategoryProps = Pick<
   OverviewHandlers,
   | "busy"
   | "carriedPath"
+  | "categorizesAtOnce"
   | "listing"
   | "listingPath"
   | "onAnnotate"

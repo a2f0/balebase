@@ -18,6 +18,8 @@ export interface OverviewHandlers {
   busy: boolean;
   /** Another Finance page's address, with the year and accounts kept. */
   carriedPath: (path: string) => string;
+  /** Whether picking a payee's category applies it, with no confirmation. */
+  categorizesAtOnce: boolean;
   /** Waits for category changes to save; throws if some did not. */
   categoriesSaved: () => Promise<void>;
   onCreateRule: CreateRule;

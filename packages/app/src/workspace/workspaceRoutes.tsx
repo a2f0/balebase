@@ -65,6 +65,7 @@ interface RouteContext {
   user: {
     id: string;
     defaultOrganizationId?: string | null | undefined;
+    financeCategorizesAtOnce?: boolean | null | undefined;
     financeOpensByPayee?: boolean | null | undefined;
     financeOpensPeriod?: string | null | undefined;
     financeOpensUncategorized?: boolean | null | undefined;
@@ -190,6 +191,7 @@ const routes: WorkspaceRoute[] = [
       }
       return (
         <Finance
+          categorizesAtOnce={user.financeCategorizesAtOnce ?? true}
           onNavigate={navigate}
           opensByPayee={Boolean(user.financeOpensByPayee)}
           opensPeriod={financePeriodOf(user.financeOpensPeriod)}
@@ -303,6 +305,7 @@ const routes: WorkspaceRoute[] = [
     render: ({ navigate, onSecurityChanged, pathname, user, workspace }) => (
       <AccountSettings
         defaultOrganizationId={user.defaultOrganizationId}
+        financeCategorizesAtOnce={user.financeCategorizesAtOnce ?? true}
         financeOpensByPayee={Boolean(user.financeOpensByPayee)}
         financeOpensPeriod={financePeriodOf(user.financeOpensPeriod)}
         financeOpensUncategorized={Boolean(user.financeOpensUncategorized)}

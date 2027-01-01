@@ -154,219 +154,112 @@ describe("password authentication", () => {
     },
   );
 
-  it("returns the Finance start choice with the session", async () => {
-    const fixture = await createFixture();
-    const cookies = new CookieJar();
-    const request = async (
-      path: string,
-      body?: Record<string, unknown>,
-      method = "POST",
-    ) => {
-      const response = await app.request(
-        `/api${path}`,
-        {
-          method: body ? method : "GET",
-          headers: {
-            "content-type": "application/json",
-            cookie: cookies.header(),
-            origin,
+  it.each([
+    {
+      field: "financeOpensUncategorized",
+      initial: false,
+      invalid: [{}, { uncategorized: "yes" }],
+      key: "uncategorized",
+      path: "/account-settings/finance-start",
+      stored: 0,
+      values: [true, false, true],
+    },
+    {
+      field: "financeOpensByPayee",
+      initial: false,
+      invalid: [{}, { byPayee: "yes" }],
+      key: "byPayee",
+      path: "/account-settings/finance-view",
+      stored: 0,
+      values: [true, false, true],
+    },
+    {
+      field: "financeOpensPeriod",
+      initial: "allTime",
+      invalid: [{}, { period: "lastWeek" }, { period: 2025 }],
+      key: "period",
+      path: "/account-settings/finance-period",
+      stored: "allTime",
+      values: ["currentYear", "allTime", "previousYear"],
+    },
+    {
+      field: "financeCategorizesAtOnce",
+      initial: true,
+      invalid: [{}, { atOnce: "yes" }],
+      key: "atOnce",
+      path: "/account-settings/finance-categorize",
+      stored: 1,
+      values: [false, true, false],
+    },
+  ])(
+    "returns the account's $field choice with the session",
+    async ({ field, initial, invalid, key, path, stored, values }) => {
+      const fixture = await createFixture();
+      const cookies = new CookieJar();
+      const request = async (
+        path: string,
+        body?: Record<string, unknown>,
+        method = "POST",
+      ) => {
+        const response = await app.request(
+          `/api${path}`,
+          {
+            method: body ? method : "GET",
+            headers: {
+              "content-type": "application/json",
+              cookie: cookies.header(),
+              origin,
+            },
+            ...(body ? { body: JSON.stringify(body) } : {}),
           },
-          ...(body ? { body: JSON.stringify(body) } : {}),
-        },
-        fixture.bindings,
-        executionContext(fixture.pending),
-      );
-      cookies.absorb(response);
-      return { body: await response.json(), status: response.status };
-    };
-    const credentials = {
-      email: `${crypto.randomUUID()}@example.com`,
-      password: originalPassword,
-    };
-    await request("/auth/sign-up/email", {
-      ...credentials,
-      name: "Finance Start",
-      termsAccepted: true,
-    });
-    await request("/auth/sign-in/email", credentials);
-    expect((await request("/auth/get-session")).body).toMatchObject({
-      user: { financeOpensUncategorized: false },
-    });
-    for (const uncategorized of [true, false, true]) {
-      expect(
-        await request(
-          "/account-settings/finance-start",
-          { uncategorized },
-          "PATCH",
-        ),
-      ).toEqual({ body: { uncategorized }, status: 200 });
-      expect((await request("/auth/get-session")).body).toMatchObject({
-        user: { financeOpensUncategorized: uncategorized },
+          fixture.bindings,
+          executionContext(fixture.pending),
+        );
+        cookies.absorb(response);
+        return { body: await response.json(), status: response.status };
+      };
+      const credentials = {
+        email: `${crypto.randomUUID()}@example.com`,
+        password: originalPassword,
+      };
+      await request("/auth/sign-up/email", {
+        ...credentials,
+        name: "Finance Choice",
+        termsAccepted: true,
       });
-    }
-    for (const body of [{}, { uncategorized: "yes" }]) {
-      expect(
-        (await request("/account-settings/finance-start", body, "PATCH"))
-          .status,
-      ).toBe(400);
-    }
-    // Sign-up cannot set it: the field takes no input.
-    const sneaky = `${crypto.randomUUID()}@example.com`;
-    await request("/auth/sign-up/email", {
-      email: sneaky,
-      financeOpensUncategorized: true,
-      name: "Sneaky",
-      password: originalPassword,
-      termsAccepted: true,
-    });
-    expect(
-      fixture.database
-        .query(
-          'SELECT "financeOpensUncategorized" AS value FROM user WHERE email = ?',
-        )
-        .get(sneaky),
-    ).toEqual({ value: 0 });
-    await Promise.all(fixture.pending);
-  });
-
-  it("returns the Finance payee view choice with the session", async () => {
-    const fixture = await createFixture();
-    const cookies = new CookieJar();
-    const request = async (
-      path: string,
-      body?: Record<string, unknown>,
-      method = "POST",
-    ) => {
-      const response = await app.request(
-        `/api${path}`,
-        {
-          method: body ? method : "GET",
-          headers: {
-            "content-type": "application/json",
-            cookie: cookies.header(),
-            origin,
-          },
-          ...(body ? { body: JSON.stringify(body) } : {}),
-        },
-        fixture.bindings,
-        executionContext(fixture.pending),
-      );
-      cookies.absorb(response);
-      return { body: await response.json(), status: response.status };
-    };
-    const credentials = {
-      email: `${crypto.randomUUID()}@example.com`,
-      password: originalPassword,
-    };
-    await request("/auth/sign-up/email", {
-      ...credentials,
-      name: "Finance View",
-      termsAccepted: true,
-    });
-    await request("/auth/sign-in/email", credentials);
-    expect((await request("/auth/get-session")).body).toMatchObject({
-      user: { financeOpensByPayee: false },
-    });
-    for (const byPayee of [true, false, true]) {
-      expect(
-        await request("/account-settings/finance-view", { byPayee }, "PATCH"),
-      ).toEqual({ body: { byPayee }, status: 200 });
+      await request("/auth/sign-in/email", credentials);
       expect((await request("/auth/get-session")).body).toMatchObject({
-        user: { financeOpensByPayee: byPayee },
+        user: { [field]: initial },
       });
-    }
-    for (const body of [{}, { byPayee: "yes" }]) {
-      expect(
-        (await request("/account-settings/finance-view", body, "PATCH")).status,
-      ).toBe(400);
-    }
-    // Sign-up cannot set it: the field takes no input.
-    const sneaky = `${crypto.randomUUID()}@example.com`;
-    await request("/auth/sign-up/email", {
-      email: sneaky,
-      financeOpensByPayee: true,
-      name: "Sneaky",
-      password: originalPassword,
-      termsAccepted: true,
-    });
-    expect(
-      fixture.database
-        .query(
-          'SELECT "financeOpensByPayee" AS value FROM user WHERE email = ?',
-        )
-        .get(sneaky),
-    ).toEqual({ value: 0 });
-    await Promise.all(fixture.pending);
-  });
-
-  it("returns the Finance period choice with the session", async () => {
-    const fixture = await createFixture();
-    const cookies = new CookieJar();
-    const request = async (
-      path: string,
-      body?: Record<string, unknown>,
-      method = "POST",
-    ) => {
-      const response = await app.request(
-        `/api${path}`,
-        {
-          method: body ? method : "GET",
-          headers: {
-            "content-type": "application/json",
-            cookie: cookies.header(),
-            origin,
-          },
-          ...(body ? { body: JSON.stringify(body) } : {}),
-        },
-        fixture.bindings,
-        executionContext(fixture.pending),
-      );
-      cookies.absorb(response);
-      return { body: await response.json(), status: response.status };
-    };
-    const credentials = {
-      email: `${crypto.randomUUID()}@example.com`,
-      password: originalPassword,
-    };
-    await request("/auth/sign-up/email", {
-      ...credentials,
-      name: "Finance Period",
-      termsAccepted: true,
-    });
-    await request("/auth/sign-in/email", credentials);
-    expect((await request("/auth/get-session")).body).toMatchObject({
-      user: { financeOpensPeriod: "allTime" },
-    });
-    for (const period of ["currentYear", "previousYear", "allTime"]) {
-      expect(
-        await request("/account-settings/finance-period", { period }, "PATCH"),
-      ).toEqual({ body: { period }, status: 200 });
-      expect((await request("/auth/get-session")).body).toMatchObject({
-        user: { financeOpensPeriod: period },
+      for (const value of values) {
+        expect(await request(path, { [key]: value }, "PATCH")).toEqual({
+          body: { [key]: value },
+          status: 200,
+        });
+        expect((await request("/auth/get-session")).body).toMatchObject({
+          user: { [field]: value },
+        });
+      }
+      for (const body of invalid) {
+        expect((await request(path, body, "PATCH")).status).toBe(400);
+      }
+      // Sign-up cannot set it: the field takes no input.
+      const sneaky = `${crypto.randomUUID()}@example.com`;
+      await request("/auth/sign-up/email", {
+        email: sneaky,
+        [field]: values.find((value) => value !== initial),
+        name: "Sneaky",
+        password: originalPassword,
+        termsAccepted: true,
       });
-    }
-    for (const body of [{}, { period: "lastWeek" }, { period: 2025 }]) {
       expect(
-        (await request("/account-settings/finance-period", body, "PATCH"))
-          .status,
-      ).toBe(400);
-    }
-    // Sign-up cannot set it: the field takes no input.
-    const sneaky = `${crypto.randomUUID()}@example.com`;
-    await request("/auth/sign-up/email", {
-      email: sneaky,
-      financeOpensPeriod: "previousYear",
-      name: "Sneaky",
-      password: originalPassword,
-      termsAccepted: true,
-    });
-    expect(
-      fixture.database
-        .query('SELECT "financeOpensPeriod" AS value FROM user WHERE email = ?')
-        .get(sneaky),
-    ).toEqual({ value: "allTime" });
-    await Promise.all(fixture.pending);
-  });
+        fixture.database
+          .query(`SELECT "${field}" AS value FROM user WHERE email = ?`)
+          .get(sneaky),
+      ).toEqual({ value: stored });
+      await Promise.all(fixture.pending);
+    },
+  );
 
   it("supports native cookie sessions without accepting foreign origins", async () => {
     const { auth } = await createFixture();

@@ -33,6 +33,7 @@ it("opens a payee from anywhere on its row but its menu, without overflowing a p
               transactionCountsByYear: [],
             },
           ]}
+          categorizesAtOnce={true}
           matching={[]}
           onCategorize={() => undefined}
           onCreateRule={async () => true}
@@ -151,6 +152,8 @@ it("wraps a long payee name in an open payee form on a phone", async () => {
             <PayeeActionForm
               busy={false}
               categories={categories}
+              // The wider form: with its Categorize button.
+              categorizesAtOnce={false}
               form={{
                 action,
                 applyToExisting: true,

@@ -71,6 +71,7 @@ import { useListPaging } from "./useListPaging";
 import { usePlaidConnect } from "./usePlaidConnect";
 
 export function Finance({
+  categorizesAtOnce = true,
   onNavigate,
   opensByPayee,
   opensPeriod = "allTime",
@@ -78,6 +79,11 @@ export function Finance({
   scope,
   search,
 }: {
+  /**
+   * Whether picking a payee's category applies it at once, rather than ask to
+   * confirm it (the person's Account choice).
+   */
+  categorizesAtOnce?: boolean | undefined;
   onNavigate: Navigate;
   opensByPayee?: boolean | undefined;
   /** The period the filters start on (the person's Account choice). */
@@ -125,6 +131,7 @@ export function Finance({
         busy={action.busy || plaid.busy}
         carriedPath={(path) => carriedAddress(path, search)}
         categoriesSaved={queue.allSaved}
+        categorizesAtOnce={categorizesAtOnce}
         {...loaded}
         address={address}
         error={error}

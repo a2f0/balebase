@@ -44,6 +44,7 @@ describe("account settings", () => {
     const markup = renderToStaticMarkup(
       <AccountSettings
         defaultOrganizationId={null}
+        financeCategorizesAtOnce={true}
         financeOpensByPayee={false}
         financeOpensPeriod="allTime"
         financeOpensUncategorized={false}

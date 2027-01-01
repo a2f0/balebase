@@ -154,8 +154,14 @@ Finance on transactions from**, picks the period Finance's filter starts on:
 device's local calendar (`PATCH /api/account-settings/finance-period`, also
 returned with the session). It applies to the overview and Categories' counts
 alike and combines with both switches; the period can still be changed on the
-page, and **Clear filters** returns to all time. Like the default
-organization, these are personal choices and record no activity.
+page, and **Clear filters** returns to all time. The last switch, **Categorize
+a payee’s transactions without confirming**, is on by default: **By payee**'s
+**Categorize N transactions** applies a category as soon as it is picked (one
+stepped to with the keyboard in the closed list waits for **Categorize**). Off,
+it always waits for its **Categorize** button
+(`PATCH /api/account-settings/finance-categorize`, also returned with the
+session). Like the default organization, these are personal choices and record
+no activity.
 The theme, the sidebar's width, Categories' **Hide categories with no
 transactions** switch, and the grid or list layout of template lists (a list
 unless the person picks the grid) are kept in the browser instead. They
@@ -1216,7 +1222,8 @@ under the same search and filters; **All transactions**, or Back, returns to the
 payees as they were left. Once the organization has a category, a payee's menu
 (its menu button or a right-click) opens a form in the row, without leaving the
 view: **Categorize N transactions** gives every transaction the filters match
-under that name one category (or **Uncategorized**), as the bulk toolbar does,
+under that name one category (or **Uncategorized**) as soon as it is picked, as
+the bulk toolbar does, unless the person's account settings ask to confirm it;
 and **Create rule** adds the payee's categorization rule, optionally filling its
 existing uncategorized transactions.
 

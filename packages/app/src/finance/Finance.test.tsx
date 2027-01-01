@@ -71,6 +71,7 @@ function renderFinance(
       carriedPath={(path) => path}
       listingPath={() => address.pathname}
       loading={false}
+      categorizesAtOnce={true}
       categoriesSaved={async () => undefined}
       categorizing={false}
       refreshing={false}
