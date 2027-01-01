@@ -9,6 +9,8 @@ const entryKey = "workspaceEntry";
 
 type NavigationGuard = () => boolean | Promise<boolean>;
 const guards = new Set<NavigationGuard>();
+/** Asked only before the account or organization changes. */
+const workspaceGuards = new Set<NavigationGuard>();
 let pendingCheck: Promise<boolean> | undefined;
 
 /** Guards session changes before their API calls can replace the workspace. */
@@ -16,7 +18,8 @@ export function guardWorkspaceChange<Args extends unknown[]>(
   action: (...args: Args) => Promise<void>,
 ) {
   return async (...args: Args) => {
-    if (await canNavigate()) await action(...args);
+    if ((await canNavigate()) && (await ask(workspaceGuards)))
+      await action(...args);
   };
 }
 
@@ -284,6 +287,17 @@ export function addNavigationGuard(guard: NavigationGuard) {
   };
 }
 
+/**
+ * Lets background saves finish before the session they belong to changes;
+ * moving between pages does not wait for them.
+ */
+export function addWorkspaceGuard(guard: NavigationGuard) {
+  workspaceGuards.add(guard);
+  return () => {
+    workspaceGuards.delete(guard);
+  };
+}
+
 function navigationGuarded() {
   return guards.size > 0;
 }
@@ -294,7 +308,7 @@ function navigationGuarded() {
  */
 export function canNavigate() {
   if (!pendingCheck) {
-    const check = askGuards();
+    const check = ask(guards);
     const settle = () => {
       if (pendingCheck === check) pendingCheck = undefined;
     };
@@ -304,8 +318,8 @@ export function canNavigate() {
   return pendingCheck;
 }
 
-async function askGuards() {
-  for (const guard of [...guards]) {
+async function ask(asked: ReadonlySet<NavigationGuard>) {
+  for (const guard of [...asked]) {
     if (!(await guard())) return false;
   }
   return true;

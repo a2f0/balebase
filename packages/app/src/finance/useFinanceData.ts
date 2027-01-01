@@ -11,6 +11,8 @@ import type { FinanceData } from "@balebase/validators/finance";
 import type { FinancePeriod } from "@balebase/validators/rules";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { balebase } from "../balebase";
+import { type CategoryQueue, useCategoryQueue } from "./categoryQueue";
+import { answeredRequests, unsettledCategories } from "./categoryQueueState";
 import {
   fallBack,
   forgetFinance,
@@ -19,6 +21,7 @@ import {
 } from "./financeCacheLoad";
 import { syncPending, syncPollMs } from "./financeConnectionActions";
 import { financePeriodYear } from "./financePeriod";
+import { withUnsettledCategories } from "./unsettledFinance";
 
 type CategoryRoute = Pick<FinanceFilters, "categorySlug" | "uncategorized">;
 
@@ -41,7 +44,8 @@ export const transactionPageSize = 250;
  * Other pages show only connections, accounts, and categories, and bring a
  * saved copy up to date so what they change reaches it. Every page's period
  * filter starts on `opensPeriod`. `route` is the category the overview's path
- * selects; null on other pages, which leave its filters alone.
+ * selects; null on other pages, which leave its filters alone. Category
+ * changes still on their way to the server show over whatever a load reads.
  */
 export function useFinanceData(
   route: CategoryRoute | null,
@@ -50,7 +54,12 @@ export function useFinanceData(
   opensPeriod: FinancePeriod,
 ) {
   const store = useTransactionStore(scope);
-  const loaded = useCachedLoad(keepTransactions, store);
+  const { queue, state: changes } = useCategoryQueue(scope);
+  const loaded = useCachedLoad(keepTransactions, store, queue);
+  const data = useMemo(
+    () => withUnsettledCategories(loaded.data, unsettledCategories(changes)),
+    [changes, loaded.data],
+  );
   // Another tab found access gone (or signed out): this one's view and copy
   // (IndexedDB, or memory after a fallback) go too.
   useClearedElsewhere(store.scope, () => {
@@ -81,6 +90,11 @@ export function useFinanceData(
   }, []);
   return {
     ...loaded,
+    /** Whether category changes are still being saved. */
+    categorizing: changes.status === "sending",
+    data,
+    failedCategories: changes.failed,
+    queue,
     filters,
     visible,
     onFiltersChange,
@@ -92,8 +106,10 @@ export function useFinanceData(
 function useCachedLoad(
   keepTransactions: boolean,
   store: ReturnType<typeof useTransactionStore>,
+  queue: CategoryQueue,
 ) {
   const [data, setData] = useState<FinanceData>();
+  const include = useIncludedChanges(queue);
   const requestId = useRef(0);
   const loaded = useRef(false);
   // Whether what shows has transactions, a saved copy's included: Categories
@@ -127,6 +143,7 @@ function useCachedLoad(
     setLoading(first);
     setRefreshing(!first);
     setLoadError(undefined);
+    const through = answeredRequests(queue.getState());
     if (first && keepTransactions) {
       // Shown at once and refreshed, so a stalled request cannot hide it.
       const saved = await savedFinance(store.value, store.scope);
@@ -155,6 +172,7 @@ function useCachedLoad(
       if (!current()) return;
       loaded.current = true;
       setData(next.data);
+      include(next.caughtUp, through);
       // A load for another page leaves no transactions to show.
       transactionsShown.current = keepTransactions;
       setSavedCopy(next.savedAt);
@@ -166,7 +184,7 @@ function useCachedLoad(
       if (refused(cause) || cause instanceof OrganizationChanged) forget();
       settle(errorMessage(cause, "Could not load finances."));
     }
-  }, [forget, keepTransactions, settle, store]);
+  }, [forget, include, keepTransactions, queue, settle, store]);
   const onRefused = useRefusal(store, requestId, forget, settle);
   useEffect(() => {
     void load();
@@ -188,8 +206,26 @@ function useCachedLoad(
     saving,
     load,
     onRefused,
-    setData,
   };
+}
+
+/**
+ * The category changes the data on screen was read with. The queue lets go
+ * of them only once that data has rendered, so no row shows its earlier
+ * category in between.
+ */
+function useIncludedChanges(queue: CategoryQueue) {
+  const [included, setIncluded] = useState<{
+    queue: CategoryQueue;
+    through: number;
+  }>();
+  useEffect(() => included?.queue.caughtUp(included.through), [included]);
+  return useCallback(
+    (caughtUp: boolean, through: number) => {
+      if (caughtUp) setIncluded({ queue, through });
+    },
+    [queue],
+  );
 }
 
 /**
@@ -212,7 +248,7 @@ function useClearedElsewhere(
 
 export type FinanceListingState = Omit<
   ReturnType<typeof useFinanceData>,
-  "load" | "onRefused" | "setData"
+  "failedCategories" | "load" | "onRefused" | "queue"
 >;
 
 /**

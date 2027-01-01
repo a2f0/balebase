@@ -258,9 +258,10 @@ describe("Finance categories and rules", () => {
       },
     ];
     const moved = new Set<string>();
-    respond((url, init) => {
+    respond((_url, init) => {
       if (init?.method === "PUT") {
-        moved.add(decodeURIComponent(url.pathname.split("/").at(-2) ?? ""));
+        for (const id of JSON.parse(String(init.body)).transactionIds)
+          moved.add(id);
         return Response.json({ expenseCategoryId: "category-2" });
       }
       return Response.json({

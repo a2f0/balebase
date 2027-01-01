@@ -19,16 +19,11 @@ import {
 /** What a report category's list reads and acts with. */
 export type ReportCategoryProps = Pick<
   OverviewHandlers,
-  | "busy"
-  | "onAnnotate"
-  | "onCategorize"
-  | "onCategorizeMany"
-  | "onCreateRule"
-  | "onNavigate"
+  "busy" | "onAnnotate" | "onCategorize" | "onCreateRule" | "onNavigate"
 > &
   Pick<
     FinanceListingState,
-    "data" | "loadError" | "loading" | "refreshing" | "savedCopy" | "saving"
+    "data" | "loadError" | "loading" | "savedCopy" | "saving"
   > & { onReload: () => Promise<void> };
 
 /** A way back to every category's total, above the report's period. */
@@ -62,12 +57,10 @@ export function FinanceReportCategory({
   loading,
   onAnnotate,
   onCategorize,
-  onCategorizeMany,
   onCreateRule,
   onNavigate,
   onReload,
   range,
-  refreshing,
   savedCopy,
   saving,
 }: ReportCategoryProps & {
@@ -90,14 +83,13 @@ export function FinanceReportCategory({
       <FinanceSavedCopyBanner onReload={onReload} savedCopy={savedCopy} />
       <FinanceTransactionHistory
         accountName={undefined}
-        busy={busy || refreshing}
+        busy={busy}
         categories={categories}
         filters={filters}
         loadError={loadError}
         matching={matching}
         onAnnotate={onAnnotate}
         onCategorize={onCategorize}
-        onCategorizeMany={onCategorizeMany}
         onClearFilter={() => undefined}
         onCreateRule={onCreateRule}
         onFiltersChange={(next) => {

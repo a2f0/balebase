@@ -4,6 +4,7 @@ import type {
   FinanceTransaction,
 } from "@balebase/validators/finance";
 import { useEffect, useRef, useState } from "react";
+import type { Categorize } from "./financeOverviewHandlers";
 
 /** The bulk category menu's value for clearing the category. */
 const uncategorizedValue = "uncategorized";
@@ -103,33 +104,26 @@ export function TransactionSelectionBar({
 }: {
   busy: boolean;
   categories: ExpenseCategory[];
-  onCategorize: (
-    transactions: FinanceTransaction[],
-    categoryId: string | null,
-  ) => Promise<boolean>;
+  onCategorize: Categorize;
   selection: TransactionSelection;
 }) {
-  const [applying, setApplying] = useState(false);
   const count = selection.selected.length;
 
-  async function apply(value: string) {
+  function apply(value: string) {
     if (!value) return;
-    setApplying(true);
-    try {
-      const categoryId = value === uncategorizedValue ? null : value;
-      if (await onCategorize(selection.selected, categoryId)) {
-        selection.clear();
-      }
-    } finally {
-      setApplying(false);
-    }
+    onCategorize(
+      selection.selected,
+      value === uncategorizedValue ? null : value,
+    );
+    // Ready for the next set while this one saves.
+    selection.clear();
   }
 
   return (
     <div className="financeSelectionBar">
       <SelectAllCheckbox
         count={count}
-        disabled={busy || applying}
+        disabled={busy}
         onToggle={selection.toggleAll}
         total={selection.total}
       />
@@ -143,12 +137,12 @@ export function TransactionSelectionBar({
           <Select
             aria-label="Category for selected transactions"
             className="inputSm"
-            disabled={busy || applying}
-            onChange={(event) => void apply(event.target.value)}
+            disabled={busy}
+            onChange={(event) => apply(event.target.value)}
             value=""
           >
             <option disabled value="">
-              {applying ? "Categorizing…" : "Set category…"}
+              Set category…
             </option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
@@ -158,7 +152,6 @@ export function TransactionSelectionBar({
             <option value={uncategorizedValue}>Uncategorized</option>
           </Select>
           <Button
-            disabled={applying}
             icon="close"
             onClick={selection.clear}
             size="sm"

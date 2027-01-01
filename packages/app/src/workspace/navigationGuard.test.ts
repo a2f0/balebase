@@ -67,6 +67,10 @@ function fakeBrowser(earlier: string[] = [], origin = "https://app.test") {
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+/** Waits for a move of several steps, however slowly a busy machine takes it. */
+async function until(arrived: () => boolean) {
+  for (let turn = 0; turn < 200 && !arrived(); turn++) await settle();
+}
 const removals: (() => void)[] = [];
 
 afterEach(() => {
@@ -149,15 +153,13 @@ describe("workspace navigation", () => {
 
     // Back three entries at once, past the workspace's first entry.
     browser.history.go(-3);
-    await settle();
-    await settle();
+    await until(() => pages.at(-1) === "/welcome");
     expect(browser.location.pathname).toBe("/welcome");
     expect(pages.at(-1)).toBe("/welcome");
 
     // The workspace knows where it is: Forward lands on its first entry.
     browser.history.go(1);
-    await settle();
-    await settle();
+    await until(() => pages.at(-1) === "/");
     expect(browser.location.pathname).toBe("/");
     expect(pages.at(-1)).toBe("/");
     navigation.dispose();

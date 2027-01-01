@@ -32,6 +32,7 @@ import {
 import { ruleNameFits } from "./FinancePayeeList";
 import { TransactionSelectCheckbox } from "./FinanceTransactionSelection";
 import { formatMoney } from "./financeFormat";
+import type { Categorize } from "./financeOverviewHandlers";
 import { transactionTitle } from "./payeeGroups";
 
 export interface AnnotationHandlers {
@@ -42,10 +43,7 @@ export interface AnnotationHandlers {
     transaction: FinanceTransaction,
     input: FinanceTransactionAnnotation,
   ) => Promise<void>;
-  onCategorize: (
-    transaction: FinanceTransaction,
-    categoryId: string | null,
-  ) => Promise<void>;
+  onCategorize: Categorize;
   onSelectAnnotation: (transactionId: string) => void;
   /** Lists only transactions shown under a name; absent outside the list. */
   onFilterByName?: ((name: string) => void) | undefined;
@@ -197,7 +195,7 @@ function TransactionRowContent({
               !transaction.expenseCategoryId && "financeCategoryUnset",
             )}
             onChange={(event) =>
-              void onCategorize(transaction, event.target.value || null)
+              onCategorize([transaction], event.target.value || null)
             }
             value={transaction.expenseCategoryId ?? ""}
           >

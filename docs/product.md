@@ -1242,7 +1242,19 @@ transactions at once: check rows (Shift-click checks a range), or the toolbar's
 checkbox for every shown row, then pick a category or **Uncategorized**. The
 toolbar's checkbox clears a partial selection, and changing filters starts a
 new one. Each changed transaction records its own category event; rows already
-in the category are left alone. Each category
+in the category are left alone.
+
+Category changes show at once and save in the background, so the list stays
+usable: one request at a time, in the order chosen, sending only a row's latest
+choice and the rows waiting for one category together (up to 250). Finance reads
+its data again once they have all saved. Leaving Finance does not interrupt
+them; closing the tab before they finish warns, and switching organization or
+account, or signing out, waits up to five seconds and then asks. A failed
+request puts back only its own rows, and a message names them with **Retry**.
+Report totals, a transaction's page, and creating a rule from the list wait for
+changes still saving.
+
+Each category
 has a slug derived from its name and unique within the organization; renaming a
 category changes its slug, and `uncategorized` is reserved. Selecting a
 category's row, or **Show transactions** in its menu (the row's menu button

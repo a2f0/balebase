@@ -109,7 +109,12 @@ async function loadOnce(
   scope: CacheScope | undefined,
   keepTransactions: boolean,
   { changes, onProgress, pull, summary: fetchSummary }: LoadSources,
-): Promise<{ data: FinanceData; savedAt?: string | undefined }> {
+): Promise<{
+  /** Whether the saved copy, if there is one, is as current as `data`. */
+  caughtUp: boolean;
+  data: FinanceData;
+  savedAt?: string | undefined;
+}> {
   const cacheScope = scope ?? anyOrganization;
   // A refusal elsewhere (another tab) after this point keeps this load's
   // summary from being saved.
@@ -152,7 +157,10 @@ async function loadOnce(
     if (!latest) throw failure;
     // A saved copy keeps the categories and accounts this page changed.
     if (pulling) await store.saveSummary(cacheScope, latest, epoch);
-    return { data: { ...latest, nextCursor: null, transactions: [] } };
+    return {
+      caughtUp: failure === undefined,
+      data: { ...latest, nextCursor: null, transactions: [] },
+    };
   }
   if (latest) await store.saveSummary(cacheScope, latest, epoch);
   const saved = await store.read(cacheScope);
@@ -161,6 +169,7 @@ async function loadOnce(
   if (failure !== undefined && (!base || !saved.completedAt)) throw failure;
   if (!base) throw new Error("Could not load finances.");
   return {
+    caughtUp: failure === undefined,
     data: {
       ...base,
       nextCursor: null,

@@ -610,10 +610,12 @@ describe("Finance filters", () => {
     expect(sent).toHaveLength(260);
   });
 
-  it("brings a payee's form back as it was when categorizing it fails", async () => {
+  it("closes a payee's form at once, and retries its rows when saving fails", async () => {
     const failure = Promise.withResolvers<void>();
+    const attempts: string[][] = [];
     respond(async (_url, init) => {
       if (init?.method === "PUT") {
+        attempts.push(JSON.parse(String(init.body)).transactionIds);
         await failure.promise;
         return Response.json({ error: "Could not save." }, { status: 500 });
       }
@@ -643,12 +645,18 @@ describe("Finance filters", () => {
       failure.resolve();
       await Bun.sleep(5);
     });
-    const form = finance.container.querySelector("form.financePayeeAction");
-    expect(form?.getAttribute("aria-label")).toBe("Categorize Shell");
-    expect(form?.querySelector("select")?.value).toBe("meals");
-    expect(finance.container.textContent).toContain("Could not save.");
-    // Ready to retry from the keyboard.
-    expect(document.activeElement).toBe(form?.querySelector("select") ?? null);
+    expect(finance.container.querySelector(".financePayee")).not.toBeNull();
+    expect(
+      finance.container.querySelector("form.financePayeeAction"),
+    ).toBeNull();
+    expect(finance.container.textContent).toContain(
+      "Category not saved for Shell (2).",
+    );
+    await click("Retry");
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toEqual(attempts[0]);
+    await click("Dismiss");
+    expect(finance.container.textContent).not.toContain("Could not save.");
   });
 
   it("creates a rule for a payee in place", async () => {

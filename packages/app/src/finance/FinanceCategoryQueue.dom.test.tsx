@@ -1,0 +1,266 @@
+import { beforeEach, describe, expect, it } from "bun:test";
+import { act } from "react";
+import { balebase } from "../balebase";
+import { installDom } from "../testing/dom";
+import { IntersectionObserverFixture } from "../testing/intersectionObserver";
+import { guardWorkspaceChange } from "../workspace/navigationGuard";
+import { categoryChangesSent } from "./categoryQueue";
+import { Finance } from "./Finance";
+import { createFinanceDomHarness, isFeed } from "./financeDomFixture";
+import { financeData, financeDomTransaction } from "./financeFixture";
+
+const installed = installDom({
+  url: "http://localhost:5173/finance",
+  globals: () => ({ IntersectionObserver: IntersectionObserverFixture }),
+});
+const { window: dom } = installed;
+const finance = createFinanceDomHarness(installed);
+const { click, mount, mountFinance, respond } = finance;
+
+const scope = { organizationId: "organization", userId: "person" };
+const categories = ["Meals", "Travel"].map((name) => ({
+  id: name.toLowerCase(),
+  name,
+  slug: name.toLowerCase(),
+  transactionCount: 0,
+  transactionCountsByYear: [],
+}));
+const rows = ["Coffee", "Lunch", "Supplies", "Taxi"].map((id) =>
+  financeDomTransaction(id),
+);
+
+interface Save {
+  answer: (status?: number) => Promise<void>;
+  categoryId: string | null;
+  transactionIds: string[];
+}
+
+/** A server that keeps what it saves, answering each save when told to. */
+let stored: Map<string, string | null>;
+let saves: Save[];
+let loads: number;
+let rules: number;
+let feedHeld: Promise<void> | undefined;
+
+beforeEach(async () => {
+  stored = new Map();
+  saves = [];
+  loads = 0;
+  rules = 0;
+  feedHeld = undefined;
+  await balebase().financeCache.clearScope(scope);
+  respond(async (url, init) => {
+    if (init?.method === "PUT") {
+      const { promise, resolve } = Promise.withResolvers<number>();
+      const body = JSON.parse(String(init.body));
+      saves.push({
+        ...body,
+        answer: (status = 200) =>
+          act(async () => {
+            resolve(status);
+            await Bun.sleep(1);
+          }),
+      });
+      const status = await promise;
+      if (status !== 200)
+        return Response.json({ error: "Could not save." }, { status });
+      for (const id of body.transactionIds) stored.set(id, body.categoryId);
+      return Response.json(body);
+    }
+    if (init?.method === "POST") {
+      rules++;
+      return Response.json({ error: "Not now." }, { status: 409 });
+    }
+    const listing = Response.json({
+      ...financeData,
+      categories,
+      transactions: rows.map((row) => ({
+        ...row,
+        expenseCategoryId: stored.get(row.id) ?? null,
+      })),
+    });
+    if (isFeed(url)) {
+      loads++;
+      await feedHeld;
+    }
+    return listing;
+  });
+});
+
+function picker(name: string) {
+  const select = finance.container.querySelector<HTMLSelectElement>(
+    `[aria-label="Expense category for ${name}"]`,
+  );
+  if (!select) throw new Error(`Missing category picker: ${name}`);
+  return select;
+}
+
+async function pick(name: string, categoryId: string) {
+  const select = picker(name);
+  expect(select.disabled).toBe(false);
+  await act(async () => {
+    select.value = categoryId;
+    select.dispatchEvent(
+      new dom.Event("change", { bubbles: true }) as unknown as Event,
+    );
+  });
+}
+
+const shown = () => rows.map(({ id }) => picker(id).value);
+const sent = () =>
+  saves.map(({ categoryId, transactionIds }) => [categoryId, transactionIds]);
+const save = (index: number) => {
+  const found = saves[index];
+  if (!found) throw new Error(`No save ${index}`);
+  return found;
+};
+
+/** Whether closing the tab now would warn. */
+function warnsOnClose() {
+  const event = new dom.Event("beforeunload", { cancelable: true });
+  dom.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+const scoped = (
+  <Finance onNavigate={() => undefined} pathname="/finance" scope={scope} />
+);
+
+describe("Categorizing in the background", () => {
+  it("takes more changes while one saves, then reads Finance again once", async () => {
+    await mountFinance();
+    const before = loads;
+    await pick("Coffee", "meals");
+    await pick("Lunch", "meals");
+    await pick("Taxi", "travel");
+    await pick("Supplies", "meals");
+    expect(shown()).toEqual(["meals", "meals", "meals", "travel"]);
+    expect(sent()).toEqual([["meals", ["Coffee"]]]);
+
+    await save(0).answer();
+    await save(1).answer();
+    expect(loads).toBe(before);
+    await save(2).answer();
+    expect(sent()).toEqual([
+      ["meals", ["Coffee"]],
+      ["meals", ["Lunch", "Supplies"]],
+      ["travel", ["Taxi"]],
+    ]);
+    expect(loads).toBe(before + 1);
+    expect(shown()).toEqual(["meals", "meals", "meals", "travel"]);
+  });
+
+  it("sends only a row's latest choice, after the one being saved", async () => {
+    await mountFinance();
+    await pick("Coffee", "meals");
+    await pick("Coffee", "");
+    await pick("Coffee", "travel");
+    await save(0).answer();
+    await save(1).answer();
+    expect(sent()).toEqual([
+      ["meals", ["Coffee"]],
+      ["travel", ["Coffee"]],
+    ]);
+    expect(stored.get("Coffee")).toBe("travel");
+    expect(picker("Coffee").value).toBe("travel");
+  });
+
+  it("keeps a saved row's category while Finance is read again", async () => {
+    await mountFinance();
+    const held = Promise.withResolvers<void>();
+    feedHeld = held.promise;
+    await pick("Coffee", "meals");
+    await save(0).answer();
+    expect(picker("Coffee").value).toBe("meals");
+    // Chosen during the reload, which does not have it.
+    await pick("Lunch", "travel");
+    await act(async () => held.resolve());
+    expect(shown()).toEqual(["meals", "travel", "", ""]);
+    await save(1).answer();
+    expect(shown()).toEqual(["meals", "travel", "", ""]);
+  });
+
+  it("puts back only the rows whose save failed", async () => {
+    await mountFinance();
+    await pick("Coffee", "meals");
+    await pick("Taxi", "travel");
+    await save(0).answer(500);
+    await save(1).answer();
+    expect(shown()).toEqual(["", "", "", "travel"]);
+    expect(finance.container.textContent).toContain(
+      "Could not save.Category not saved for Coffee.",
+    );
+    // Choosing again settles it.
+    await pick("Coffee", "travel");
+    expect(finance.container.textContent).not.toContain("Could not save.");
+    await save(2).answer();
+    expect(shown()).toEqual(["travel", "", "", "travel"]);
+  });
+
+  it("goes on after leaving Finance, warning on close until it is done", async () => {
+    const view = await mount(scoped);
+    expect(warnsOnClose()).toBe(false);
+    await pick("Coffee", "meals");
+    await pick("Taxi", "travel");
+    await view.render(<p>Inbox</p>);
+    expect(warnsOnClose()).toBe(true);
+    await save(0).answer();
+    // Back before the second change saved, which still shows.
+    await view.render(scoped);
+    expect(shown()).toEqual(["meals", "", "", "travel"]);
+    await save(1).answer();
+    expect(warnsOnClose()).toBe(false);
+    expect(Object.fromEntries(stored)).toEqual({
+      Coffee: "meals",
+      Taxi: "travel",
+    });
+  });
+
+  it("finishes before the organization changes or a record opens", async () => {
+    await mount(scoped);
+    await pick("Coffee", "meals");
+    const done: string[] = [];
+    const changed = guardWorkspaceChange(async () => {
+      done.push("organization");
+    })();
+    const sentAll = categoryChangesSent(scope).then(() => done.push("record"));
+    await act(async () => Bun.sleep(5));
+    expect(done).toEqual([]);
+    await save(0).answer();
+    await Promise.all([changed, sentAll]);
+    expect(done.sort()).toEqual(["organization", "record"]);
+  });
+
+  it("drops what waits once this person's finances are cleared", async () => {
+    await mount(scoped);
+    await pick("Coffee", "meals");
+    await pick("Taxi", "travel");
+    await act(async () => balebase().financeCache.clearScope(scope));
+    await save(0).answer();
+    expect(sent()).toEqual([["meals", ["Coffee"]]]);
+    expect(warnsOnClose()).toBe(false);
+  });
+
+  it("creates a rule only after earlier changes have saved", async () => {
+    await mountFinance();
+    await pick("Coffee", "meals");
+    await click("By payee");
+    await finance.openRowMenu("Taxi");
+    await finance.choose("Create rule…");
+    const form = finance.container.querySelector("form.financePayeeAction");
+    const select = form?.querySelector<HTMLSelectElement>(
+      "select:has(option[value='meals'])",
+    );
+    if (!select) throw new Error("Missing rule category");
+    await act(async () => {
+      select.value = "meals";
+      select.dispatchEvent(
+        new dom.Event("change", { bubbles: true }) as unknown as Event,
+      );
+    });
+    await click("Create rule");
+    expect(rules).toBe(0);
+    await save(0).answer();
+    expect(rules).toBe(1);
+  });
+});
