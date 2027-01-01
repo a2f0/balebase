@@ -20,6 +20,7 @@ import type { FinanceState } from "./useFinanceData";
 export type ReportCategoryProps = Pick<
   OverviewHandlers,
   | "busy"
+  | "carriedPath"
   | "listing"
   | "listingPath"
   | "onAnnotate"

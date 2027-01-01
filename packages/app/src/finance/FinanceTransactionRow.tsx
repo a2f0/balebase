@@ -24,7 +24,6 @@ import {
 import { AppLink } from "../shared/AppLink";
 import { formatCalendarDate, formatLabel } from "../shared/labels";
 import {
-  financeRulePath,
   financeTransactionPath,
   inboxEmailPath,
   transactionIssuePath,
@@ -51,6 +50,8 @@ export interface AnnotationHandlers {
   payeePath?: ((name: string) => string) | undefined;
   /** The payee whose transactions are listed, whose rows need no way there. */
   payeeShown?: string | null | undefined;
+  /** The address to add a payee's rule at; absent outside a list. */
+  rulePath?: ((name: string) => string) | undefined;
   selectedTransactionId: string | undefined;
 }
 
@@ -88,6 +89,7 @@ function transactionMenuItems({
   onSelectAnnotation,
   payeePath,
   payeeShown,
+  rulePath,
   selectedTransactionId,
   transaction,
 }: AnnotationHandlers & { transaction: FinanceTransaction }) {
@@ -122,12 +124,12 @@ function transactionMenuItems({
   // A rule names a category: with none yet, the overview offers setting
   // categories up instead (and a payee sent to Rules would be lost there).
   // A name longer than a rule can match gets none.
-  if (payeePath && categories.length > 0 && ruleNameFits(title)) {
+  if (rulePath && categories.length > 0 && ruleNameFits(title)) {
     items.push({
       icon: "layers",
       id: "create-rule",
       label: `Create rule for “${title}”`,
-      onSelect: () => onNavigate(financeRulePath(title)),
+      onSelect: () => onNavigate(rulePath(title)),
     });
   }
   return items;

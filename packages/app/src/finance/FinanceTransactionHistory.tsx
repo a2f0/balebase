@@ -15,6 +15,10 @@ import type {
 import { useCallback, useMemo, useRef, useState } from "react";
 import { InfiniteScroll } from "../shared/InfiniteScroll";
 import { countLabel } from "../shared/labels";
+import {
+  financeCategoriesPath,
+  financeRulePath,
+} from "../workspace/workspacePaths";
 import { FinancePayeeList } from "./FinancePayeeList";
 import { FinanceTransactionControls } from "./FinanceTransactionControls";
 import {
@@ -45,9 +49,15 @@ import { useSearchText } from "./useSearchText";
 
 type HistoryProps = Omit<
   AnnotationHandlers,
-  "onSelectAnnotation" | "payeePath" | "payeeShown" | "selectedTransactionId"
+  | "onSelectAnnotation"
+  | "payeePath"
+  | "payeeShown"
+  | "rulePath"
+  | "selectedTransactionId"
 > & {
   accountName: string | undefined;
+  /** Another Finance page's address, with the year and accounts kept. */
+  carriedPath: (path: string) => string;
   /** What the address asks for: which transactions, and how they are listed. */
   listing: TransactionListing;
   /** The address of the same list with a change made to it. */
@@ -76,6 +86,8 @@ export function FinanceTransactionHistory(props: HistoryProps) {
   const { listing, onListingChange } = props;
   const { filters } = listing;
   const shown = useShownTransactions(props);
+  const openCategories = () =>
+    props.onNavigate(props.carriedPath(financeCategoriesPath));
   return (
     <PageSection
       actions={
@@ -119,10 +131,10 @@ export function FinanceTransactionHistory(props: HistoryProps) {
         categories={props.categories}
         filters={filters}
         loaded={Boolean(shown.matching)}
-        onNavigate={props.onNavigate}
+        onOpenCategories={openCategories}
       />
       <CategorySetupBanner
-        onNavigate={props.onNavigate}
+        onOpenCategories={openCategories}
         shown={Boolean(shown.matching?.length) && !props.categories.length}
       />
       <TransactionResults {...props} shown={shown} />
@@ -193,6 +205,7 @@ function useShownTransactions({
 
 /** Keeps payee actions mounted while their filtered rows change or disappear. */
 function TransactionResults({
+  carriedPath,
   listing,
   listingPath,
   loadError,
@@ -239,6 +252,7 @@ function TransactionResults({
           }
           payeePath={payeePath}
           payeeShown={listing.filters.name}
+          rulePath={(name) => carriedPath(financeRulePath(name))}
           selectedTransactionId={selectedTransactionId}
           selection={shown.selection}
           transactions={payees ? matching : transactions}
@@ -321,17 +335,17 @@ function summaryLabel(
 }
 
 function CategorySetupBanner({
-  onNavigate,
+  onOpenCategories,
   shown,
 }: {
-  onNavigate: (pathname: string) => void;
+  onOpenCategories: () => void;
   shown: boolean;
 }) {
   if (!shown) return null;
   return (
     <Banner
       actions={
-        <Button onClick={() => onNavigate("/finance/categories")} size="sm">
+        <Button onClick={onOpenCategories} size="sm">
           Set up categories
         </Button>
       }
@@ -376,12 +390,12 @@ function CategoryFilterNotice({
   categories,
   filters,
   loaded,
-  onNavigate,
+  onOpenCategories,
 }: {
   categories: ExpenseCategory[];
   filters: FinanceFilters;
   loaded: boolean;
-  onNavigate: (pathname: string) => void;
+  onOpenCategories: () => void;
 }) {
   if (filters.uncategorized) {
     return (
@@ -398,7 +412,7 @@ function CategoryFilterNotice({
   return (
     <Banner
       actions={
-        <Button onClick={() => onNavigate("/finance/categories")} size="sm">
+        <Button onClick={onOpenCategories} size="sm">
           View categories
         </Button>
       }

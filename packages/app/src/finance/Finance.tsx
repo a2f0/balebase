@@ -123,6 +123,7 @@ export function Finance({
       )}
       <FinanceView
         busy={action.busy || plaid.busy}
+        carriedPath={(path) => carriedAddress(path, search)}
         categoriesSaved={queue.allSaved}
         {...loaded}
         address={address}
@@ -305,6 +306,7 @@ export function FinanceView({
         )}
         {page === "rules" && (
           <FinanceRules
+            carriedPath={handlers.carriedPath}
             categories={data?.categories}
             categoriesSaved={handlers.categoriesSaved}
             onChanged={onReload}

@@ -922,6 +922,23 @@ describe("Finance filters", () => {
     expect(finance.currentPath).toBe("/finance/rules?payee=Shell");
   });
 
+  it("keeps the year on the way to a payee's rule and back", async () => {
+    respond(() =>
+      Response.json({
+        ...data,
+        transactions: [
+          transaction("Shell", { transactionDate: `${year}-05-01` }),
+        ],
+      }),
+    );
+    await mountFinance(`/finance?q=shell&year=${year}`);
+    await openRowMenu("Shell");
+    await choose("Create rule for “Shell”");
+    expect(finance.currentPath).toBe(`/finance/rules?payee=Shell&year=${year}`);
+    await follow("Overview");
+    expect(finance.currentPath).toBe(`/finance?year=${year}`);
+  });
+
   it("offers Create rule only once there is a category to give", async () => {
     respond(() =>
       Response.json({

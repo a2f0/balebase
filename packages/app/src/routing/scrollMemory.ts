@@ -32,6 +32,9 @@ export function createScrollMemory(browser: Window) {
   function follow(top: number) {
     const { ResizeObserver } = browser as Window & typeof globalThis;
     if (typeof ResizeObserver === "undefined") return;
+    const { style } = browser.document.documentElement;
+    // The browser otherwise scrolls by what loads above, as a person might.
+    style.setProperty("overflow-anchor", "none");
     let reached = browser.scrollY;
     const observer = new ResizeObserver(() => {
       // Scrolled by other means, such as the scrollbar or find-in-page. A page
@@ -46,6 +49,7 @@ export function createScrollMemory(browser: Window) {
     function stop() {
       observer.disconnect();
       browser.clearTimeout(timer);
+      style.removeProperty("overflow-anchor");
       for (const type of interruptions)
         browser.removeEventListener(type, stop, true);
       if (following?.stop === stop) following = undefined;

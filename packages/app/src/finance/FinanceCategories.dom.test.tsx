@@ -494,13 +494,13 @@ describe("Finance categories and rules", () => {
 
   it("explains a category path that matches no category", async () => {
     respond(() => Response.json({ ...data, transactions: [] }));
-    await mountFinance("/finance/expenses/category/dining");
+    await mountFinance("/finance/expenses/category/dining?year=2025");
     expect(button("Category: dining").getAttribute("aria-pressed")).toBe(
       "true",
     );
     expect(finance.container.textContent).toContain("Category not found");
     await click("View categories");
-    expect(finance.currentPath).toBe("/finance/categories");
+    expect(finance.currentPath).toBe("/finance/categories?year=2025");
   });
 
   it("removes newly categorized expenses immediately and restores them if saving fails", async () => {

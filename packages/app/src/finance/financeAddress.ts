@@ -157,7 +157,11 @@ export function changedListing(
 
 /** `path` with what Finance's pages share, such as the year, carried over. */
 export function carriedAddress(path: string, search: string) {
-  return addressOf(path, kept(search, shared));
+  const [pathname = path, own] = path.split("?");
+  return addressOf(
+    pathname,
+    new URLSearchParams([...kept(search, shared), ...new URLSearchParams(own)]),
+  );
 }
 
 /** `path` in Reports, with the report's dates carried over too. */

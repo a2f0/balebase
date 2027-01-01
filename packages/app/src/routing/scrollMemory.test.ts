@@ -32,6 +32,7 @@ function fakeWindow(height: number, stored = new Map<string, string>()) {
       body: {},
       documentElement: {
         clientHeight: 0,
+        style: { removeProperty() {}, setProperty() {} },
         get scrollHeight() {
           return page.height;
         },

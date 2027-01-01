@@ -68,6 +68,7 @@ function renderFinance(
     <FinanceView
       address={address}
       listing={listingAt(address, { view: "list", year: null })}
+      carriedPath={(path) => path}
       listingPath={() => address.pathname}
       loading={false}
       categoriesSaved={async () => undefined}

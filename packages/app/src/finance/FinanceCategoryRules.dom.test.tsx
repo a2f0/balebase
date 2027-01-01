@@ -97,6 +97,7 @@ function page(
   return (
     <>
       <FinanceRules
+        carriedPath={(path) => path}
         categories={shown}
         categoriesSaved={() => categoriesSaved()}
         onChanged={async () => {

@@ -16,6 +16,8 @@ export type Categorize = (
 /** What Finance's pages list and act with. */
 export interface OverviewHandlers {
   busy: boolean;
+  /** Another Finance page's address, with the year and accounts kept. */
+  carriedPath: (path: string) => string;
   /** Waits for category changes to save; throws if some did not. */
   categoriesSaved: () => Promise<void>;
   onCreateRule: CreateRule;

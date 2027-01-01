@@ -167,6 +167,10 @@ it("carries the year and accounts between pages, and dates within Reports", () =
   const { search } = at(
     "/finance?account=a&payee=Shell&period=all-time&q=tea&year=2026",
   );
+  // A rule's address says its payee, which is not the list's.
+  expect(carriedAddress("/finance/rules?payee=Arco", search)).toBe(
+    "/finance/rules?account=a&payee=Arco&year=2026",
+  );
   expect(carriedAddress("/finance/categories", search)).toBe(
     "/finance/categories?account=a&year=2026",
   );
