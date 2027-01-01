@@ -146,10 +146,10 @@ interface ShownTransactions {
 /** Search and order the whole cached result before paging either view. */
 function useShownTransactions({
   listing,
+  listingPath,
   matching: unsearched,
   onListingChange,
   paging,
-  report,
 }: HistoryProps): ShownTransactions {
   const { sort, view } = listing;
   // Saved later, once typing pauses: with the list as it is by then.
@@ -172,7 +172,8 @@ function useShownTransactions({
     if (view !== "list" || !matching) return undefined;
     return sort === "newest" ? matching : sortTransactions(matching, sort);
   }, [matching, sort, view]);
-  const identity = JSON.stringify([report, { ...listing, search }]);
+  // The list's address, with what is typed so far, says all that narrows it.
+  const identity = listingPath({ search });
   const visible = paging.shownIn(identity);
   const transactions = ordered?.slice(0, visible);
   const listed = payees ?? ordered;

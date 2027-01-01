@@ -47,3 +47,14 @@ it("gives way to text saved elsewhere, such as by Back", async () => {
   await pauses.fire();
   expect(saves).toEqual([]);
 });
+
+it("stays empty when the address drops text it had saved", async () => {
+  using pauses = holdTimers(searchPauseMs);
+  const field = await mountSearch();
+  await fill(field, "cafe");
+  await pauses.fire();
+  await act(async () => change(""));
+  expect(field.value).toBe("");
+  await pauses.fire();
+  expect(saves).toEqual(["cafe"]);
+});

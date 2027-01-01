@@ -146,6 +146,20 @@ describe("Report categories", () => {
     );
   });
 
+  it("drops a category's selected rows for good once the period changes", async () => {
+    await mountFinance(mealsPath);
+    const all = finance.container.querySelector<HTMLInputElement>(
+      '[aria-label="Select all shown transactions"]',
+    );
+    await act(async () => all?.click());
+    expect(text()).toContain("2 selected");
+    await click("Last month");
+    expect(text()).not.toContain("selected");
+    await click("This month");
+    expect(rowNames()).toEqual(["Lunch refund", "Lunch"]);
+    expect(text()).not.toContain("selected");
+  });
+
   it("recategorizes an uncategorized expense in place and totals again on return", async () => {
     await mountFinance("/finance/reports");
     await follow("Uncategorized");
