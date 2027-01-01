@@ -66,6 +66,7 @@ function renderFinance(
     <FinanceView
       filters={initialFilters}
       loading={false}
+      categoriesSaved={async () => undefined}
       categorizing={false}
       refreshing={false}
       loadError={options.loadError}

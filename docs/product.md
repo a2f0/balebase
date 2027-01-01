@@ -1246,14 +1246,14 @@ in the category are left alone.
 
 Category changes show at once and save in the background, so the list stays
 usable: one request at a time, in the order chosen, sending only a row's latest
-choice and the rows waiting for one category together (up to 250). Finance reads
-its data again once they have all saved. Leaving Finance does not interrupt
-them. While any are unsaved, closing the tab warns; signing out, adding or
-switching account, and switching, joining, or leaving an organization wait up to
-five seconds and then ask. A failed request puts back only its own rows, and a
-message on Finance's pages, kept until someone returns to them, names the rows
-with **Retry**. Report totals and creating a rule from the list wait for every
-change to save, and a transaction's page for its own.
+choice and the rows waiting for one category together (up to 250). Finance
+reads its data again once they have all saved. Leaving Finance does not
+interrupt them. While any are unsaved, closing the tab warns; signing out,
+adding or switching account, and switching, joining, or leaving an organization
+wait up to five seconds and then ask. A failed request puts back only its own
+rows, and a message on Finance's pages, kept until someone returns to them,
+names the rows with **Retry**. Report totals, and adding or applying a rule,
+wait for every change to save, and a transaction's page for its own.
 
 Each category has a slug derived from its name and unique within the
 organization; renaming a category changes its slug, and `uncategorized` is

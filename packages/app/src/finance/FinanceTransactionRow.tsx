@@ -45,6 +45,8 @@ export interface AnnotationHandlers {
   ) => Promise<void>;
   onCategorize: Categorize;
   onSelectAnnotation: (transactionId: string) => void;
+  /** Newer data is loading: a note waits for it, so it replaces none unseen. */
+  refreshing?: boolean | undefined;
   /** Lists only transactions shown under a name; absent outside the list. */
   onFilterByName?: ((name: string) => void) | undefined;
   selectedTransactionId: string | undefined;
@@ -142,6 +144,7 @@ function TransactionRowContent({
   onNavigate,
   onOpen,
   onSelectAnnotation,
+  refreshing,
   select,
   selectedTransactionId,
   target,
@@ -225,7 +228,7 @@ function TransactionRowContent({
       <div className="financeTransactionActions">{menuButton}</div>
       {expanded && (
         <TransactionAnnotationForm
-          busy={busy}
+          busy={busy || Boolean(refreshing)}
           id={`annotation-${transaction.id}`}
           key={transaction.id}
           onClose={() => onSelectAnnotation(transaction.id)}

@@ -295,6 +295,22 @@ describe("Categorizing in the background", () => {
     expect(shown()).toEqual(["meals", "travel", "", ""]);
   });
 
+  it("holds a note, but not categories, while newer data loads", async () => {
+    await mountFinance();
+    await finance.openRowMenu("Lunch");
+    await finance.choose("Annotate");
+    const saveNote = () => finance.button("Save annotation").disabled;
+    expect(saveNote()).toBe(false);
+    const held = Promise.withResolvers<void>();
+    feedHeld = held.promise;
+    await pick("Coffee", "meals");
+    await save(0).answer();
+    expect(saveNote()).toBe(true);
+    expect(picker("Taxi").disabled).toBe(false);
+    await act(async () => held.resolve());
+    expect(saveNote()).toBe(false);
+  });
+
   it("sends a category that only an older copy seems to have", async () => {
     const queue = new CategoryQueue();
     queue.choose(rows.slice(0, 1), null);
@@ -468,7 +484,7 @@ describe("Categorizing in the background", () => {
       expect(rules).toBe(status === 200 ? 1 : 0);
       expect(
         finance.container.textContent?.includes(
-          "Rule not created: some categories were not saved.",
+          "Not done: some category changes were not saved.",
         ),
       ).toBe(status !== 200);
     });

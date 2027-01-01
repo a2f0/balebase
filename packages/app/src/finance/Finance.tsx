@@ -115,6 +115,7 @@ export function Finance({
       )}
       <FinanceView
         busy={action.busy || plaid.busy}
+        categoriesSaved={queue.allSaved}
         {...listing}
         error={error}
         notice={notice}
@@ -122,7 +123,9 @@ export function Finance({
         onCreateRule={actions.createRule}
         onCategorize={(transactions, categoryId) => {
           setError(undefined);
-          queue.choose(transactions, categoryId, !listing.refreshing);
+          const { loadError, refreshing, savedCopy } = listing;
+          const current = !(loadError || refreshing || savedCopy);
+          queue.choose(transactions, categoryId, current);
         }}
         onConnect={plaid.connect}
         onDeleteData={actions.deleteData}
@@ -208,8 +211,7 @@ function financeActions(
     createRule: createRuleAction(async (create) =>
       save(async () => {
         // A rule fills uncategorized transactions: as people left them.
-        if (!(await queue.finished()))
-          throw new Error("Rule not created: some categories were not saved.");
+        await queue.allSaved();
         return create();
       }),
     ),
@@ -290,6 +292,7 @@ export function FinanceView({
         {page === "rules" && (
           <FinanceRules
             categories={data?.categories}
+            categoriesSaved={handlers.categoriesSaved}
             onChanged={onReload}
             onNavigate={handlers.onNavigate}
             onRefused={handlers.onRefused}
@@ -347,6 +350,7 @@ function FinanceOverview({
   filters,
   loading,
   loadError,
+  refreshing,
   savedCopy,
   saving,
   visible,
@@ -405,6 +409,7 @@ function FinanceOverview({
         onNavigate={handlers.onNavigate}
         onCreateRule={handlers.onCreateRule}
         matching={matching}
+        refreshing={refreshing}
         visible={visible}
       />
     </>

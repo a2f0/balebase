@@ -13,6 +13,8 @@ export type Categorize = (
 /** What Finance's pages act with, and how its overview starts. */
 export interface OverviewHandlers {
   busy: boolean;
+  /** Waits for category changes to save; throws if some did not. */
+  categoriesSaved: () => Promise<void>;
   onCreateRule: CreateRule;
   onAnnotate: (
     transaction: FinanceTransaction,

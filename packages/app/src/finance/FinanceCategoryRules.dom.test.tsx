@@ -1,15 +1,24 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import { DialogHost } from "@balebase/ui/react";
 import type {
   CategorizationRule,
   ExpenseCategory,
 } from "@balebase/validators/finance";
+import { act } from "react";
 import { installDom } from "../testing/dom";
 import { FinanceRules } from "./FinanceRules";
 
 const { click, fill, mount, queryButton, respond, settle, window } = installDom(
   { url: "http://localhost:5173/finance/rules" },
 );
+
+const nothingToSave = async () => undefined;
+/** Waits for Finance's category changes, as its queue does. */
+let categoriesSaved: () => Promise<void> = nothingToSave;
+
+afterEach(() => {
+  categoriesSaved = nothingToSave;
+});
 
 const categories: ExpenseCategory[] = [
   {
@@ -88,6 +97,7 @@ function page(
     <>
       <FinanceRules
         categories={shown}
+        categoriesSaved={() => categoriesSaved()}
         onChanged={async () => {
           calls.changed++;
         }}
@@ -332,6 +342,24 @@ describe("categorization rules", () => {
         ?.value,
     ).toBe("Shell & Co");
     expect(window.location.search).toBe("");
+  });
+
+  it("fills transactions only once category changes have saved", async () => {
+    const writes = stubApi([rule({ uncategorizedCount: 3 })]);
+    const { container } = await render();
+    categoriesSaved = async () => {
+      throw new Error("Not done: some category changes were not saved.");
+    };
+    await chooseFromMenu(container, "Shell", "Categorize 3 transactions");
+    expect(container.textContent).toContain("Not done:");
+    expect(writes).toEqual([]);
+
+    const saved = Promise.withResolvers<void>();
+    categoriesSaved = () => saved.promise;
+    await chooseFromMenu(container, "Shell", "Categorize 3 transactions");
+    expect(writes).toEqual([]);
+    await act(async () => saved.resolve());
+    expect(writes).toHaveLength(1);
   });
 
   it("applies a rule to what is left, and deletes it after confirming", async () => {

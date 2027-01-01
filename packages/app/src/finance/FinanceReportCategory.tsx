@@ -23,7 +23,7 @@ export type ReportCategoryProps = Pick<
 > &
   Pick<
     FinanceListingState,
-    "data" | "loadError" | "loading" | "savedCopy" | "saving"
+    "data" | "loadError" | "loading" | "refreshing" | "savedCopy" | "saving"
   > & { onReload: () => Promise<void> };
 
 /** A way back to every category's total, above the report's period. */
@@ -61,6 +61,7 @@ export function FinanceReportCategory({
   onNavigate,
   onReload,
   range,
+  refreshing,
   savedCopy,
   saving,
 }: ReportCategoryProps & {
@@ -102,6 +103,7 @@ export function FinanceReportCategory({
         }}
         onNavigate={onNavigate}
         onReload={onReload}
+        refreshing={refreshing}
         report={{ range, title: categoryTitle(category, categories) }}
         saving={saving}
         visible={visible}

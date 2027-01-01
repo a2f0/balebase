@@ -138,6 +138,12 @@ export class CategoryQueue {
     });
   }
 
+  /** Waits for every change to save, for work that depends on them. */
+  readonly allSaved = async () => {
+    if (!(await this.finished()))
+      throw new Error("Not done: some category changes were not saved.");
+  };
+
   /** Applies `event`; returns whether it changed anything. */
   #dispatch(event: CategoryQueueEvent) {
     const before = this.#state;
