@@ -20,6 +20,7 @@ function rendered(pathname: string) {
     library,
     navigate,
     pathname,
+    search: "?year=2026",
     user: { id: "user-1" },
     workspace: {
       activeOrganizationId: "org-2",
@@ -35,6 +36,7 @@ type PageProps = {
   organization?: unknown;
   pathname?: string;
   scope?: unknown;
+  search?: string;
 };
 
 function asElement(node: ReactNode, pathname: string) {
@@ -125,6 +127,7 @@ describe("workspace routes", () => {
       expect(node.type).toBe(Finance);
       expect(node.props.pathname).toBe(pathname);
       expect(node.props.scope).toEqual(scope);
+      expect(node.props.search).toBe("?year=2026");
     }
   });
 
@@ -154,6 +157,18 @@ describe("workspace routes", () => {
         pathname,
         { kept, name },
       ]);
+    // A payee's transactions are a page over the list they are part of.
+    for (const [pathname, name] of [
+      ["/finance", "/finance?payee=Shell"],
+      ["/finance/expenses/category/travel", "/finance?payee=Shell"],
+      ["/finance/reports/category/travel", "/finance?payee=Shell"],
+      // There it starts a rule.
+      ["/finance/rules", "/finance"],
+    ] as const)
+      expect([
+        pathname,
+        workspacePage(pathname, "?payee=Shell&year=2026"),
+      ]).toEqual([pathname, { kept: true, name }]);
     // The same page, with or without a slash at the end.
     expect(workspacePage("/issues/")).toEqual(workspacePage("/issues"));
   });

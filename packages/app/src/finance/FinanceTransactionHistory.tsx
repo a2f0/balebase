@@ -12,11 +12,10 @@ import type {
   ExpenseCategory,
   FinanceTransaction,
 } from "@balebase/validators/finance";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { InfiniteScroll } from "../shared/InfiniteScroll";
 import { countLabel } from "../shared/labels";
-import type { ReportRange } from "./expenseReport";
-import { FinancePayeeList, type TransactionView } from "./FinancePayeeList";
+import { FinancePayeeList } from "./FinancePayeeList";
 import { FinanceTransactionControls } from "./FinanceTransactionControls";
 import {
   FinanceTransactionFilters,
@@ -33,192 +32,179 @@ import {
   useTransactionSelection,
 } from "./FinanceTransactionSelection";
 import { FinanceTransactionTotals } from "./FinanceTransactionTotals";
-import type { CreateRule } from "./financeRuleAction";
 import {
-  searchTransactions,
-  sortTransactions,
-  type TransactionSort,
-} from "./financeTransactions";
-import { groupByPayee, type PayeeGroup, type PayeeSort } from "./payeeGroups";
-import { initialFilters } from "./useFinanceData";
+  type ListingChange,
+  type TransactionListing,
+  unfiltered,
+} from "./financeAddress";
+import type { CreateRule } from "./financeRuleAction";
+import { searchTransactions, sortTransactions } from "./financeTransactions";
+import { groupByPayee, type PayeeGroup } from "./payeeGroups";
+import type { ListPaging } from "./useListPaging";
+import { useSearchText } from "./useSearchText";
 
 type HistoryProps = Omit<
   AnnotationHandlers,
-  "onFilterByName" | "onSelectAnnotation" | "selectedTransactionId"
+  "onSelectAnnotation" | "payeePath" | "payeeShown" | "selectedTransactionId"
 > & {
   accountName: string | undefined;
-  /** How the list starts: as transactions, or grouped by payee (Account). */
-  initialView?: TransactionView;
+  /** What the address asks for: which transactions, and how they are listed. */
+  listing: TransactionListing;
+  /** The address of the same list with a change made to it. */
+  listingPath: (change: ListingChange) => string;
+  /** Refines the list in place, for its filters, search, view, and order. */
+  onListingChange: (change: ListingChange) => void;
+  paging: ListPaging;
   /**
-   * Lists one report category's expenses under its name: the report picks
-   * the category and dates, so the list offers neither.
+   * Lists one report category's expenses: the report picks the category and
+   * dates, so the list offers neither.
    */
-  report?: { range: ReportRange; title: string } | undefined;
+  report?: boolean;
+  /** Names the list. */
+  title: string;
   /** Transactions saved so far by a first download, shown while it runs. */
   saving: number | undefined;
   /** Every transaction the filters match, newest first; absent while loading. */
   matching: FinanceTransaction[] | undefined;
-  /** How many rows (transactions or payees) to show; the end shows more. */
-  visible: number;
-  onClearFilter: () => void;
-  filters: FinanceFilters;
-  onFiltersChange: (filters: FinanceFilters) => void;
   loadError: string | undefined;
-  onLoadMore: () => Promise<boolean>;
   onReload: () => Promise<void>;
   /** Creates a payee's categorization rule; resolves whether it saved. */
   onCreateRule: CreateRule;
 };
 
 export function FinanceTransactionHistory(props: HistoryProps) {
-  const listing = useTransactionListing(props);
+  const { listing, onListingChange } = props;
+  const { filters } = listing;
+  const shown = useShownTransactions(props);
   return (
     <PageSection
       actions={
         <TransactionSummary
           accountName={props.accountName}
-          label={summaryLabel(listing.matching, listing.payees, props.visible)}
-          matching={listing.matching}
-          onClearFilter={props.onClearFilter}
+          label={summaryLabel(shown.matching, shown.payees, shown.visible)}
+          matching={shown.matching}
+          onClearFilter={() => onListingChange({ accountIds: [] })}
         />
       }
-      title={props.report?.title ?? "Transactions"}
+      title={props.title}
     >
       <FinanceTransactionControls
-        onSearchChange={listing.changeSearch}
-        onSortChange={listing.changeSort}
-        onViewChange={listing.setView}
-        search={listing.search}
+        onePayee={filters.name !== null}
+        onSearchChange={shown.onSearchChange}
+        onSortChange={(sort) => onListingChange({ sort })}
+        onViewChange={(view) => onListingChange({ view })}
+        search={shown.search}
         sort={listing.sort}
         view={listing.view}
       />
       {props.report ? (
         <ReportTransactionFilters
-          filters={props.filters}
-          onChange={props.onFiltersChange}
-          onClear={listing.clearFilters}
-          searchActive={listing.search.length > 0}
+          onClear={() => shown.onSearchChange("")}
+          searchActive={shown.search.length > 0}
         />
       ) : (
         <FinanceTransactionFilters
           categories={props.categories}
-          filters={props.filters}
-          onChange={props.onFiltersChange}
-          onClear={listing.clearFilters}
-          searchActive={listing.search.length > 0}
+          filters={filters}
+          onChange={onListingChange}
+          // A payee's page stays that payee's.
+          onClear={() => {
+            shown.onSearchChange("");
+            onListingChange({ ...unfiltered, name: filters.name });
+          }}
+          searchActive={shown.search.length > 0}
         />
       )}
       <CategoryFilterNotice
         categories={props.categories}
-        filters={props.filters}
-        loaded={Boolean(listing.matching)}
+        filters={filters}
+        loaded={Boolean(shown.matching)}
         onNavigate={props.onNavigate}
       />
       <CategorySetupBanner
         onNavigate={props.onNavigate}
-        shown={Boolean(listing.matching?.length) && !props.categories.length}
+        shown={Boolean(shown.matching?.length) && !props.categories.length}
       />
-      <TransactionResults {...props} listing={listing} />
+      <TransactionResults {...props} shown={shown} />
     </PageSection>
   );
 }
 
-interface TransactionListing {
+interface ShownTransactions {
   matching: FinanceTransaction[] | undefined;
   payees: PayeeGroup[] | undefined;
   transactions: FinanceTransaction[] | undefined;
   selection: TransactionSelection;
   search: string;
-  sort: TransactionSort | PayeeSort;
-  view: TransactionView;
+  onSearchChange: (search: string) => void;
+  /** How many rows (transactions or payees) show; the end shows more. */
+  visible: number;
   nextCursor: string | null;
-  setView: (view: TransactionView) => void;
-  changeSearch: (search: string) => void;
-  changeSort: (sort: TransactionSort | PayeeSort) => void;
-  clearFilters: () => void;
+  showMore: () => Promise<boolean>;
 }
 
 /** Search and order the whole cached result before paging either view. */
-function useTransactionListing({
-  filters,
-  initialView = "list",
+function useShownTransactions({
+  listing,
   matching: unsearched,
-  onFiltersChange,
+  onListingChange,
+  paging,
   report,
-  visible,
-}: HistoryProps): TransactionListing {
-  const [view, setView] = useState<TransactionView>(initialView);
-  const [search, setSearch] = useState("");
-  const [listSort, setListSort] = useState<TransactionSort>("newest");
-  const [payeeSort, setPayeeSort] = useState<PayeeSort>("count");
+}: HistoryProps): ShownTransactions {
+  const { sort, view } = listing;
+  // Saved later, once typing pauses: with the list as it is by then.
+  const latest = useRef(onListingChange);
+  latest.current = onListingChange;
+  const [search, onSearchChange] = useSearchText(
+    listing.search,
+    useCallback((search: string) => latest.current({ search }), []),
+  );
   const matching = useMemo(
     () => unsearched && searchTransactions(unsearched, search),
     [unsearched, search],
   );
-  const ordered = useMemo(
-    () =>
-      view === "list" && matching
-        ? listSort === "newest"
-          ? matching
-          : sortTransactions(matching, listSort)
-        : undefined,
-    [matching, listSort, view],
-  );
   const payees = useMemo(
     () =>
-      view === "payees" && matching
-        ? groupByPayee(matching, payeeSort)
-        : undefined,
-    [matching, payeeSort, view],
+      view === "payees" && matching ? groupByPayee(matching, sort) : undefined,
+    [matching, sort, view],
   );
+  const ordered = useMemo(() => {
+    if (view !== "list" || !matching) return undefined;
+    return sort === "newest" ? matching : sortTransactions(matching, sort);
+  }, [matching, sort, view]);
+  const identity = JSON.stringify([report, { ...listing, search }]);
+  const visible = paging.shownIn(identity);
   const transactions = ordered?.slice(0, visible);
-  const sort = view === "payees" ? payeeSort : listSort;
-  const identity = JSON.stringify([view, filters, report?.range, search, sort]);
   const listed = payees ?? ordered;
-  const selection = useTransactionSelection(transactions, identity);
   return {
     matching,
     payees,
     transactions,
-    selection,
+    selection: useTransactionSelection(transactions, identity),
     search,
-    sort,
-    view,
-    setView,
+    onSearchChange,
+    visible,
     nextCursor:
       listed && listed.length > visible ? `${identity}#${visible}` : null,
-    clearFilters() {
-      setSearch("");
-      onFiltersChange(initialFilters);
-    },
-    changeSearch(value: string) {
-      setSearch(value);
-      onFiltersChange(filters);
-    },
-    changeSort(value: TransactionSort | PayeeSort) {
-      if (view === "payees") setPayeeSort(value as PayeeSort);
-      else setListSort(value as TransactionSort);
-      onFiltersChange(filters);
-    },
+    showMore: () => paging.showMore(identity),
   };
 }
 
 /** Keeps payee actions mounted while their filtered rows change or disappear. */
 function TransactionResults({
-  filters,
-  loadError,
   listing,
-  onFiltersChange,
-  onLoadMore,
+  listingPath,
+  loadError,
   onReload,
   report,
   saving,
-  visible,
+  shown,
   ...handlers
-}: HistoryProps & { listing: TransactionListing }) {
-  const { matching, payees, transactions, selection, nextCursor, view } =
-    listing;
+}: HistoryProps & { shown: ShownTransactions }) {
+  const { matching, nextCursor, payees, search, transactions } = shown;
   const [selectedTransactionId, setSelectedTransactionId] = useState<string>();
+  // With what is typed so far, which the address may not have yet.
+  const payeePath = (name: string) => listingPath({ name, search });
   return (
     <>
       {loadError && (
@@ -237,26 +223,24 @@ function TransactionResults({
         <FinancePayeeList
           {...handlers}
           matching={matching ?? []}
-          onSelect={(name) => {
-            listing.setView("list");
-            onFiltersChange({ ...filters, name });
-          }}
-          payees={payees.slice(0, visible)}
+          payeePath={payeePath}
+          payees={payees.slice(0, shown.visible)}
         />
       )}
       {(!loadError || matching) && !payees?.length && (
         <TransactionContent
-          empty={emptyListing(filters, listing.search, Boolean(report))}
+          empty={emptyListing(listing.filters, search, Boolean(report))}
           loadingLabel={financeLoadingLabel(saving)}
-          onFilterByName={(name) => onFiltersChange({ ...filters, name })}
           onSelectAnnotation={(transactionId) =>
             setSelectedTransactionId((current) =>
               current === transactionId ? undefined : transactionId,
             )
           }
+          payeePath={payeePath}
+          payeeShown={listing.filters.name}
           selectedTransactionId={selectedTransactionId}
-          selection={selection}
-          transactions={view === "payees" ? matching : transactions}
+          selection={shown.selection}
+          transactions={payees ? matching : transactions}
           {...handlers}
         />
       )}
@@ -266,9 +250,9 @@ function TransactionResults({
           cursor={nextCursor}
           busy={false}
           disabled={handlers.busy}
-          onLoadMore={onLoadMore}
+          onLoadMore={shown.showMore}
         >
-          {view === "payees" ? "Load more payees" : "Load more transactions"}
+          {payees ? "Load more payees" : "Load more transactions"}
         </InfiniteScroll>
       )}
     </>
@@ -301,7 +285,7 @@ function emptyListing(
       title: "No expenses in this period",
     };
   }
-  if (search || hasTransactionFilters(filters)) {
+  if (search || filters.name !== null || hasTransactionFilters(filters)) {
     return {
       hint: report
         ? "Choose another period, or clear the filters."

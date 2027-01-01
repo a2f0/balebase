@@ -109,7 +109,7 @@ beforeEach(() => {
 
 async function mountConnections() {
   ({ container } = await mount(
-    <Finance onNavigate={() => {}} pathname="/finance/connections" />,
+    <Finance onNavigate={() => {}} pathname="/finance/connections" search="" />,
   ));
 }
 

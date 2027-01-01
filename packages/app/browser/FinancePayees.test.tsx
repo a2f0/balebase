@@ -36,7 +36,8 @@ it("opens a payee from anywhere on its row but its menu, without overflowing a p
           matching={[]}
           onCategorize={() => undefined}
           onCreateRule={async () => true}
-          onSelect={() => undefined}
+          onNavigate={() => undefined}
+          payeePath={(name) => `/finance?payee=${name}`}
           payees={[payee("Shell", 1), payee(`Long${"Payee".repeat(30)}`)]}
         />
       </div>

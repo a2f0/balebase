@@ -1155,42 +1155,40 @@ Jobs page or D1. Finance-authorized members can read the latest job on the
 connection page.
 
 Each institution's sync, disconnect, and delete actions live at
-`/finance/connections`; the overview only warns when a connection stops
-syncing. Selecting an institution opens `/finance/connections/<id>`, which
-shows its status, Plaid's last error code and message, who connected it and
-when, the last sync and disconnect times, the imported transaction count and
-date range, and its accounts. Its source data lists the Plaid institution,
-Item, and account IDs with copy buttons for Plaid support, as a transaction's
-source data does for its Plaid transaction IDs. Selecting an account there
-opens `/finance/accounts/<id>`, addressed by the account's Balebase ID, with its
+`/finance/connections`; the overview only warns when a connection stops syncing.
+Selecting an institution opens `/finance/connections/<id>`, which shows its
+status, Plaid's last error code and message, who connected it and when, the last
+sync and disconnect times, the imported transaction count and date range, and
+its accounts. Its source data lists the Plaid institution, Item, and account IDs
+with copy buttons for Plaid support, as a transaction's source data does for its
+Plaid transaction IDs. Selecting an account there opens
+`/finance/accounts/<id>`, addressed by the account's Balebase ID, with its
 balances, its connection's status, its imported history, its ten newest
 transactions (each opening the transaction's page), and its Plaid account and
-Item IDs. Users can add
-organization-scoped notes, labels, and a reviewed flag to imported
-transactions. Each transaction row's menu (its menu button, a right-click, or
-the menu key) offers **Annotate** (or **Edit note**), **Raise issue**, and
-**Show only** with its name, such as **Show only “Shell”**, which lists every
-transaction shown under that name (the merchant's name, else the bank's
-description); the name filter combines with the others. Selecting an account
-tile adds it to the selection, and selecting it again removes it, so several
-accounts can be shown together. No selection shows all accounts. The
+Item IDs. Users can add organization-scoped notes, labels, and a reviewed flag
+to imported transactions. Each transaction row's menu (its menu button, a
+right-click, or the menu key) offers **Annotate** (or **Edit note**), **Raise
+issue**, and **Show only** with its name, such as **Show only “Shell”**, which
+opens every transaction shown under that name (the merchant's name, else the
+bank's description) as [the payee's page](#finance-addresses). Selecting an
+account tile adds it to the selection, and selecting it again removes it, so
+several accounts can be shown together. No selection shows all accounts. The
 transaction toolbar combines account selection with the current calendar year,
-previous calendar year, or all time, and an uncategorized-expense filter.
-That filter follows the Reports rules: posted outflows without an
-expense category, excluding transfers and loan or card payments, and it has the
-bookmarkable path `/finance/expenses/category/uncategorized`. Filters search
-all imported history. Scrolling near the end shows the next 250 matches,
-keeping earlier rows and annotation forms visible. **Load more transactions**
-also shows them by hand; changing filters starts a fresh list.
+previous calendar year, or all time, and an uncategorized-expense filter. That
+filter follows the Reports rules: posted outflows without an expense category,
+excluding transfers and loan or card payments, and it has the bookmarkable path
+`/finance/expenses/category/uncategorized`. Filters search all imported history.
+Scrolling near the end shows the next 250 matches, keeping earlier rows and
+annotation forms visible. **Load more transactions** also shows them by hand;
+each list shows as many as it last did.
 
 **Search transactions** matches a literal substring of the payee or original
 bank description, ignoring case. It combines with the other filters in both
-views, including when the matching transaction is beyond the visible rows.
-Both views offer **Payee: A to Z** and **Payee: Z to A** ordering; the
-transaction list defaults to **Newest first**. Search and sorting run locally
-over the whole cached result before paging. Changing either starts at the
-first page and clears bulk selection. **Clear filters** also clears search,
-but keeps each view's chosen sort.
+views, including when the matching transaction is beyond the visible rows. Both
+views offer **Payee: A to Z** and **Payee: Z to A** ordering; the transaction
+list defaults to **Newest first**. Search and sorting run locally over the whole
+cached result before paging. Changing either clears bulk selection. **Clear
+filters** also clears search, but keeps the view and its sort.
 
 **Money in** and **Money out**, above the list at the right, total every
 transaction the selected filters match, including rows not yet shown. They
@@ -1203,24 +1201,43 @@ results show zero without a currency; totals stay hidden until transactions
 have loaded.
 
 **By payee**, beside **Transactions** in the toolbar, groups every transaction
-the filters match (not only the rows shown) by the same name **Show only**
-uses. Each payee shows its count, latest date, pending count, and total (or
-"Several currencies"), most transactions first by default, so the
-uncategorized filter and **By payee** together count each payee's uncategorized
-expenses. Selecting anywhere on a payee's row returns to the list filtered to
-that name, keeping the search and other filters. Once the organization has a
-category, a payee's menu (its
-menu button or a right-click) opens a form in the row, without leaving the
+the filters match (not only the rows shown) by the same name **Show only** uses.
+Each payee shows its count, latest date, pending count, and total (or "Several
+currencies"), most transactions first by default, so the uncategorized filter
+and **By payee** together count each payee's uncategorized expenses. Selecting
+anywhere on a payee's row opens the payee's page, which lists its transactions
+under the same search and filters; **All transactions**, or Back, returns to the
+payees as they were left. Once the organization has a category, a payee's menu
+(its menu button or a right-click) opens a form in the row, without leaving the
 view: **Categorize N transactions** gives every transaction the filters match
 under that name one category (or **Uncategorized**), as the bulk toolbar does,
-and **Create rule** adds the payee's categorization rule, optionally filling
-its existing uncategorized transactions.
+and **Create rule** adds the payee's categorization rule, optionally filling its
+existing uncategorized transactions.
 
 **By payee** also offers **Total: low to high** and **Total: high to low**.
 These order the displayed net totals: spending is negative and refunds are
 positive. Totals use every matching transaction, not just the visible rows.
 Mixed-currency payees have no numeric total and stay last in either direction;
 other totals are compared numerically without currency conversion.
+
+### Finance addresses
+
+The address says what Finance lists, so Back, a reload, and a bookmark all show
+the same list. The path names the page and its category; the query narrows it,
+leaving out anything at its default:
+
+| Parameter              | Says                                                |
+| ---------------------- | --------------------------------------------------- |
+| `account` (repeatable) | the accounts listed; every account without it       |
+| `year`                 | a year, or `all`; the Account choice without it     |
+| `view`                 | `list` or `payees`; the Account choice without it   |
+| `payee`                | one payee, whose transactions are then a page       |
+| `q`, `sort`            | the search text and order                           |
+| `period`, `from`, `to` | Reports' dates; the last two for `custom` only      |
+
+Filters replace the address in place, and opening a payee adds an entry. The
+tabs carry the year and accounts from one page to the next, and a category in
+Reports opens for the same period. `financeAddress.ts` reads and writes these.
 
 Back from a transaction, account, or connection page returns to Finance as it
 was left ([Moving between pages](#moving-between-pages)): the same view, search,
@@ -1303,10 +1320,10 @@ Selecting a category in Reports opens `/finance/reports/category/<slug>` (or
 `/finance/reports/category/uncategorized`), which lists the transactions its
 total counts in the chosen period: posted ones only, with refunds, in every
 currency. The period choice stays above the list and carries over in both
-directions; opening or reloading the link starts on **This month**, as Reports
-does. The list has the overview's search, sorting, **By payee** view, row menus,
-and category controls, without its account, year, and category filters. It reads
-the transactions saved on the device, so a first visit downloads them as the
+directions; the address keeps it, and without one both start on **This month**.
+The list has the overview's search, sorting, **By payee** view, row menus, and
+category controls, without its account, year, and category filters. It reads the
+transactions saved on the device, so a first visit downloads them as the
 overview's does. **All categories** returns to the totals, which are worked out
 again so changed categories count.
 

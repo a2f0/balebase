@@ -15,6 +15,7 @@ import { Finance } from "../finance/Finance";
 import { FinanceAccountPage } from "../finance/FinanceAccountPage";
 import { FinanceConnectionPage } from "../finance/FinanceConnectionPage";
 import { FinanceTransactionPage } from "../finance/FinanceTransactionPage";
+import { financePageName } from "../finance/financeAddress";
 import { financePeriodOf } from "../finance/financePeriod";
 import { Forms } from "../forms/Forms";
 import { Inbox } from "../inbox/Inbox";
@@ -40,7 +41,6 @@ import {
   contractPath,
   contractTemplatePath,
   equipmentPath,
-  financePath,
   financeRecordForPath,
   globalTemplatesPath,
   isOrganizationRecord,
@@ -61,6 +61,7 @@ interface RouteContext {
   onOrganizationDeleted: () => Promise<void>;
   onSecurityChanged: () => Promise<unknown>;
   pathname: string;
+  search: string;
   user: {
     id: string;
     defaultOrganizationId?: string | null | undefined;
@@ -86,8 +87,8 @@ interface WorkspaceRoute {
   matches: (pathname: string) => boolean;
   /** The sidebar entry marked current. */
   page: WorkspacePage;
-  /** The path that names the page, when several show one that changes. */
-  pageAt?: (pathname: string) => string;
+  /** Names the page, when several addresses show one that changes. */
+  pageAt?: (pathname: string, search: string) => string;
   render: (context: RouteContext) => ReactNode;
 }
 
@@ -166,10 +167,12 @@ const routes: WorkspaceRoute[] = [
     lists: (pathname) => !financeRecordForPath(pathname),
     matches: within("/finance"),
     page: "finance",
-    // Finance's own pages share its filters and data.
-    pageAt: (pathname) =>
-      financeRecordForPath(pathname) ? pathname : financePath,
-    render: ({ navigate, pathname, user, workspace }) => {
+    // Finance's own pages share its data; a payee's opens over its list.
+    pageAt: (pathname, search) =>
+      financeRecordForPath(pathname)
+        ? pathname
+        : financePageName({ pathname, search }),
+    render: ({ navigate, pathname, search, user, workspace }) => {
       const scope = workspace.activeOrganizationId
         ? { organizationId: workspace.activeOrganizationId, userId: user.id }
         : undefined;
@@ -192,6 +195,7 @@ const routes: WorkspaceRoute[] = [
           opensPeriod={financePeriodOf(user.financeOpensPeriod)}
           pathname={pathname}
           scope={scope}
+          search={search}
         />
       );
     },
@@ -364,9 +368,9 @@ export function workspaceRoute(pathname: string) {
   return routes.find((route) => route.matches(pathname)) ?? libraryRoute;
 }
 
-/** The page for a path: its name, and whether it is kept for Back. */
-export function workspacePage(pathname: string): PageKind {
+/** The page for an address: its name, and whether it is kept for Back. */
+export function workspacePage(pathname: string, search = ""): PageKind {
   const { lists, pageAt } = workspaceRoute(pathname);
   const path = pathname.replace(/(?<=.)\/+$/, "");
-  return { kept: lists?.(path) ?? false, name: pageAt?.(path) ?? path };
+  return { kept: lists?.(path) ?? false, name: pageAt?.(path, search) ?? path };
 }

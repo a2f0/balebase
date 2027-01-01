@@ -34,7 +34,13 @@ const {
   openRowMenu,
   respond,
   rowNames,
+  searchHistory,
 } = finance;
+
+/** What is typed in the list's search: state a kept page keeps. */
+const searchText = () =>
+  finance.container.querySelector<HTMLInputElement>('input[type="search"]')
+    ?.value;
 
 const scope = { organizationId: "organization", userId: "person" };
 const section = (route: Route) => (
@@ -219,6 +225,7 @@ describe("Finance cache and access", () => {
         onNavigate={() => undefined}
         pathname="/finance"
         scope={scope}
+        search=""
       />,
     );
     expect(rowNames()).toEqual(["Coffee", "Supplies"]);
@@ -253,16 +260,17 @@ describe("Finance cache and access", () => {
     respond(() => Response.json(data));
     const visit = visits("/finance");
     const view = await mount(section(visit.opened));
-    await click("By payee");
+    await searchHistory("coff");
     await view.render(section(visit.push("/finance/transactions/Coffee")));
     await view.render(section(visit.back()));
-    expect(button("By payee").getAttribute("aria-pressed")).toBe("true");
+    expect(searchText()).toBe("coff");
+    expect(rowNames()).toEqual(["Coffee"]);
 
     await view.render(section(visit.push("/finance/transactions/Coffee")));
     // Access ended while the record showed, and its page cleared the copy.
     await act(async () => balebase().financeCache.clearScope(scope));
     await view.render(section(visit.back()));
-    expect(button("By payee").getAttribute("aria-pressed")).toBe("false");
+    expect(searchText()).toBe("");
   });
 
   it("keeps the saved copy's rows on Back while Finance's first refresh waits", async () => {
@@ -313,7 +321,7 @@ describe("Finance cache and access", () => {
     });
     const visit = visits("/finance");
     const view = await mount(section(visit.opened));
-    await click("By payee");
+    await searchHistory("coff");
     await view.render(section(visit.push("/finance/transactions/Coffee")));
     // Hidden, Finance ignores its load, but the refusal clears the copy
     // this tab keeps in memory (no IndexedDB here).
@@ -322,7 +330,7 @@ describe("Finance cache and access", () => {
       await Bun.sleep(5);
     });
     await view.render(section(visit.back()));
-    expect(button("By payee").getAttribute("aria-pressed")).toBe("false");
+    expect(searchText()).toBe("");
   });
 
   it("stops showing transactions once the session belongs to another organization", async () => {
@@ -332,7 +340,12 @@ describe("Finance cache and access", () => {
     );
     const scope = { organizationId: "organization", userId: "person" };
     const page = (pathname: string) => (
-      <Finance onNavigate={() => undefined} pathname={pathname} scope={scope} />
+      <Finance
+        onNavigate={() => undefined}
+        pathname={pathname}
+        scope={scope}
+        search=""
+      />
     );
     const view = await mount(page("/finance"));
     expect(rowNames()).toEqual(["Coffee", "Supplies"]);
@@ -358,6 +371,7 @@ describe("Finance cache and access", () => {
         onNavigate={() => undefined}
         pathname="/finance/reports"
         scope={{ organizationId: "organization", userId: "person" }}
+        search=""
       />,
     );
     expect(finance.container.textContent).toContain(
@@ -583,6 +597,7 @@ describe("Finance cache and access", () => {
         onNavigate={() => undefined}
         pathname="/finance/categories"
         scope={{ organizationId: organization, userId: "person" }}
+        search=""
       />
     );
     const view = await mount(page("organization"));

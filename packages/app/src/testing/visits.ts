@@ -5,15 +5,15 @@ import type { Route } from "../routing/route";
  * a browser's history: a test renders each one as the workspace would.
  */
 export function visits(pathname: string) {
-  const entries: Pick<Route, "entry" | "pathname">[] = [
-    { entry: "entry-0", pathname },
+  const entries: Pick<Route, "entry" | "pathname" | "search">[] = [
+    { entry: "entry-0", ...addressOf(pathname) },
   ];
   let made = 0;
   let position = 0;
   function route(via: Route["via"], abandoned = false): Route {
     const shown = entries[position];
     if (!shown) throw new Error(`No history entry at ${position}`);
-    return { ...shown, abandoned, position, search: "", via };
+    return { ...shown, abandoned, position, via };
   }
   return {
     opened: route("load"),
@@ -25,20 +25,26 @@ export function visits(pathname: string) {
       position += 1;
       return route("pop");
     },
-    push: (pathname: string, abandoned?: boolean) => {
+    push: (path: string, abandoned?: boolean) => {
       made += 1;
       position += 1;
       entries.splice(position, entries.length, {
         entry: `entry-${made}`,
-        pathname,
+        ...addressOf(path),
       });
       return route("push", abandoned);
     },
     /** This entry at another address, as `replace` gives. */
-    replace: (pathname: string, search = ""): Route => {
+    replace: (path: string): Route => {
       const { entry } = route("replace");
-      entries[position] = { entry, pathname };
-      return { ...route("replace"), search };
+      entries[position] = { entry, ...addressOf(path) };
+      return route("replace");
     },
   };
+}
+
+/** A path and its query, as a route holds them. */
+export function addressOf(path: string) {
+  const { pathname, search } = new URL(path, "http://localhost");
+  return { pathname, search };
 }

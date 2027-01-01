@@ -22,7 +22,7 @@ import { BackLink } from "../routing/BackLink";
 import { useAction } from "../shared/useAction";
 import {
   financePath,
-  isFinanceOverview,
+  listsTransactions,
   transactionIssuePath,
 } from "../workspace/workspacePaths";
 import { categorySaved, categorySavedElsewhere } from "./categoryQueue";
@@ -74,7 +74,7 @@ export function FinanceTransactionPage({
         back={
           <BackLink
             href={financePath}
-            isList={isFinanceOverview}
+            isList={listsTransactions}
             onNavigate={onNavigate}
           >
             Transactions

@@ -1,12 +1,10 @@
 import { createRoot } from "react-dom/client";
 import { Finance } from "../src/finance/Finance";
+import { financePageName } from "../src/finance/financeAddress";
 import { PageRouteProvider } from "../src/routing/PageRoute";
 import { PageStack } from "../src/routing/PageStack";
 import { useWorkspaceNavigation } from "../src/routing/workspaceHistory";
-import {
-  financePath,
-  financeRecordForPath,
-} from "../src/workspace/workspacePaths";
+import { financeRecordForPath } from "../src/workspace/workspacePaths";
 import { financeResponse } from "./historyScrollFixture";
 
 /** Transactions Finance holds here: three of the overview's pages. */
@@ -23,12 +21,12 @@ function Workspace() {
       <PageStack
         access=""
         discardWhen={() => undefined}
-        pageFor={(pathname) =>
+        pageFor={(pathname, search) =>
           financeRecordForPath(pathname)
             ? { kept: false, name: pathname }
-            : { kept: true, name: financePath }
+            : { kept: true, name: financePageName({ pathname, search }) }
         }
-        render={({ navigate, route: { pathname } }) => {
+        render={({ navigate, route: { pathname, search } }) => {
           const record = financeRecordForPath(pathname);
           if (record) return <p className="record">{record.id}</p>;
           return (
@@ -37,6 +35,7 @@ function Workspace() {
               opensByPayee={false}
               opensPeriod="allTime"
               pathname={pathname}
+              search={search}
             />
           );
         }}

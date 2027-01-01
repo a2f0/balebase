@@ -151,7 +151,12 @@ function warnsOnClose() {
 }
 
 const scoped = (
-  <Finance onNavigate={() => undefined} pathname="/finance" scope={scope} />
+  <Finance
+    onNavigate={() => undefined}
+    pathname="/finance"
+    scope={scope}
+    search=""
+  />
 );
 
 describe("Categorizing in the background", () => {
@@ -404,7 +409,7 @@ describe("Categorizing in the background", () => {
 
   it("ends a queue only its page could return to along with the page", async () => {
     const view = await mount(
-      <Finance onNavigate={() => undefined} pathname="/finance" />,
+      <Finance onNavigate={() => undefined} pathname="/finance" search="" />,
     );
     await pick("Coffee", "meals");
     await save(0).answer(500);

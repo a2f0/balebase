@@ -37,11 +37,11 @@ interface StackedPage extends PageKind {
 
 type Entry = Pick<Route, "entry" | "position">;
 
-/** What the routes say about the page for a path. */
+/** What the routes say about the page for an address. */
 export interface PageKind {
   /** Stays as it was left while another page shows, for Back to return to. */
   kept: boolean;
-  /** Names the page: paths with the same name are one page that changes. */
+  /** Names the page: addresses with the same name are one page that changes. */
   name: string;
 }
 

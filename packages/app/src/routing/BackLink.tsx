@@ -1,5 +1,6 @@
 import { AppButtonLink } from "../shared/AppLink";
 import { useReturn } from "./PageRoute";
+import type { IsPage } from "./route";
 
 /**
  * The way from a record up to the list it belongs to. It goes back to the
@@ -17,7 +18,7 @@ export function BackLink({
   children: string;
   className?: string;
   href: string;
-  isList?: ((pathname: string) => boolean) | undefined;
+  isList?: IsPage | undefined;
   onNavigate: (path: string) => void;
 }) {
   const goBack = useReturn(onNavigate);

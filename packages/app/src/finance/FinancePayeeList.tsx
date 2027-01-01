@@ -7,6 +7,7 @@ import { financeLimits } from "@balebase/validators/rules";
 import { useEffect, useRef, useState } from "react";
 import { ListRow, type ListRowItem } from "../shared/ListRow";
 import { countLabel, formatCalendarDate } from "../shared/labels";
+import type { TransactionView } from "./financeAddress";
 import { formatMoney } from "./financeFormat";
 import type { Categorize } from "./financeOverviewHandlers";
 import type { CreateRule } from "./financeRuleAction";
@@ -16,9 +17,6 @@ import {
   uncategorizedValue,
 } from "./PayeeActionForm";
 import { type PayeeGroup, transactionTitle } from "./payeeGroups";
-
-/** How the Transactions section lists what the filters match. */
-export type TransactionView = "list" | "payees";
 
 interface PayeeListActions {
   busy: boolean;
@@ -31,11 +29,13 @@ interface PayeeListActions {
    * and reload outlive this view); resolves whether it saved.
    */
   onCreateRule: CreateRule;
-  onSelect: (name: string) => void;
+  onNavigate: (path: string) => void;
+  /** The address of a payee's transactions. */
+  payeePath: (name: string) => string;
 }
 
 /**
- * One row per payee; choosing one lists its transactions. Its menu, from the
+ * One row per payee, linked to its transactions. Its menu, from the
  * menu button or a right-click, opens a form in the row to give all of the
  * payee's matching transactions a category or to create a rule for it.
  */
@@ -45,7 +45,8 @@ export function FinancePayeeList({
   matching,
   onCategorize,
   onCreateRule,
-  onSelect,
+  onNavigate,
+  payeePath,
   payees,
 }: PayeeListActions & { payees: PayeeGroup[] }) {
   const [forms, setForms] = useState<ReadonlyMap<string, PayeeForm>>(new Map());
@@ -99,8 +100,9 @@ export function FinancePayeeList({
                 form={forms.get(payee.name)}
                 key={payee.name}
                 onForm={(form) => setForm(payee.name, form)}
-                onSelect={onSelect}
+                onNavigate={onNavigate}
                 onSubmit={() => void submit(payee.name)}
+                path={payeePath(payee.name)}
                 payee={payee}
               />
             ))}
@@ -116,16 +118,18 @@ function PayeeRow({
   categories,
   form,
   onForm,
-  onSelect,
+  onNavigate,
   onSubmit,
+  path,
   payee,
 }: {
   busy: boolean;
   categories: ExpenseCategory[];
   form: PayeeForm | undefined;
   onForm: (form: PayeeForm | undefined) => void;
-  onSelect: (name: string) => void;
+  onNavigate: (path: string) => void;
   onSubmit: () => void;
+  path: string;
   payee: PayeeGroup;
 }) {
   // Closing the form removes the focused field: focus returns to the row's
@@ -200,10 +204,7 @@ function PayeeRow({
       className="financePayee"
       items={items}
       meta={`${countLabel(payee.count, "transaction")} · Latest ${formatCalendarDate(payee.latestDate)}`}
-      open={{
-        label: `Show transactions for ${payee.name}`,
-        onClick: () => onSelect(payee.name),
-      }}
+      open={{ href: path, onNavigate }}
       title={payee.name}
       wrap
     >

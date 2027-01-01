@@ -385,7 +385,7 @@ function WorkspacePages({
       access={access.granted}
       discardWhen={discardWhen}
       pageFor={workspacePage}
-      render={({ navigate, route: { pathname } }) =>
+      render={({ navigate, route: { pathname, search } }) =>
         workspaceRoute(pathname).render({
           access,
           addAccount,
@@ -410,6 +410,7 @@ function WorkspacePages({
             await access.refresh();
           },
           pathname,
+          search,
           user,
           workspace,
         })

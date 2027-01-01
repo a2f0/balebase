@@ -3,12 +3,11 @@ import { Button } from "@balebase/ui/react";
 import type { ExpenseCategory } from "@balebase/validators/finance";
 import { FinancePeriodFilter } from "./FinancePeriodFilter";
 
-/** Whether any filter narrows the transaction list. */
+/** Whether any filter narrows the list, or the payee's page it is on. */
 export function hasTransactionFilters(filters: FinanceFilters) {
   return (
     filters.accountIds.length > 0 ||
     filters.categorySlug !== null ||
-    filters.name !== null ||
     filters.year !== null ||
     filters.uncategorized
   );
@@ -23,7 +22,7 @@ export function FinanceTransactionFilters({
 }: {
   categories: ExpenseCategory[];
   filters: FinanceFilters;
-  onChange: (filters: FinanceFilters) => void;
+  onChange: (change: Partial<FinanceFilters>) => void;
   onClear: () => void;
   searchActive: boolean;
 }) {
@@ -34,30 +33,23 @@ export function FinanceTransactionFilters({
   return (
     <div className="financeTransactionFilters">
       <FinancePeriodFilter
-        onChange={(year) => onChange({ ...filters, year })}
+        onChange={(year) => onChange({ year })}
         year={filters.year}
       />
       {categoryName && (
         <Button
           aria-pressed
           iconEnd="close"
-          onClick={() => onChange({ ...filters, categorySlug: null })}
+          onClick={() => onChange({ categorySlug: null })}
           size="sm"
           variant="primary"
         >
           Category: {categoryName}
         </Button>
       )}
-      <NameFilter filters={filters} onChange={onChange} />
       <Button
         aria-pressed={filters.uncategorized}
-        onClick={() =>
-          onChange({
-            ...filters,
-            categorySlug: null,
-            uncategorized: !filters.uncategorized,
-          })
-        }
+        onClick={() => onChange({ uncategorized: !filters.uncategorized })}
         size="sm"
         variant={filters.uncategorized ? "primary" : "secondary"}
       >
@@ -70,45 +62,19 @@ export function FinanceTransactionFilters({
   );
 }
 
-/** What narrows a report category's list, whose page sets the rest. */
+/** Clears a report category's search: its page sets the rest. */
 export function ReportTransactionFilters({
-  filters,
-  onChange,
   onClear,
   searchActive,
 }: {
-  filters: FinanceFilters;
-  onChange: (filters: FinanceFilters) => void;
   onClear: () => void;
   searchActive: boolean;
 }) {
-  if (filters.name === null && !searchActive) return null;
+  if (!searchActive) return null;
   return (
     <div className="financeTransactionFilters">
-      <NameFilter filters={filters} onChange={onChange} />
       <ClearFilters onClear={onClear} />
     </div>
-  );
-}
-
-function NameFilter({
-  filters,
-  onChange,
-}: {
-  filters: FinanceFilters;
-  onChange: (filters: FinanceFilters) => void;
-}) {
-  if (filters.name === null) return null;
-  return (
-    <Button
-      aria-pressed
-      iconEnd="close"
-      onClick={() => onChange({ ...filters, name: null })}
-      size="sm"
-      variant="primary"
-    >
-      Name: {filters.name}
-    </Button>
   );
 }
 

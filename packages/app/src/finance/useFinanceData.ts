@@ -2,13 +2,11 @@ import {
   type CacheScope,
   clears,
   errorMessage,
-  type FinanceFilters,
   OrganizationChanged,
   refused,
   SignedOut,
 } from "@balebase/client-sdk";
 import type { FinanceData } from "@balebase/validators/finance";
-import type { FinancePeriod } from "@balebase/validators/rules";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { balebase } from "../balebase";
 import { type CategoryQueue, useCategoryQueue } from "./categoryQueue";
@@ -20,21 +18,7 @@ import {
   savedFinance,
 } from "./financeCacheLoad";
 import { syncPending, syncPollMs } from "./financeConnectionActions";
-import { financePeriodYear } from "./financePeriod";
 import { withUnsettledCategories } from "./unsettledFinance";
-
-type CategoryRoute = Pick<FinanceFilters, "categorySlug" | "uncategorized">;
-
-export const initialFilters: FinanceFilters = {
-  accountIds: [],
-  categorySlug: null,
-  name: null,
-  year: null,
-  uncategorized: false,
-};
-
-/** Rows the overview shows at first, and adds each time it reaches the end. */
-export const transactionPageSize = 250;
 
 /**
  * Finance's data. Pages that list transactions (`keepTransactions`: the
@@ -42,16 +26,12 @@ export const transactionPageSize = 250;
  * up from the server's change feed on each load, so filters and paging are
  * local and the saved copy stays readable when the server cannot be reached.
  * Other pages show only connections, accounts, and categories, and bring a
- * saved copy up to date so what they change reaches it. Every page's period
- * filter starts on `opensPeriod`. `route` is the category the overview's path
- * selects; null on other pages, which leave its filters alone. Category
- * changes still on their way to the server show over whatever a load reads.
+ * saved copy up to date so what they change reaches it. Category changes still
+ * on their way to the server show over whatever a load reads.
  */
 export function useFinanceData(
-  route: CategoryRoute | null,
   keepTransactions: boolean,
   scope: CacheScope | undefined,
-  opensPeriod: FinancePeriod,
 ) {
   const store = useTransactionStore(scope);
   const { queue, state: changes } = useCategoryQueue(scope);
@@ -65,29 +45,12 @@ export function useFinanceData(
   useClearedElsewhere(store.scope, () => {
     void loaded.onRefused(new SignedOut(), false);
   });
-  const [filters, setFilters] = useState(() => ({
-    ...initialFilters,
-    year: financePeriodYear(opensPeriod),
-    ...route,
-  }));
-  const [visible, setVisible] = useState(transactionPageSize);
-  const currentFilters = useRef(filters);
   useSyncPolling(
     loaded.data,
     loaded.load,
     loaded.onRefused,
     loaded.loading || loaded.refreshing,
   );
-  const onFiltersChange = useCallback((next: FinanceFilters) => {
-    currentFilters.current = next;
-    setFilters(next);
-    setVisible(transactionPageSize);
-  }, []);
-  useCategoryRoute(route, currentFilters, onFiltersChange);
-  const onLoadMore = useCallback(async () => {
-    setVisible((count) => count + transactionPageSize);
-    return true;
-  }, []);
   return {
     ...loaded,
     /** Whether category changes are still being saved. */
@@ -95,10 +58,6 @@ export function useFinanceData(
     data,
     failedCategories: changes.failed,
     queue,
-    filters,
-    visible,
-    onFiltersChange,
-    onLoadMore,
   };
 }
 
@@ -263,7 +222,7 @@ function useClearedElsewhere(
   }, [scope]);
 }
 
-export type FinanceListingState = Omit<
+export type FinanceState = Omit<
   ReturnType<typeof useFinanceData>,
   "failedCategories" | "load" | "onRefused" | "queue"
 >;
@@ -317,27 +276,6 @@ function useTransactionStore(scope: CacheScope | undefined) {
         : financeCache.memoryStore(),
     };
   }, [organizationId, userId]);
-}
-
-/** Back, Forward, and links to a category path keep the other filters. */
-function useCategoryRoute(
-  route: CategoryRoute | null,
-  currentFilters: { current: FinanceFilters },
-  onFiltersChange: (next: FinanceFilters) => void,
-) {
-  const slug = route?.categorySlug;
-  const uncategorized = route?.uncategorized;
-  useEffect(() => {
-    const current = currentFilters.current;
-    if (
-      slug === undefined ||
-      uncategorized === undefined ||
-      (current.categorySlug === slug && current.uncategorized === uncategorized)
-    ) {
-      return;
-    }
-    onFiltersChange({ ...current, categorySlug: slug, uncategorized });
-  }, [currentFilters, onFiltersChange, slug, uncategorized]);
 }
 
 function useSyncPolling(

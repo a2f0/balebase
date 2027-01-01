@@ -23,9 +23,7 @@ import { websiteUrl } from "../shared/config";
 import { useAction } from "../shared/useAction";
 import {
   type ExpenseCategoryFilters,
-  expenseCategoryFiltersFor,
   type FinancePage,
-  financeOverviewPath,
   financePageFor,
   financePages,
   reportCategoryFiltersFor,
@@ -46,21 +44,29 @@ import {
   financeLoadingLabel,
 } from "./FinanceTransactionHistory";
 import {
+  carriedAddress,
+  changedListing,
+  type FinanceAddress,
+  type ListingChange,
+  type ListingDefaults,
+  listingAt,
+  unfiltered,
+} from "./financeAddress";
+import {
   confirmDataDeletion,
   confirmDisconnect,
   syncNotice,
 } from "./financeConnectionActions";
 import type { OverviewHandlers } from "./financeOverviewHandlers";
+import { financePeriodYear } from "./financePeriod";
 import { createRuleAction } from "./financeRuleAction";
 import {
   filterTransactions,
   toggleFinanceAccount,
 } from "./financeTransactions";
-import {
-  type FinanceListingState,
-  initialFilters,
-  useFinanceData,
-} from "./useFinanceData";
+import { PayeeBack } from "./PayeeBack";
+import { type FinanceState, useFinanceData } from "./useFinanceData";
+import { useListPaging } from "./useListPaging";
 import { usePlaidConnect } from "./usePlaidConnect";
 
 export function Finance({
@@ -69,6 +75,7 @@ export function Finance({
   opensPeriod = "allTime",
   pathname,
   scope,
+  search,
 }: {
   onNavigate: Navigate;
   opensByPayee?: boolean | undefined;
@@ -77,22 +84,21 @@ export function Finance({
   pathname: string;
   /** Whose saved transactions this device reads; memory only without it. */
   scope?: CacheScope | undefined;
+  /** The address's query, which says how its list is narrowed. */
+  search: string;
 }) {
   const page = financePageFor(pathname);
   const reportCategory = reportCategoryFiltersFor(pathname);
-  const {
-    failedCategories,
-    load,
-    onRefused,
-    queue,
-    onFiltersChange,
-    ...listing
-  } = useFinanceData(
-    page === "overview" ? expenseCategoryFiltersFor(pathname) : null,
-    page === "overview" || reportCategory !== undefined,
-    scope,
-    opensPeriod,
-  );
+  const { failedCategories, load, onRefused, queue, ...loaded } =
+    useFinanceData(page === "overview" || reportCategory !== undefined, scope);
+  const paging = useListPaging();
+  const address = { pathname, search };
+  const defaults: ListingDefaults = {
+    view: opensByPayee ? "payees" : "list",
+    year: financePeriodYear(opensPeriod),
+  };
+  const listingPath = (change: ListingChange) =>
+    changedListing(address, change, defaults);
   const { error, notice, run, setError, setNotice, ...action } = useAction(
     "Could not update finances.",
   );
@@ -117,38 +123,36 @@ export function Finance({
       <FinanceView
         busy={action.busy || plaid.busy}
         categoriesSaved={queue.allSaved}
-        {...listing}
+        {...loaded}
+        address={address}
         error={error}
+        listing={listingAt(address, defaults)}
+        listingPath={listingPath}
         notice={notice}
         onAnnotate={actions.annotate}
         onCreateRule={actions.createRule}
         onCategorize={(transactions, categoryId) => {
           setError(undefined);
-          const { loadError, refreshing, savedCopy } = listing;
+          const { loadError, refreshing, savedCopy } = loaded;
           const current = !(loadError || refreshing || savedCopy);
           queue.choose(transactions, categoryId, current);
         }}
         onConnect={plaid.connect}
         onDeleteData={actions.deleteData}
         onDisconnect={actions.disconnect}
-        onFiltersChange={(next) => {
-          onFiltersChange(next);
-          // Category filters live in the path so they can be bookmarked. On the
-          // list they refine it; from Categories they open it.
-          const path = financeOverviewPath(next);
-          if (path !== pathname)
-            onNavigate(path, { replace: page === "overview" });
-        }}
+        // Filters refine the list, so Back leaves it rather than undo them.
+        onListingChange={(change) =>
+          onNavigate(listingPath(change), { replace: true })
+        }
         onNavigate={onNavigate}
-        onPeriodChange={(year) => onFiltersChange({ ...listing.filters, year })}
         onRefused={onRefused}
         // Category and rule saves on Categories reload once they finish, maybe
         // after navigation: with the loader for the page shown by then.
         onReload={reloadLatest}
         onRepair={plaid.repair}
         onSync={actions.sync}
-        opensByPayee={opensByPayee}
         page={page}
+        paging={paging}
         reportCategory={reportCategory}
       />
     </>
@@ -224,6 +228,7 @@ function financeActions(
 const setupNoticeId = "finance-setup-notice";
 
 export function FinanceView({
+  address,
   data,
   error,
   notice,
@@ -232,7 +237,8 @@ export function FinanceView({
   reportCategory,
   ...handlers
 }: OverviewHandlers &
-  FinanceListingState & {
+  FinanceState & {
+    address: FinanceAddress;
     error: string | undefined;
     notice: string | undefined;
     onReload: () => Promise<void>;
@@ -253,6 +259,7 @@ export function FinanceView({
         onConnect={handlers.onConnect}
         onNavigate={handlers.onNavigate}
         page={page}
+        search={address.search}
         unconfigured={unconfigured}
       />
       <PageBody>
@@ -268,6 +275,7 @@ export function FinanceView({
         {page === "reports" && data && (
           <FinanceReports
             {...handlers}
+            address={address}
             category={reportCategory}
             data={data}
             onReload={onReload}
@@ -281,15 +289,17 @@ export function FinanceView({
             categories={data?.categories}
             onChanged={onReload}
             onRefused={handlers.onRefused}
-            onShowTransactions={(category) =>
-              handlers.onFiltersChange({
-                ...initialFilters,
-                categorySlug: category.slug,
-                year: handlers.filters.year,
-              })
+            onShowTransactions={({ slug }) =>
+              handlers.onNavigate(
+                handlers.listingPath({
+                  ...unfiltered,
+                  categorySlug: slug,
+                  year: handlers.listing.filters.year,
+                }),
+              )
             }
-            onYearChange={handlers.onPeriodChange}
-            year={handlers.filters.year}
+            onYearChange={(year) => handlers.onListingChange({ year })}
+            year={handlers.listing.filters.year}
           />
         )}
         {page === "rules" && (
@@ -316,7 +326,12 @@ export function FinanceView({
           />
         )}
         {page === "overview" && (
-          <FinanceOverview data={data} onReload={onReload} {...handlers} />
+          <FinanceOverview
+            address={address}
+            data={data}
+            onReload={onReload}
+            {...handlers}
+          />
         )}
       </PageBody>
     </Page>
@@ -329,7 +344,7 @@ function ReportsUnloaded({
   loading,
   onReload,
   saving,
-}: Pick<FinanceListingState, "loadError" | "loading" | "saving"> & {
+}: Pick<FinanceState, "loadError" | "loading" | "saving"> & {
   onReload: () => Promise<void>;
 }) {
   if (loading) return <LoadingState label={financeLoadingLabel(saving)} />;
@@ -349,20 +364,15 @@ function ReportsUnloaded({
 }
 
 function FinanceOverview({
+  address,
   data,
-  filters,
   loading,
-  loadError,
   refreshing,
   savedCopy,
-  saving,
-  visible,
-  onFiltersChange,
-  onLoadMore,
-  onReload,
-  opensByPayee,
-  ...handlers
-}: OverviewHandlers & FinanceListingState & { onReload: () => Promise<void> }) {
+  ...props
+}: OverviewHandlers &
+  FinanceState & { address: FinanceAddress; onReload: () => Promise<void> }) {
+  const { filters } = props.listing;
   const selectedAccounts =
     data?.accounts.filter((account) =>
       filters.accountIds.includes(account.id),
@@ -380,40 +390,34 @@ function FinanceOverview({
       : filterTransactions(data.transactions, filters, data.categories);
   return (
     <>
-      <FinanceSavedCopyBanner onReload={onReload} savedCopy={savedCopy} />
+      <FinanceSavedCopyBanner onReload={props.onReload} savedCopy={savedCopy} />
       <FinanceConnectionAlert
         connections={data?.connections}
-        onNavigate={handlers.onNavigate}
+        onNavigate={props.onNavigate}
       />
-      <FinanceAccounts
-        accounts={data?.accounts}
-        onSelect={(accountId) =>
-          onFiltersChange({
-            ...filters,
-            accountIds: toggleFinanceAccount(filters.accountIds, accountId),
-          })
-        }
-        selectedAccountIds={filters.accountIds}
-      />
+      {filters.name === null ? (
+        <FinanceAccounts
+          accounts={data?.accounts}
+          onSelect={(accountId) =>
+            props.onListingChange({
+              accountIds: toggleFinanceAccount(filters.accountIds, accountId),
+            })
+          }
+          selectedAccountIds={filters.accountIds}
+        />
+      ) : (
+        <PayeeBack {...props} address={address}>
+          All transactions
+        </PayeeBack>
+      )}
       <FinanceTransactionHistory
+        {...props}
         accountName={accountName}
-        initialView={opensByPayee ? "payees" : "list"}
-        filters={filters}
-        onFiltersChange={onFiltersChange}
-        loadError={loadError}
-        saving={saving}
-        onLoadMore={onLoadMore}
-        onReload={onReload}
-        busy={handlers.busy}
-        categories={data?.categories ?? []}
-        onAnnotate={handlers.onAnnotate}
-        onCategorize={handlers.onCategorize}
-        onClearFilter={() => onFiltersChange({ ...filters, accountIds: [] })}
-        onNavigate={handlers.onNavigate}
-        onCreateRule={handlers.onCreateRule}
-        matching={matching}
+        busy={props.busy}
         refreshing={refreshing}
-        visible={visible}
+        categories={data?.categories ?? []}
+        matching={matching}
+        title={filters.name ?? "Transactions"}
       />
     </>
   );
@@ -425,6 +429,7 @@ function FinanceHeader({
   onConnect,
   onNavigate,
   page,
+  search,
   unconfigured,
 }: {
   busy: boolean;
@@ -432,6 +437,7 @@ function FinanceHeader({
   onConnect: () => Promise<void>;
   onNavigate: (pathname: string) => void;
   page: FinancePage;
+  search: string;
   unconfigured: boolean;
 }) {
   return (
@@ -456,7 +462,8 @@ function FinanceHeader({
         <AppLink
           aria-current={page === item.page ? "page" : undefined}
           className="tab"
-          href={item.path}
+          // The tabs keep the year and accounts from one to the next.
+          href={carriedAddress(item.path, search)}
           key={item.path}
           onNavigate={onNavigate}
         >

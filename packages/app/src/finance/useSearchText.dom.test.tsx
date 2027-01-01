@@ -1,0 +1,49 @@
+import { expect, it } from "bun:test";
+import { act, useState } from "react";
+import { holdTimers, installDom } from "../testing/dom";
+import { searchPauseMs, useSearchText } from "./useSearchText";
+
+const { fill, mount } = installDom();
+let saves: string[] = [];
+let change: (saved: string) => void = () => undefined;
+
+function Search() {
+  const [saved, setSaved] = useState("");
+  const [save] = useState(() => (text: string) => {
+    saves.push(text);
+    setSaved(text);
+  });
+  const [text, type] = useSearchText(saved, save);
+  change = setSaved;
+  return <input onChange={(event) => type(event.target.value)} value={text} />;
+}
+
+async function mountSearch() {
+  saves = [];
+  const { container } = await mount(<Search />);
+  const field = container.querySelector("input");
+  if (!field) throw new Error("Missing search field");
+  return field;
+}
+
+it("shows text as it is typed and saves it once typing pauses", async () => {
+  using pauses = holdTimers(searchPauseMs);
+  const field = await mountSearch();
+  await fill(field, "ca");
+  await fill(field, "cafe");
+  expect(field.value).toBe("cafe");
+  expect(saves).toEqual([]);
+  await pauses.fire();
+  expect(saves).toEqual(["cafe"]);
+  expect(field.value).toBe("cafe");
+});
+
+it("gives way to text saved elsewhere, such as by Back", async () => {
+  using pauses = holdTimers(searchPauseMs);
+  const field = await mountSearch();
+  await fill(field, "cafe");
+  await act(async () => change("tea"));
+  expect(field.value).toBe("tea");
+  await pauses.fire();
+  expect(saves).toEqual([]);
+});
