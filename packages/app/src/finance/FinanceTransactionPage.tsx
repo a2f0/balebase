@@ -20,7 +20,7 @@ import { balebase } from "../balebase";
 import { IssueList } from "../issues/IssueList";
 import { useAction } from "../shared/useAction";
 import { transactionIssuePath } from "../workspace/workspacePaths";
-import { categoryChangesSent } from "./categoryQueue";
+import { categorySaved } from "./categoryQueue";
 import { FinanceTransactionRow } from "./FinanceTransactionRow";
 import { FinanceTransactionSourceData } from "./FinanceTransactionSourceData";
 import { useCacheScope, useGuardedLoad } from "./useCacheScope";
@@ -136,7 +136,7 @@ function useTransaction(id: string, givenScope: CacheScope | undefined) {
     pageScope,
     // Finance may still be saving this transaction's category.
     useCallback(async () => {
-      await categoryChangesSent(pageScope);
+      await categorySaved(pageScope, id);
       return balebase().api.finance.transaction(id);
     }, [id, pageScope]),
     "Could not load transaction.",

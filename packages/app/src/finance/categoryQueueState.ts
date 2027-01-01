@@ -9,6 +9,7 @@ import { financeLimits } from "@balebase/validators/rules";
  * | `sending` | `chosen`    | `sending`, with the choices waiting            |
  * | `sending` | `saved`     | `sending` the next ones waiting, or `idle`     |
  * | `sending` | `failed`    | the same, with the request's choices in `failed` |
+ * | `sending` | `refused`   | `idle` with nothing kept: access ended         |
  * | any       | `caughtUp`  | unchanged, without saves the shown data has    |
  * | any       | `dismissed` | unchanged, without `failed`                    |
  * | any       | `cleared`   | `idle` with nothing kept                       |
@@ -55,6 +56,7 @@ export type CategoryQueueEvent =
   | { type: "chosen"; choices: readonly CategoryChoice[] }
   | { type: "saved"; request: number }
   | { type: "failed"; request: number; error: string }
+  | { type: "refused"; request: number }
   /** Data read after request `through` was answered is on screen. */
   | { type: "caughtUp"; through: number }
   | { type: "dismissed" }
@@ -83,6 +85,8 @@ export function categoryQueueTransition(
     }
     case "failed":
       return awaits(state, event.request) ? failed(state, event.error) : state;
+    case "refused":
+      return awaits(state, event.request) ? cleared(state) : state;
     case "caughtUp": {
       const saved = new Map(
         [...state.saved].filter(([, { request }]) => request > event.through),
@@ -92,7 +96,7 @@ export function categoryQueueTransition(
     case "dismissed":
       return state.failed ? { ...state, failed: undefined } : state;
     case "cleared":
-      return { ...initialCategoryQueue, requests: state.requests };
+      return cleared(state);
     default:
       return unhandled(event);
   }
@@ -115,10 +119,27 @@ export function answeredRequests(state: CategoryQueueState) {
   return state.status === "sending" ? state.request - 1 : state.requests;
 }
 
+/** Whether changes are not saved yet, or could not be. */
+export function hasUnsavedChanges(state: CategoryQueueState) {
+  return state.status === "sending" || state.failed !== undefined;
+}
+
+/** Whether a transaction's change is being sent, or waits to be. */
+export function isSaving(state: CategoryQueueState, id: string) {
+  return (
+    state.status === "sending" &&
+    [...state.batch, ...state.waiting].some((choice) => choice.id === id)
+  );
+}
+
 type Sending = Extract<CategoryQueueState, { status: "sending" }>;
 
 function awaits(state: CategoryQueueState, request: number): state is Sending {
   return state.status === "sending" && state.request === request;
+}
+
+function cleared({ requests }: CategoryQueueState): CategoryQueueState {
+  return { ...initialCategoryQueue, requests };
 }
 
 function chosen(
@@ -153,14 +174,14 @@ function chosen(
 }
 
 function failed(state: Sending, error: string): CategoryQueueState {
-  const refused = new Map(state.batch.map((choice) => [choice.id, choice]));
-  // A later choice for the same transaction now starts from where it was.
-  const waiting = state.waiting
-    .map((choice) => ({
-      ...choice,
-      from: (refused.get(choice.id) ?? choice).from,
-    }))
-    .filter(({ from, to }) => from !== to);
+  const unsaved = new Map(state.batch.map((choice) => [choice.id, choice]));
+  // A later choice for the same transaction now starts from where it was. It
+  // is sent even if that is what it chose: a request can fail after the
+  // server saved it, and the server leaves rows already in a category alone.
+  const waiting = state.waiting.map((choice) => ({
+    ...choice,
+    from: (unsaved.get(choice.id) ?? choice).from,
+  }));
   const replaced = new Set(state.waiting.map(({ id }) => id));
   const choices = [
     ...(state.failed?.choices ?? []),

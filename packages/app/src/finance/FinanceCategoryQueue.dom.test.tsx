@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from "bun:test";
+import { DialogHost } from "@balebase/ui/react";
 import { act } from "react";
 import { balebase } from "../balebase";
 import { installDom } from "../testing/dom";
 import { IntersectionObserverFixture } from "../testing/intersectionObserver";
 import { guardWorkspaceChange } from "../workspace/navigationGuard";
-import { categoryChangesSent } from "./categoryQueue";
+import { CategoryQueue, categorySaved } from "./categoryQueue";
 import { Finance } from "./Finance";
 import { createFinanceDomHarness, isFeed } from "./financeDomFixture";
 import { financeData, financeDomTransaction } from "./financeFixture";
@@ -223,12 +224,64 @@ describe("Categorizing in the background", () => {
     const changed = guardWorkspaceChange(async () => {
       done.push("organization");
     })();
-    const sentAll = categoryChangesSent(scope).then(() => done.push("record"));
+    const coffee = categorySaved(scope, "Coffee").then(() =>
+      done.push("Coffee"),
+    );
+    // A record whose category is not changing opens at once.
+    await categorySaved(scope, "Taxi");
     await act(async () => Bun.sleep(5));
     expect(done).toEqual([]);
     await save(0).answer();
-    await Promise.all([changed, sentAll]);
-    expect(done.sort()).toEqual(["organization", "record"]);
+    await Promise.all([changed, coffee]);
+    expect(done.sort()).toEqual(["Coffee", "organization"]);
+  });
+
+  for (const answer of ["Keep editing", "Discard changes"]) {
+    it(`asks before leaving changes that will not save in time: ${answer}`, async () => {
+      await mount(<DialogHost />);
+      const queue = new CategoryQueue(1);
+      queue.choose(rows.slice(0, 1), "meals");
+      queue.choose(rows.slice(3), "travel");
+      let left = false;
+      const changing = guardWorkspaceChange(async () => {
+        left = true;
+      })();
+      await act(async () => Bun.sleep(10));
+      const button = [...document.querySelectorAll("button")].find(
+        ({ textContent }) => textContent === answer,
+      );
+      if (!button) throw new Error(`Missing ${answer}`);
+      await act(async () => button.click());
+      await act(async () => changing);
+      expect(left).toBe(answer === "Discard changes");
+      await save(0).answer();
+      // Kept, the rest still saves; discarded, it is never sent.
+      expect(saves).toHaveLength(left ? 1 : 2);
+      await saves[1]?.answer();
+      expect(warnsOnClose()).toBe(false);
+    });
+  }
+
+  it("still warns about a change that failed after leaving Finance", async () => {
+    const view = await mount(scoped);
+    await pick("Coffee", "meals");
+    await view.render(<p>Inbox</p>);
+    await save(0).answer(500);
+    expect(warnsOnClose()).toBe(true);
+    await view.render(scoped);
+    await click("Dismiss");
+    expect(warnsOnClose()).toBe(false);
+  });
+
+  it("ignores a refusal of a save given up on", async () => {
+    await mount(scoped);
+    await pick("Coffee", "meals");
+    await act(async () => balebase().financeCache.clearScope(scope));
+    await pick("Taxi", "travel");
+    await save(0).answer(403);
+    expect(shown()).toEqual(["", "", "", "travel"]);
+    await save(1).answer();
+    expect(stored.get("Taxi")).toBe("travel");
   });
 
   it("drops what waits once this person's finances are cleared", async () => {

@@ -18,7 +18,8 @@ export function guardWorkspaceChange<Args extends unknown[]>(
   action: (...args: Args) => Promise<void>,
 ) {
   return async (...args: Args) => {
-    if ((await canNavigate()) && (await ask(workspaceGuards)))
+    // Last, the guards that answer for what an editor holds by then.
+    if ((await canLeaveWorkspace()) && (await canNavigate()))
       await action(...args);
   };
 }
@@ -296,6 +297,11 @@ export function addWorkspaceGuard(guard: NavigationGuard) {
   return () => {
     workspaceGuards.delete(guard);
   };
+}
+
+/** Whether background saves for this session are done, or may be given up. */
+export function canLeaveWorkspace() {
+  return ask(workspaceGuards);
 }
 
 function navigationGuarded() {

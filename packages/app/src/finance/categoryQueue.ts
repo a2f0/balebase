@@ -16,7 +16,9 @@ import {
   type CategoryQueueEvent,
   type CategoryQueueState,
   categoryQueueTransition,
+  hasUnsavedChanges,
   initialCategoryQueue,
+  isSaving,
 } from "./categoryQueueState";
 import { transactionTitle } from "./payeeGroups";
 import { useCacheScope } from "./useCacheScope";
@@ -35,15 +37,21 @@ interface QueueOwner {
 /**
  * Saves category changes in the background, one request at a time, in the
  * order chosen; `categoryQueueState.ts` has the transitions. It outlives the
- * page that made them, so leaving Finance does not interrupt it. Until it is
- * empty, closing the tab warns, and signing out or switching organization
- * waits: the API saves to whichever organization the session is in.
+ * page that made them, so leaving Finance does not interrupt it. While
+ * changes are unsaved, closing the tab warns, and signing out or switching
+ * organization waits, then asks: the API saves to whichever organization the
+ * session is in.
  */
 export class CategoryQueue {
+  readonly #leaveWaitMs: number;
   readonly #listeners = new Set<() => void>();
   #owner: QueueOwner | undefined;
   #release: (() => void) | undefined;
   #state = initialCategoryQueue;
+
+  constructor(leaveWait = leaveWaitMs) {
+    this.#leaveWaitMs = leaveWait;
+  }
 
   readonly getState = (): CategoryQueueState => this.#state;
 
@@ -89,24 +97,29 @@ export class CategoryQueue {
     this.#dispatch({ type: "cleared" });
   }
 
-  /** Resolves once nothing is being sent or waiting. */
-  finished() {
+  /** Resolves once nothing (or not transaction `id`) is being saved. */
+  finished(id?: string) {
+    const done = () =>
+      id === undefined
+        ? this.#state.status === "idle"
+        : !isSaving(this.#state, id);
     return new Promise<void>((resolve) => {
-      if (this.#state.status === "idle") return resolve();
+      if (done()) return resolve();
       const stop = this.subscribe(() => {
-        if (this.#state.status !== "idle") return;
+        if (!done()) return;
         stop();
         resolve();
       });
     });
   }
 
+  /** Applies `event`; returns whether it changed anything. */
   #dispatch(event: CategoryQueueEvent) {
     const before = this.#state;
     const state = categoryQueueTransition(before, event);
-    if (state === before) return;
+    if (state === before) return false;
     this.#state = state;
-    if (state.status === "sending") this.#release ??= this.#hold();
+    if (hasUnsavedChanges(state)) this.#release ??= this.#hold();
     else {
       this.#release?.();
       this.#release = undefined;
@@ -114,9 +127,10 @@ export class CategoryQueue {
     for (const listener of [...this.#listeners]) listener();
     if (state.status === "sending") {
       if (state.requests !== before.requests) void this.#send(state);
-    } else if (before.status === "sending" && event.type !== "cleared") {
+    } else if (event.type === "saved" || event.type === "failed") {
       void this.#owner?.reload();
     }
+    return true;
   }
 
   async #send({
@@ -132,10 +146,15 @@ export class CategoryQueue {
         () => undefined,
         (cause: unknown) => ({ cause }),
       );
-    if (!outcome) return this.#dispatch({ request, type: "saved" });
+    if (!outcome) {
+      this.#dispatch({ request, type: "saved" });
+      return;
+    }
     if (refused(outcome.cause)) {
-      this.clear();
-      await this.#owner?.onRefused(outcome.cause);
+      // One given up on already, as on switching organization, was refused
+      // for another session: it says nothing about access here.
+      if (this.#dispatch({ request, type: "refused" }))
+        await this.#owner?.onRefused(outcome.cause);
       return;
     }
     this.#dispatch({
@@ -157,11 +176,11 @@ export class CategoryQueue {
   async #mayLeave() {
     await Promise.race([
       this.finished(),
-      new Promise((resolve) => setTimeout(resolve, leaveWaitMs)),
+      new Promise((resolve) => setTimeout(resolve, this.#leaveWaitMs)),
     ]);
-    if (this.#state.status === "idle") return true;
+    if (!hasUnsavedChanges(this.#state)) return true;
     const leave = await confirmDiscardChanges(
-      "Some category changes have not been saved yet.",
+      "Some category changes have not been saved.",
     );
     if (leave) this.clear();
     return leave;
@@ -188,9 +207,9 @@ function categoryQueueFor(scope: CacheScope) {
   return queue;
 }
 
-/** Resolves once `scope`'s category changes have been sent and answered. */
-export async function categoryChangesSent(scope: CacheScope | undefined) {
-  if (scope) await queues.get(queueKey(scope))?.finished();
+/** Resolves once a transaction's category is not being changed in `scope`. */
+export async function categorySaved(scope: CacheScope | undefined, id: string) {
+  if (scope) await queues.get(queueKey(scope))?.finished(id);
 }
 
 /** The queue for `scope` and its state; the page's own without a scope. */

@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import {
   addNavigationGuard,
+  addWorkspaceGuard,
   createWorkspaceNavigation,
+  guardWorkspaceChange,
 } from "./navigationGuard";
 
 /**
@@ -212,6 +214,50 @@ describe("workspace navigation", () => {
     await settle();
     expect(browser.location.pathname).toBe("/activity");
     expect(pages.at(-1)).toBe("/activity");
+    navigation.dispose();
+  });
+});
+
+describe("changing account or organization", () => {
+  /** Runs a change past both kinds of guard; returns what happened. */
+  async function change(workspaceAnswer: boolean, editorAnswer: boolean) {
+    const order: string[] = [];
+    removals.push(
+      addNavigationGuard(() => {
+        order.push("editor");
+        return editorAnswer;
+      }),
+      addWorkspaceGuard(async () => {
+        await settle();
+        order.push("saves");
+        return workspaceAnswer;
+      }),
+    );
+    await guardWorkspaceChange(async () => {
+      order.push("changed");
+    })();
+    return order;
+  }
+
+  it("waits for background saves, then asks about what an editor holds", async () => {
+    expect(await change(true, true)).toEqual(["saves", "editor", "changed"]);
+  });
+
+  it("stays when saves are to be kept", async () => {
+    expect(await change(false, true)).toEqual(["saves"]);
+  });
+
+  it("stays when an editor's work is to be kept", async () => {
+    expect(await change(true, false)).toEqual(["saves", "editor"]);
+  });
+
+  it("does not ask about background saves within the workspace", async () => {
+    const browser = fakeBrowser();
+    removals.push(addWorkspaceGuard(() => false));
+    const navigation = createWorkspaceNavigation(browser, () => undefined);
+    navigation.navigate("/activity");
+    await settle();
+    expect(browser.location.pathname).toBe("/activity");
     navigation.dispose();
   });
 });

@@ -38,6 +38,7 @@ import { authCallbackUrl } from "./shared/config";
 import { useSession } from "./shared/useSession";
 import { capabilityGate } from "./workspace/capabilityGate";
 import {
+  canLeaveWorkspace,
   guardWorkspaceChange,
   useDismissDialogsOnWorkspaceChange,
   useWorkspaceNavigation,
@@ -308,7 +309,10 @@ function AuthenticatedWorkspace({
     session.user.id,
     workspace.activeOrganizationId,
   );
-  const addAccount = () => navigate(addAccountPath(currentLocation()));
+  // Signing in there changes the session; navigating asks about the rest.
+  const addAccount = async () => {
+    if (await canLeaveWorkspace()) navigate(addAccountPath(currentLocation()));
+  };
   const route = workspaceRoute(pathname);
   const hasWorkspace = workspace.organizations.length > 0;
   const showContent =
@@ -327,7 +331,7 @@ function AuthenticatedWorkspace({
       contentKey={contentKey}
       onAccountChange={guardWorkspaceChange(accounts.switchAccount)}
       onAccountSettings={() => navigate("/account")}
-      onAddAccount={addAccount}
+      onAddAccount={() => void addAccount()}
       onNavigate={navigate}
       onOrganizationCreate={guardWorkspaceChange(workspace.createOrganization)}
       onOrganizationChange={guardWorkspaceChange(workspace.switchOrganization)}
@@ -349,7 +353,7 @@ function AuthenticatedWorkspace({
               {showContent ? (
                 route.render({
                   access,
-                  addAccount,
+                  addAccount: () => void addAccount(),
                   library,
                   navigate,
                   onSecurityChanged: async () => {

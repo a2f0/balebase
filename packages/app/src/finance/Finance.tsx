@@ -160,8 +160,6 @@ function financeActions(
     return runAction(
       async () => {
         try {
-          // A rule fills uncategorized transactions: as people left them.
-          await queue.finished();
           const notice = await action();
           await load();
           return notice;
@@ -207,7 +205,13 @@ function financeActions(
     },
     sync: (id: string) =>
       run(async () => syncNotice(await balebase().api.finance.startSync(id))),
-    createRule: createRuleAction(save),
+    createRule: createRuleAction(async (create) =>
+      save(async () => {
+        // A rule fills uncategorized transactions: as people left them.
+        await queue.finished();
+        return create();
+      }),
+    ),
   };
 }
 

@@ -6,7 +6,9 @@ import {
   type CategoryQueueEvent,
   type CategoryQueueState,
   categoryQueueTransition,
+  hasUnsavedChanges,
   initialCategoryQueue,
+  isSaving,
   unsettledCategories,
 } from "./categoryQueueState";
 
@@ -158,10 +160,36 @@ describe("categoryQueueTransition", () => {
         },
       ],
       [
-        "has nothing left to undo when the change undone failed",
+        "still sends an undo when the change undone failed, maybe after saving",
         sending([choice("coffee", null, "meals")]),
-        { type: "failed", request: 1, error: "Unavailable." },
+        { type: "failed", request: 1, error: "Timed out." },
+        {
+          batch: [choice("coffee", null)],
+          failed: undefined,
+          request: 2,
+          requests: 2,
+          saved: new Map(),
+          status: "sending",
+          waiting: [],
+        },
+      ],
+      [
+        "keeps nothing once access is refused",
+        sending([taxi], { failed: failedCoffee, saved: savedCoffee }),
+        { type: "refused", request: 1 },
         idle(),
+      ],
+      [
+        "ignores a refusal of a request given up on",
+        sending([taxi], {
+          request: 2,
+          requests: 2,
+        } as Partial<CategoryQueueState>),
+        { type: "refused", request: 1 },
+        sending([taxi], {
+          request: 2,
+          requests: 2,
+        } as Partial<CategoryQueueState>),
       ],
       [
         "settles a failure by choosing again",
@@ -222,6 +250,16 @@ it("shows each transaction's latest choice", () => {
     ["coffee", null],
     ["taxi", "travel"],
   ]);
+});
+
+it("knows which changes are unsaved, and whose are being saved", () => {
+  expect(hasUnsavedChanges(idle())).toBe(false);
+  expect(hasUnsavedChanges(idle({ failed: failedCoffee }))).toBe(true);
+  expect(hasUnsavedChanges(sending())).toBe(true);
+  expect(isSaving(sending([taxi]), "coffee")).toBe(true);
+  expect(isSaving(sending([taxi]), "taxi")).toBe(true);
+  expect(isSaving(sending([taxi]), "lunch")).toBe(false);
+  expect(isSaving(idle({ failed: failedCoffee }), "coffee")).toBe(false);
 });
 
 it("counts a request as answered only once it is", () => {

@@ -5,6 +5,7 @@ import { throwIfRefused } from "../shared/errors";
 import { formatDateTime } from "../shared/labels";
 import { useAction } from "../shared/useAction";
 import { useLoad } from "../shared/useLoad";
+import { canLeaveWorkspace } from "../workspace/navigationGuard";
 
 interface InvitationDetails {
   email: string;
@@ -45,7 +46,8 @@ export function OrganizationInvitation({
   const error = acceptance.error ?? loaded.error;
 
   async function accept() {
-    if (!invitationId) return;
+    // Accepting makes the new organization the session's active one.
+    if (!invitationId || !(await canLeaveWorkspace())) return;
     await acceptance.run(async () => {
       const { error } = await balebase().auth.organization.acceptInvitation({
         invitationId,
