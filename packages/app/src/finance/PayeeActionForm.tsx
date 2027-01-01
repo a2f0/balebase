@@ -28,11 +28,13 @@ export const uncategorizedValue = "uncategorized";
 
 /**
  * A payee row's form, in place of the row: gives the payee's matching
- * transactions one category, or creates a rule for the payee.
+ * transactions one category, as soon as it is picked unless the person asked
+ * to confirm it, or creates a rule for the payee.
  */
 export function PayeeActionForm({
   busy,
   categories,
+  categorizesAtOnce,
   form,
   onCancel,
   onChange,
@@ -41,10 +43,11 @@ export function PayeeActionForm({
 }: {
   busy: boolean;
   categories: ExpenseCategory[];
+  categorizesAtOnce: boolean;
   form: PayeeForm;
   onCancel: () => void;
   onChange: (form: PayeeForm) => void;
-  onSubmit: () => void;
+  onSubmit: (form: PayeeForm) => void;
   payee: PayeeGroup;
 }) {
   const select = useRef<HTMLSelectElement>(null);
@@ -61,6 +64,12 @@ export function PayeeActionForm({
     select.current?.focus();
   }, [busy]);
   const rule = form.action === "rule";
+  const atOnce = categorizesAtOnce && !rule;
+  function pick(categoryId: string) {
+    const picked = { ...form, categoryId };
+    if (atOnce && categoryId) onSubmit(picked);
+    else onChange(picked);
+  }
   return (
     <li className="row">
       <form
@@ -70,7 +79,7 @@ export function PayeeActionForm({
         className="financePayeeAction"
         onSubmit={(event) => {
           event.preventDefault();
-          onSubmit();
+          onSubmit(form);
         }}
       >
         {rule && (
@@ -103,9 +112,7 @@ export function PayeeActionForm({
         >
           <Select
             disabled={busy}
-            onChange={(event) =>
-              onChange({ ...form, categoryId: event.target.value })
-            }
+            onChange={(event) => pick(event.target.value)}
             ref={select}
             required
             value={form.categoryId}
@@ -136,15 +143,19 @@ export function PayeeActionForm({
           <Button disabled={busy} onClick={onCancel} size="sm" variant="ghost">
             Cancel
           </Button>
-          <Button
-            busy={busy}
-            disabled={!form.categoryId || (rule && !form.payeeName)}
-            size="sm"
-            type="submit"
-            variant="primary"
-          >
-            {rule ? "Create rule" : "Categorize"}
-          </Button>
+          {/* A category picked before confirming was turned off still needs
+              its button: picking it again changes nothing. */}
+          {(!atOnce || form.categoryId) && (
+            <Button
+              busy={busy}
+              disabled={!form.categoryId || (rule && !form.payeeName)}
+              size="sm"
+              type="submit"
+              variant="primary"
+            >
+              {rule ? "Create rule" : "Categorize"}
+            </Button>
+          )}
         </div>
       </form>
     </li>

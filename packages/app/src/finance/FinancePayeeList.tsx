@@ -21,6 +21,8 @@ import { type PayeeGroup, transactionTitle } from "./payeeGroups";
 interface PayeeListActions {
   busy: boolean;
   categories: ExpenseCategory[];
+  /** Whether picking a payee's category applies it, with no confirmation. */
+  categorizesAtOnce: boolean;
   /** Every transaction the filters match; a payee's are those under its name. */
   matching: FinanceTransaction[];
   onCategorize: Categorize;
@@ -42,6 +44,7 @@ interface PayeeListActions {
 export function FinancePayeeList({
   busy,
   categories,
+  categorizesAtOnce,
   matching,
   onCategorize,
   onCreateRule,
@@ -50,8 +53,6 @@ export function FinancePayeeList({
   payees,
 }: PayeeListActions & { payees: PayeeGroup[] }) {
   const [forms, setForms] = useState<ReadonlyMap<string, PayeeForm>>(new Map());
-  const current = useRef(forms);
-  current.current = forms;
   const setForm = (payee: string, form: PayeeForm | undefined) =>
     setForms((all) => {
       const next = new Map(all);
@@ -61,31 +62,27 @@ export function FinancePayeeList({
     });
   // Categorizing closes the form at once and saves in the background. A rule
   // closes its form once it saves, unless the form changed since.
-  async function submit(payee: string) {
-    const form = current.current.get(payee);
-    if (!form) return;
-    if (await save(payee, form)) {
-      setForms((all) => {
-        if (all.get(payee) !== form) return all;
-        const next = new Map(all);
-        next.delete(payee);
-        return next;
-      });
-    }
-  }
-  async function save(payee: string, input: PayeeForm) {
-    if (input.action === "categorize") {
+  async function submit(payee: string, form: PayeeForm) {
+    if (form.action === "categorize") {
+      setForm(payee, undefined);
       onCategorize(
         matching.filter((row) => transactionTitle(row) === payee),
-        input.categoryId === uncategorizedValue ? null : input.categoryId,
+        form.categoryId === uncategorizedValue ? null : form.categoryId,
       );
-      return true;
+      return;
     }
-    return onCreateRule({
-      applyToExisting: input.applyToExisting,
-      categoryId: input.categoryId,
-      matchType: input.matchType,
-      payeeName: input.payeeName,
+    const saved = await onCreateRule({
+      applyToExisting: form.applyToExisting,
+      categoryId: form.categoryId,
+      matchType: form.matchType,
+      payeeName: form.payeeName,
+    });
+    if (!saved) return;
+    setForms((all) => {
+      if (all.get(payee) !== form) return all;
+      const next = new Map(all);
+      next.delete(payee);
+      return next;
     });
   }
   return (
@@ -97,11 +94,12 @@ export function FinancePayeeList({
               <PayeeRow
                 busy={busy}
                 categories={categories}
+                categorizesAtOnce={categorizesAtOnce}
                 form={forms.get(payee.name)}
                 key={payee.name}
                 onForm={(form) => setForm(payee.name, form)}
                 onNavigate={onNavigate}
-                onSubmit={() => void submit(payee.name)}
+                onSubmit={(form) => void submit(payee.name, form)}
                 path={payeePath(payee.name)}
                 payee={payee}
               />
@@ -116,6 +114,7 @@ export function FinancePayeeList({
 function PayeeRow({
   busy,
   categories,
+  categorizesAtOnce,
   form,
   onForm,
   onNavigate,
@@ -125,10 +124,11 @@ function PayeeRow({
 }: {
   busy: boolean;
   categories: ExpenseCategory[];
+  categorizesAtOnce: boolean;
   form: PayeeForm | undefined;
   onForm: (form: PayeeForm | undefined) => void;
   onNavigate: (path: string) => void;
-  onSubmit: () => void;
+  onSubmit: (form: PayeeForm) => void;
   path: string;
   payee: PayeeGroup;
 }) {
@@ -154,6 +154,7 @@ function PayeeRow({
       <PayeeActionForm
         busy={busy}
         categories={categories}
+        categorizesAtOnce={categorizesAtOnce}
         form={form}
         onCancel={() => onForm(undefined)}
         onChange={onForm}

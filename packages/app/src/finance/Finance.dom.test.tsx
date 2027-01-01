@@ -1,9 +1,10 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import type { FinanceTransaction } from "@balebase/validators/finance";
 import { act } from "react";
 import { installDom } from "../testing/dom";
 import { IntersectionObserverFixture } from "../testing/intersectionObserver";
 import { transactionIssuePath } from "../workspace/workspacePaths";
+import { FinancePayeeList } from "./FinancePayeeList";
 import { createFinanceDomHarness, isFeed } from "./financeDomFixture";
 import {
   brokenConnection,
@@ -12,6 +13,7 @@ import {
   financeDomTransaction as transaction,
   financeYear as year,
 } from "./financeFixture";
+import { groupByPayee } from "./payeeGroups";
 
 const installed = installDom({
   url: "http://localhost:5173/finance",
@@ -28,6 +30,7 @@ const {
   follow,
   menuItems,
   moneyTotals,
+  mount,
   mountFinance,
   openRowMenu,
   respond,
@@ -555,8 +558,9 @@ describe("Finance filters", () => {
     expect(form.textContent).toContain(
       "Category for 3 transactions from “Shell”",
     );
+    // Picking the category is enough: there is nothing to confirm.
+    expect(form.textContent).not.toContain("Categorize");
     await pick(select, "meals");
-    await click("Categorize");
     // Only Shell's rows not already in Meals; the view stays where it was.
     expect(writes).toEqual([
       {
@@ -573,6 +577,52 @@ describe("Finance filters", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toBe(
       "Actions for Shell",
     );
+  });
+
+  it("asks to confirm a payee's category when the person chose to", async () => {
+    const writes = payeeFixture();
+    await mountFinance("/finance?view=payees", false, "allTime", false);
+    const { form, select } = await choosePayeeAction(
+      "Shell",
+      "Categorize 3 transactions…",
+    );
+    expect(button("Categorize").disabled).toBe(true);
+    await pick(select, "meals");
+    expect(writes).toEqual([]);
+    expect(form.isConnected).toBe(true);
+    await click("Categorize");
+    expect(writes.map(({ body }) => body)).toEqual([
+      { categoryId: "meals", transactionIds: ["shell-1", "shell-2"] },
+    ]);
+    expect(form.isConnected).toBe(false);
+  });
+
+  it("still applies a category picked before confirming was turned off", async () => {
+    const shell = transaction("shell-1", { merchantName: "Shell" });
+    const onCategorize = mock(() => undefined);
+    const list = (categorizesAtOnce: boolean) => (
+      <FinancePayeeList
+        busy={false}
+        categories={data.categories}
+        categorizesAtOnce={categorizesAtOnce}
+        matching={[shell]}
+        onCategorize={onCategorize}
+        onCreateRule={async () => true}
+        onNavigate={() => undefined}
+        payeePath={() => "/finance"}
+        payees={groupByPayee([shell])}
+      />
+    );
+    const view = await mount(list(false));
+    const { select } = await choosePayeeAction(
+      "Shell",
+      "Categorize 1 transaction…",
+    );
+    await pick(select, "meals");
+    await view.render(list(true));
+    expect(onCategorize).not.toHaveBeenCalled();
+    await click("Categorize");
+    expect(onCategorize).toHaveBeenCalledWith([shell], "meals");
   });
 
   it("categorizes every payee transaction the filters match, shown or not", async () => {
@@ -611,7 +661,6 @@ describe("Finance filters", () => {
       "Categorize 261 transactions…",
     );
     await pick(select, "meals");
-    await click("Categorize");
     expect(new Set(sent)).toEqual(
       new Set(Array.from({ length: 260 }, (_, index) => `now-${index}`)),
     );
@@ -643,7 +692,6 @@ describe("Finance filters", () => {
       "Categorize 2 transactions…",
     );
     await pick(select, "meals");
-    await click("Categorize");
     // Categorized, Shell's rows leave the uncategorized list while it saves.
     expect(finance.container.querySelector(".financePayee")).toBeNull();
     expect(
@@ -796,7 +844,6 @@ describe("Finance filters", () => {
       "Categorize 1 transaction…",
     );
     await pick(select, "meals");
-    await click("Categorize");
     const elsewhere = button("Transactions");
     await act(async () => elsewhere.focus());
     await act(async () => {

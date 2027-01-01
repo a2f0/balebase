@@ -17,11 +17,12 @@ import { AccountDeletion } from "./AccountDeletion";
 import { AccountSecurity } from "./AccountSecurity";
 import { AccountSecurityHistory } from "./AccountSecurityHistory";
 import { saveDefaultOrganizationPreference } from "./defaultOrganization";
-import { FinanceStartSetting } from "./FinanceStartSetting";
+import { FinanceSettings } from "./FinanceSettings";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 
 export function AccountSettings({
   defaultOrganizationId,
+  financeCategorizesAtOnce,
   financeOpensByPayee,
   financeOpensPeriod,
   financeOpensUncategorized,
@@ -32,6 +33,7 @@ export function AccountSettings({
   twoFactorEnabled,
 }: {
   defaultOrganizationId: string | null | undefined;
+  financeCategorizesAtOnce: boolean;
   financeOpensByPayee: boolean;
   financeOpensPeriod: FinancePeriod;
   financeOpensUncategorized: boolean;
@@ -93,7 +95,8 @@ export function AccountSettings({
               onSessionChanged={onSessionChanged}
               organizations={organizations}
             />
-            <FinanceStartSetting
+            <FinanceSettings
+              categorizesAtOnce={financeCategorizesAtOnce}
               opensByPayee={financeOpensByPayee}
               opensPeriod={financeOpensPeriod}
               opensUncategorized={financeOpensUncategorized}

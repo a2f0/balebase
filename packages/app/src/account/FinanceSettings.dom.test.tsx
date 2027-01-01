@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { FinancePeriod } from "@balebase/validators/rules";
 import { installDom } from "../testing/dom";
-import { FinanceStartSetting } from "./FinanceStartSetting";
+import { FinanceSettings } from "./FinanceSettings";
 
 const { click, fill, mount, respond, settle } = installDom({
   url: "http://localhost:5173/account",
@@ -16,7 +16,7 @@ function toggle(container: HTMLElement, label?: string) {
   return input;
 }
 
-describe("Finance start setting", () => {
+describe("Finance settings", () => {
   it("saves the choice, then reloads the session that carries it", async () => {
     const events: string[] = [];
     const save = Promise.withResolvers<void>();
@@ -29,7 +29,8 @@ describe("Finance start setting", () => {
     const view = await mount(<span />);
     const render = () =>
       view.render(
-        <FinanceStartSetting
+        <FinanceSettings
+          categorizesAtOnce={true}
           opensByPayee={false}
           opensPeriod="allTime"
           opensUncategorized={on}
@@ -65,7 +66,8 @@ describe("Finance start setting", () => {
     });
     let refreshed = 0;
     const view = await mount(
-      <FinanceStartSetting
+      <FinanceSettings
+        categorizesAtOnce={true}
         opensByPayee={false}
         opensPeriod="allTime"
         opensUncategorized={false}
@@ -88,7 +90,8 @@ describe("Finance start setting", () => {
     );
     let refreshed = false;
     const { container } = await mount(
-      <FinanceStartSetting
+      <FinanceSettings
+        categorizesAtOnce={true}
         opensByPayee={false}
         opensPeriod="allTime"
         opensUncategorized={false}
@@ -113,7 +116,8 @@ describe("Finance start setting", () => {
     const view = await mount(<span />);
     const render = () =>
       view.render(
-        <FinanceStartSetting
+        <FinanceSettings
+          categorizesAtOnce={true}
           opensByPayee={byPayee}
           opensPeriod="allTime"
           opensUncategorized={true}
@@ -139,6 +143,45 @@ describe("Finance start setting", () => {
     expect(toggle(view.container).checked).toBe(true);
   });
 
+  it("turns off categorizing without confirming, beside the other choices", async () => {
+    const events: string[] = [];
+    respond(async (url, init) => {
+      events.push(`${init?.method} ${url.pathname} ${init?.body}`);
+      return Response.json({ atOnce: false });
+    });
+    let atOnce = true;
+    const view = await mount(<span />);
+    const render = () =>
+      view.render(
+        <FinanceSettings
+          categorizesAtOnce={atOnce}
+          opensByPayee={false}
+          opensPeriod="allTime"
+          opensUncategorized={false}
+          onSessionChanged={async () => {
+            events.push("session");
+            atOnce = false;
+          }}
+        />,
+      );
+    await render();
+    const unconfirmed = () =>
+      toggle(
+        view.container,
+        "Categorize a payee’s transactions without confirming",
+      );
+    expect(unconfirmed().checked).toBe(true);
+    await click(unconfirmed());
+    await settle();
+    await render();
+    expect(events).toEqual([
+      'PATCH /api/account-settings/finance-categorize {"atOnce":false}',
+      "session",
+    ]);
+    expect(unconfirmed().checked).toBe(false);
+    expect(toggle(view.container).checked).toBe(false);
+  });
+
   it("saves the period chosen from the list, beside the switches", async () => {
     const events: string[] = [];
     const save = Promise.withResolvers<void>();
@@ -151,7 +194,8 @@ describe("Finance start setting", () => {
     const view = await mount(<span />);
     const render = () =>
       view.render(
-        <FinanceStartSetting
+        <FinanceSettings
+          categorizesAtOnce={true}
           opensByPayee={false}
           opensPeriod={period}
           opensUncategorized={false}
@@ -196,7 +240,8 @@ describe("Finance start setting", () => {
       Response.json({ error: "Could not save." }, { status: 500 }),
     );
     const { container } = await mount(
-      <FinanceStartSetting
+      <FinanceSettings
+        categorizesAtOnce={true}
         opensByPayee={false}
         opensPeriod="currentYear"
         opensUncategorized={false}

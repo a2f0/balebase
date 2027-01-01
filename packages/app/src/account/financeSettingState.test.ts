@@ -1,33 +1,33 @@
 import { describe, expect, it } from "bun:test";
 import {
-  type FinanceStartEvent,
-  type FinanceStartState,
-  financeStartTransition,
-  initialFinanceStart,
-  shownFinanceStart,
-} from "./financeStartState";
+  type FinanceSettingEvent,
+  type FinanceSettingState,
+  financeSettingTransition,
+  initialFinanceSetting,
+  shownFinanceSetting,
+} from "./financeSettingState";
 
 const saving = (
   request: number,
   value: boolean,
-): FinanceStartState<boolean> => ({
+): FinanceSettingState<boolean> => ({
   request,
   status: "saving",
   value,
 });
 
-describe("Finance start state", () => {
+describe("Finance setting state", () => {
   it.each<
     [
       string,
-      FinanceStartState<boolean>,
-      FinanceStartEvent<boolean>,
-      FinanceStartState<boolean>,
+      FinanceSettingState<boolean>,
+      FinanceSettingEvent<boolean>,
+      FinanceSettingState<boolean>,
     ]
   >([
     [
       "starts a save",
-      initialFinanceStart,
+      initialFinanceSetting,
       { request: 1, type: "saveStarted", value: true },
       saving(1, true),
     ],
@@ -47,7 +47,7 @@ describe("Finance start state", () => {
       "finishes its own save",
       saving(1, true),
       { request: 1, type: "saveFinished" },
-      initialFinanceStart,
+      initialFinanceSetting,
     ],
     [
       "fails its own save",
@@ -69,18 +69,18 @@ describe("Finance start state", () => {
     ],
     [
       "ignores a finish when idle",
-      initialFinanceStart,
+      initialFinanceSetting,
       { request: 1, type: "saveFinished" },
-      initialFinanceStart,
+      initialFinanceSetting,
     ],
   ])("%s", (_name, state, event, next) => {
-    expect(financeStartTransition(state, event)).toEqual(next);
+    expect(financeSettingTransition(state, event)).toEqual(next);
   });
 
   it("shows the value being saved, else the saved one", () => {
-    expect(shownFinanceStart(saving(1, true), false)).toBe(true);
-    expect(shownFinanceStart(initialFinanceStart, false)).toBe(false);
-    expect(shownFinanceStart({ message: "x", status: "failed" }, true)).toBe(
+    expect(shownFinanceSetting(saving(1, true), false)).toBe(true);
+    expect(shownFinanceSetting(initialFinanceSetting, false)).toBe(false);
+    expect(shownFinanceSetting({ message: "x", status: "failed" }, true)).toBe(
       true,
     );
   });

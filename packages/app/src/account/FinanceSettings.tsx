@@ -5,24 +5,27 @@ import { useEffect, useReducer, useRef } from "react";
 import { balebase } from "../balebase";
 import { financePeriodLabels, financePeriodOf } from "../finance/financePeriod";
 import {
-  financeStartTransition,
-  initialFinanceStart,
-  shownFinanceStart,
-} from "./financeStartState";
+  financeSettingTransition,
+  initialFinanceSetting,
+  shownFinanceSetting,
+} from "./financeSettingState";
 
 /**
- * Where Finance starts: the sidebar's Finance can open on uncategorized
- * expenses rather than every transaction, its transactions grouped by payee
- * rather than as a list, and on a period: the current or previous calendar
- * year, or all time. They combine. Each is saved to the account, so it
- * follows the person to every device.
+ * How Finance starts and categorizes. The sidebar's Finance can open on
+ * uncategorized expenses rather than every transaction, its transactions
+ * grouped by payee rather than as a list, and on a period: the current or
+ * previous calendar year, or all time. They combine. Picking a payee's
+ * category can apply it at once, or ask to confirm it. Each is saved to the
+ * account, so it follows the person to every device.
  */
-export function FinanceStartSetting({
+export function FinanceSettings({
+  categorizesAtOnce,
   opensByPayee,
   opensPeriod,
   opensUncategorized,
   onSessionChanged,
 }: {
+  categorizesAtOnce: boolean;
   opensByPayee: boolean;
   opensPeriod: FinancePeriod;
   opensUncategorized: boolean;
@@ -31,7 +34,7 @@ export function FinanceStartSetting({
 }) {
   return (
     <Card
-      description="Choose what opens when you select Finance in the sidebar."
+      description="Choose what opens when you select Finance in the sidebar, and how you categorize."
       title="Finance"
     >
       <div className="stack">
@@ -54,6 +57,14 @@ export function FinanceStartSetting({
         <PeriodSetting
           onSessionChanged={onSessionChanged}
           saved={opensPeriod}
+        />
+        <SettingSwitch
+          label="Categorize a payee’s transactions without confirming"
+          onSessionChanged={onSessionChanged}
+          save={(value) =>
+            balebase().api.accountSettings.updateFinanceCategorize(value)
+          }
+          saved={categorizesAtOnce}
         />
       </div>
     </Card>
@@ -128,7 +139,7 @@ function PeriodSetting({
 
 /**
  * One account choice's save. It shows the saved choice, or the choice being
- * saved while it saves, through its own save machine (`financeStartState.ts`),
+ * saved while it saves, through its own save machine (`financeSettingState.ts`),
  * so the choices save independently.
  */
 function useSettingSave<Value>(
@@ -137,8 +148,8 @@ function useSettingSave<Value>(
   onSessionChanged: () => Promise<unknown>,
 ) {
   const [state, dispatch] = useReducer(
-    financeStartTransition<Value>,
-    initialFinanceStart,
+    financeSettingTransition<Value>,
+    initialFinanceSetting,
   );
   // A save outlived by this page (another account opened) must not reload
   // the session: that reload belongs to the account it started under.
@@ -170,6 +181,6 @@ function useSettingSave<Value>(
     change,
     failure: state.status === "failed" ? state.message : undefined,
     saving: state.status === "saving",
-    shown: shownFinanceStart(state, saved),
+    shown: shownFinanceSetting(state, saved),
   };
 }

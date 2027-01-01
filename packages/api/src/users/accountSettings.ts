@@ -94,6 +94,24 @@ accountSettings.patch("/finance-period", async (context) => {
   });
 });
 
+// Likewise: whether picking a payee's category in Finance applies it at once.
+accountSettings.patch("/finance-categorize", async (context) => {
+  const body = await readBody(
+    context,
+    accountSettingsRoutes.updateFinanceCategorize,
+    "Choose whether Finance categorizes without confirming.",
+  );
+  if (body instanceof Response) return body;
+  await context.env.DB.prepare(
+    `UPDATE "user" SET "financeCategorizesAtOnce" = ? WHERE "id" = ?`,
+  )
+    .bind(body.atOnce ? 1 : 0, context.get("authSession").user.id)
+    .run();
+  return respond(context, accountSettingsRoutes.updateFinanceCategorize, {
+    atOnce: body.atOnce,
+  });
+});
+
 // Triggers record these when Better Auth changes the person's two-factor
 // setting, authenticator, backup codes, password, name or picture (migrations
 // 0082 and 0085). Only the person reads them here; root admins read them in D1.

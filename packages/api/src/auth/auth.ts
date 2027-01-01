@@ -35,6 +35,13 @@ const userAdditionalFields = {
     required: false,
     type: "string",
   },
+  // Set on the account page; Finance's payee forms read it from the session.
+  financeCategorizesAtOnce: {
+    defaultValue: true,
+    input: false,
+    required: false,
+    type: "boolean",
+  },
   // Set on the account page; Finance's transactions read it from the session.
   financeOpensByPayee: {
     defaultValue: false,

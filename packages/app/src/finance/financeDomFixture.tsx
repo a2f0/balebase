@@ -196,6 +196,7 @@ export function createFinanceDomHarness({
     pathname = "/finance",
     opensByPayee = false,
     opensPeriod: FinancePeriod = "allTime",
+    categorizesAtOnce = true,
   ) {
     const page = (path: string) => {
       currentPath = path;
@@ -203,6 +204,7 @@ export function createFinanceDomHarness({
         <>
           <Finance
             {...addressOf(path)}
+            categorizesAtOnce={categorizesAtOnce}
             onNavigate={navigate}
             opensByPayee={opensByPayee}
             opensPeriod={opensPeriod}

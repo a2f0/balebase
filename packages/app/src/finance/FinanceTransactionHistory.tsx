@@ -58,6 +58,8 @@ type HistoryProps = Omit<
   accountName: string | undefined;
   /** Another Finance page's address, with the year and accounts kept. */
   carriedPath: (path: string) => string;
+  /** Whether picking a payee's category applies it, with no confirmation. */
+  categorizesAtOnce: boolean;
   /** What the address asks for: which transactions, and how they are listed. */
   listing: TransactionListing;
   /** The address of the same list with a change made to it. */
@@ -206,6 +208,7 @@ function useShownTransactions({
 /** Keeps payee actions mounted while their filtered rows change or disappear. */
 function TransactionResults({
   carriedPath,
+  categorizesAtOnce,
   listing,
   listingPath,
   loadError,
@@ -236,6 +239,7 @@ function TransactionResults({
       {payees && (
         <FinancePayeeList
           {...handlers}
+          categorizesAtOnce={categorizesAtOnce}
           matching={matching ?? []}
           payeePath={payeePath}
           payees={payees.slice(0, shown.visible)}

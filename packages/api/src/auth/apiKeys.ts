@@ -42,6 +42,7 @@ interface CredentialRow {
   defaultOrganizationId: string | null;
   email: string;
   emailVerified: number | boolean;
+  financeCategorizesAtOnce: number | boolean;
   financeOpensByPayee: number | boolean;
   financeOpensPeriod: string;
   financeOpensUncategorized: number | boolean;
@@ -164,7 +165,8 @@ export async function authenticateApiKey(
               user.image, user.createdAt, user.updatedAt, user.banned,
               user.banExpires, user.twoFactorEnabled,
               user.defaultOrganizationId, user.financeOpensUncategorized,
-              user.financeOpensByPayee, user.financeOpensPeriod
+              user.financeOpensByPayee, user.financeOpensPeriod,
+              user.financeCategorizesAtOnce
        FROM organization_api_keys AS api_key
        JOIN organization ON organization.id = api_key.organization_id
        JOIN user ON user.id = api_key.created_by
@@ -263,6 +265,7 @@ function apiKeySession(row: CredentialRow, now: Date): AuthSession {
       defaultOrganizationId: row.defaultOrganizationId,
       email: row.email,
       emailVerified: Boolean(row.emailVerified),
+      financeCategorizesAtOnce: Boolean(row.financeCategorizesAtOnce),
       financeOpensByPayee: Boolean(row.financeOpensByPayee),
       financeOpensPeriod: row.financeOpensPeriod,
       financeOpensUncategorized: Boolean(row.financeOpensUncategorized),
