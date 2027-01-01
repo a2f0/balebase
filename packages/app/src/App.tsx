@@ -311,7 +311,10 @@ function AuthenticatedWorkspace({
   );
   // Signing in there changes the session; navigating asks about the rest.
   const addAccount = async () => {
-    if (await canLeaveWorkspace()) navigate(addAccountPath(currentLocation()));
+    const from = currentLocation();
+    // Not once the person has moved on, as another click may have them.
+    if ((await canLeaveWorkspace()) && currentLocation() === from)
+      navigate(addAccountPath(from));
   };
   const route = workspaceRoute(pathname);
   const hasWorkspace = workspace.organizations.length > 0;
@@ -331,7 +334,7 @@ function AuthenticatedWorkspace({
       contentKey={contentKey}
       onAccountChange={guardWorkspaceChange(accounts.switchAccount)}
       onAccountSettings={() => navigate("/account")}
-      onAddAccount={() => void addAccount()}
+      onAddAccount={addAccount}
       onNavigate={navigate}
       onOrganizationCreate={guardWorkspaceChange(workspace.createOrganization)}
       onOrganizationChange={guardWorkspaceChange(workspace.switchOrganization)}

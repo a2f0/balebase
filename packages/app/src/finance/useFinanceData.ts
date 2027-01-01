@@ -172,7 +172,7 @@ function useCachedLoad(
       if (!current()) return;
       loaded.current = true;
       setData(next.data);
-      include(next.caughtUp, through);
+      include(next, keepTransactions, through);
       // A load for another page leaves no transactions to show.
       transactionsShown.current = keepTransactions;
       setSavedCopy(next.savedAt);
@@ -216,13 +216,30 @@ function useCachedLoad(
  */
 function useIncludedChanges(queue: CategoryQueue) {
   const [included, setIncluded] = useState<{
+    listing: FinanceData | undefined;
     queue: CategoryQueue;
     through: number;
   }>();
-  useEffect(() => included?.queue.caughtUp(included.through), [included]);
+  useEffect(() => {
+    if (!included) return;
+    const { listing, through } = included;
+    included.queue.caughtUp(
+      through,
+      listing && new Set(listing.transactions.map(({ id }) => id)),
+    );
+  }, [included]);
   return useCallback(
-    (caughtUp: boolean, through: number) => {
-      if (caughtUp) setIncluded({ queue, through });
+    (
+      { caughtUp, data }: Awaited<ReturnType<typeof loadFinance>>,
+      listsTransactions: boolean,
+      through: number,
+    ) => {
+      if (caughtUp)
+        setIncluded({
+          listing: listsTransactions ? data : undefined,
+          queue,
+          through,
+        });
     },
     [queue],
   );

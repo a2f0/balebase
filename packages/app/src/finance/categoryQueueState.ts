@@ -61,8 +61,11 @@ export type CategoryQueueEvent =
   | { type: "saved"; request: number }
   | { type: "failed"; request: number; error: string }
   | { type: "refused"; request: number }
-  /** Data read after request `through` was answered is on screen. */
-  | { type: "caughtUp"; through: number }
+  /**
+   * Data read after request `through` was answered is on screen, with every
+   * transaction there is in `ids`, unless the page shown reads none.
+   */
+  | { type: "caughtUp"; through: number; ids?: ReadonlySet<string> | undefined }
   | { type: "dismissed" }
   /** A transaction's own page saved its category, after any kept here. */
   | { type: "savedElsewhere"; id: string; to: string | null }
@@ -97,7 +100,17 @@ export function categoryQueueTransition(
       const saved = new Map(
         [...state.saved].filter(([, { request }]) => request > event.through),
       );
-      return saved.size === state.saved.size ? state : { ...state, saved };
+      // The server refuses a whole request over one deleted transaction, so
+      // retrying would fail for the rest too.
+      const gone = (state.failed?.choices ?? []).filter(
+        ({ id }) => event.ids && !event.ids.has(id),
+      );
+      if (saved.size === state.saved.size && !gone.length) return state;
+      const failed = withoutChoices(
+        state.failed,
+        new Set(gone.map(({ id }) => id)),
+      );
+      return { ...state, failed, saved };
     }
     case "dismissed":
       return state.failed ? { ...state, failed: undefined } : state;

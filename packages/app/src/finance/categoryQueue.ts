@@ -47,6 +47,7 @@ export class CategoryQueue {
   readonly #listeners = new Set<() => void>();
   #owner: QueueOwner | undefined;
   #release: (() => void) | undefined;
+  #reload: Promise<void> | undefined;
   #state = initialCategoryQueue;
 
   constructor(leaveWait = leaveWaitMs) {
@@ -88,9 +89,12 @@ export class CategoryQueue {
     this.#dispatch({ type: "dismissed" });
   }
 
-  /** Data read once request `through` was answered is on screen. */
-  caughtUp(through: number) {
-    this.#dispatch({ through, type: "caughtUp" });
+  /**
+   * Data read once request `through` was answered is on screen; `ids` are all
+   * its transactions, if it has them.
+   */
+  caughtUp(through: number, ids?: ReadonlySet<string>) {
+    this.#dispatch({ ids, through, type: "caughtUp" });
   }
 
   /** A transaction's category was saved without the queue, and is newer. */
@@ -133,7 +137,7 @@ export class CategoryQueue {
     if (state.status === "sending") {
       if (state.requests !== before.requests) void this.#send(state);
     } else if (event.type === "saved" || event.type === "failed") {
-      void this.#owner?.reload();
+      this.#reload = this.#owner?.reload();
     }
     return true;
   }
@@ -180,7 +184,9 @@ export class CategoryQueue {
 
   async #mayLeave() {
     await Promise.race([
-      this.finished(),
+      // The reload too: answered in the next organization, it would read as
+      // access to this one ending.
+      this.finished().then(() => this.#reload),
       new Promise((resolve) => setTimeout(resolve, this.#leaveWaitMs)),
     ]);
     if (!hasUnsavedChanges(this.#state)) return true;

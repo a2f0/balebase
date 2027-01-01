@@ -73,7 +73,7 @@ interface WorkspaceShellProps {
   contentKey: string | undefined;
   onAccountChange: (sessionToken: string) => Promise<void>;
   onAccountSettings: () => void;
-  onAddAccount: () => void;
+  onAddAccount: () => Promise<void>;
   onNavigate: (pathname: string) => void;
   onOrganizationChange: (organizationId: string) => Promise<void>;
   onOrganizationCreate: (name: string) => Promise<void>;

@@ -274,6 +274,18 @@ describe("categoryQueueTransition", () => {
         idle({ saved: new Map([["taxi", { request: 2, to: "x" }]]) }),
       ],
       [
+        "drops failures of transactions that are gone, to retry the rest",
+        idle({ failed: { choices: [coffee, lunch], error: "Not found." } }),
+        { type: "caughtUp", through: 1, ids: new Set(["lunch", "taxi"]) },
+        idle({ failed: { choices: [lunch], error: "Not found." } }),
+      ],
+      [
+        "keeps failures when the data shown lists no transactions",
+        idle({ failed: failedCoffee }),
+        { type: "caughtUp", through: 1 },
+        idle({ failed: failedCoffee }),
+      ],
+      [
         "dismisses failures",
         idle({ failed: failedCoffee }),
         { type: "dismissed" },

@@ -1251,8 +1251,9 @@ its data again once they have all saved. Leaving Finance does not interrupt
 them. While any are unsaved, closing the tab warns; signing out, adding or
 switching account, and switching, joining, or leaving an organization wait up to
 five seconds and then ask. A failed request puts back only its own rows, and a
-message names them with **Retry**. Report totals and creating a rule from the
-list wait for every change to save, and a transaction's page for its own.
+message on Finance's pages, kept until someone returns to them, names the rows
+with **Retry**. Report totals and creating a rule from the list wait for every
+change to save, and a transaction's page for its own.
 
 Each category has a slug derived from its name and unique within the
 organization; renaming a

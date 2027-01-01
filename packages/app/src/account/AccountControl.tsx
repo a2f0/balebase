@@ -12,7 +12,7 @@ interface AccountControlProps {
   accounts: AccountSession[];
   activeSessionToken: string;
   loadError: string | undefined;
-  onAddAccount: () => void;
+  onAddAccount: () => Promise<void>;
   onRefreshAccounts: () => Promise<void>;
   onSettings: () => void;
   onSignOut: () => Promise<void>;
@@ -81,7 +81,7 @@ export function AccountControl({
           activeSessionToken={activeSessionToken}
           busy={busy}
           error={error ?? loadError}
-          onAddAccount={onAddAccount}
+          onAddAccount={() => run(onAddAccount, "add-account")}
           onSettings={() => {
             setOpen(false);
             onSettings();
@@ -108,7 +108,7 @@ function AccountMenu({
   activeSessionToken: string;
   busy: string | undefined;
   error: string | undefined;
-  onAddAccount: () => void;
+  onAddAccount: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onSettings: () => void;
   onSwitchAccount: (token: string) => Promise<void>;
@@ -160,7 +160,7 @@ function AccountMenu({
       <button
         className="menuItem"
         disabled={Boolean(busy)}
-        onClick={onAddAccount}
+        onClick={() => void onAddAccount()}
         role="menuitem"
         type="button"
       >

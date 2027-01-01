@@ -40,6 +40,7 @@ interface Save {
 
 /** A server that keeps what it saves, answering each save when told to. */
 let stored: Map<string, string | null>;
+let deleted: Set<string>;
 let saves: Save[];
 let loads: number;
 let rules: number;
@@ -47,6 +48,7 @@ let feedHeld: Promise<void> | undefined;
 
 beforeEach(async () => {
   stored = new Map();
+  deleted = new Set();
   saves = [];
   loads = 0;
   rules = 0;
@@ -81,10 +83,12 @@ beforeEach(async () => {
     }
     if (url.pathname.endsWith("/issues"))
       return Response.json({ issues: [], nextCursor: null });
-    const transactions = rows.map((row) => ({
-      ...row,
-      expenseCategoryId: stored.get(row.id) ?? null,
-    }));
+    const transactions = rows
+      .filter(({ id }) => !deleted.has(id))
+      .map((row) => ({
+        ...row,
+        expenseCategoryId: stored.get(row.id) ?? null,
+      }));
     const opened = transactions.find(({ id }) =>
       url.pathname.endsWith(`/transactions/${id}`),
     );
@@ -245,9 +249,41 @@ describe("Categorizing in the background", () => {
     await categorySaved(scope, "Taxi");
     await act(async () => Bun.sleep(5));
     expect(done).toEqual([]);
+    const held = Promise.withResolvers<void>();
+    feedHeld = held.promise;
     await save(0).answer();
-    await Promise.all([changed, coffee]);
-    expect(done.sort()).toEqual(["Coffee", "organization"]);
+    await coffee;
+    // The reload that follows still belongs to this organization.
+    expect(done).toEqual(["Coffee"]);
+    await act(async () => held.resolve());
+    await changed;
+    expect(done).toEqual(["Coffee", "organization"]);
+  });
+
+  it("names failed rows, and retries those still there", async () => {
+    await mountFinance();
+    await pick("Coffee", "meals");
+    await pick("Lunch", "travel");
+    await pick("Supplies", "travel");
+    await pick("Taxi", "travel");
+    await save(0).answer(500);
+    await save(1).answer(500);
+    expect(finance.container.textContent).toContain(
+      "Category not saved for Coffee, Lunch, and 2 more.",
+    );
+    // Deleted with its bank's data; the next read no longer has it.
+    deleted.add("Coffee");
+    await pick("Taxi", "meals");
+    await save(2).answer();
+    expect(finance.container.textContent).toContain(
+      "Category not saved for Lunch and Supplies.",
+    );
+    await click("Retry");
+    await save(3).answer();
+    expect(sent().slice(2)).toEqual([
+      ["meals", ["Taxi"]],
+      ["travel", ["Lunch", "Supplies"]],
+    ]);
   });
 
   for (const answer of ["Keep editing", "Discard changes"]) {
