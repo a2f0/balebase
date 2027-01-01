@@ -1,5 +1,6 @@
 import type {
   FinanceAccount,
+  FinanceConnection,
   FinanceData,
   FinanceTransaction,
 } from "@balebase/validators/finance";
@@ -101,4 +102,18 @@ export const financeData: FinanceData = {
     }),
     financeDomTransaction("Supplies", { accountId: "savings" }),
   ],
+};
+
+/** A bank whose login needs repair. */
+export const brokenConnection: FinanceConnection = {
+  accountCount: 4,
+  createdAt: "2026-10-17T17:26:46.998Z",
+  dailySync: true,
+  errorCode: "ITEM_LOGIN_REQUIRED",
+  id: "axos",
+  institutionId: "ins_138430",
+  institutionName: "Axos Bank - Personal",
+  lastSyncedAt: "2026-10-27T00:01:01.686Z",
+  status: "error",
+  syncStatus: "failed",
 };

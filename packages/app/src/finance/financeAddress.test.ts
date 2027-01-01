@@ -213,6 +213,10 @@ describe("report periods", () => {
     expect(
       reportPeriodAt("?from=2026-02-03&period=custom&to=soon", today),
     ).toEqual({ preset: "custom", range: { from: "2026-02-03", to: null } });
+    expect(
+      reportPeriodAt("?from=2026-02-31&period=custom&to=2026-13-01", today)
+        .range,
+    ).toEqual({ from: null, to: null });
   });
 
   it("writes dates only for a custom period", () => {

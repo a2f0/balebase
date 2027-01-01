@@ -396,6 +396,7 @@ function FinanceOverview({
     <>
       <FinanceSavedCopyBanner onReload={props.onReload} savedCopy={savedCopy} />
       <FinanceConnectionAlert
+        carriedPath={props.carriedPath}
         connections={data?.connections}
         onNavigate={props.onNavigate}
       />

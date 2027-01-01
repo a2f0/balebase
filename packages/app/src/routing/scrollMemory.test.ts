@@ -29,10 +29,9 @@ function fakeWindow(height: number, stored = new Map<string, string>()) {
       listenersOf(type).add(listener),
     clearTimeout: (timer: () => void) => timers.delete(timer),
     document: {
-      body: {},
+      body: { style: { removeProperty() {}, setProperty() {} } },
       documentElement: {
         clientHeight: 0,
-        style: { removeProperty() {}, setProperty() {} },
         get scrollHeight() {
           return page.height;
         },

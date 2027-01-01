@@ -6,6 +6,7 @@ import { IntersectionObserverFixture } from "../testing/intersectionObserver";
 import { transactionIssuePath } from "../workspace/workspacePaths";
 import { createFinanceDomHarness, isFeed } from "./financeDomFixture";
 import {
+  brokenConnection,
   financeData as data,
   datedTransactions as dated,
   financeDomTransaction as transaction,
@@ -937,6 +938,18 @@ describe("Finance filters", () => {
     expect(finance.currentPath).toBe(`/finance/rules?payee=Shell&year=${year}`);
     await follow("Overview");
     expect(finance.currentPath).toBe(`/finance?year=${year}`);
+  });
+
+  it("keeps the year on the way to connections that need review", async () => {
+    respond(() =>
+      Response.json({
+        ...data,
+        connections: [brokenConnection],
+      }),
+    );
+    await mountFinance("/finance?year=2025");
+    await click("Review connections");
+    expect(finance.currentPath).toBe("/finance/connections?year=2025");
   });
 
   it("offers Create rule only once there is a category to give", async () => {

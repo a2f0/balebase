@@ -32,8 +32,9 @@ export function createScrollMemory(browser: Window) {
   function follow(top: number) {
     const { ResizeObserver } = browser as Window & typeof globalThis;
     if (typeof ResizeObserver === "undefined") return;
-    const { style } = browser.document.documentElement;
     // The browser otherwise scrolls by what loads above, as a person might.
+    // Chrome can ignore this on the root element, but not on the body.
+    const { style } = browser.document.body;
     style.setProperty("overflow-anchor", "none");
     let reached = browser.scrollY;
     const observer = new ResizeObserver(() => {
