@@ -26,7 +26,7 @@
     },
     "packages/api": {
       "name": "@balebase/api",
-      "version": "0.1.143",
+      "version": "0.1.144",
       "dependencies": {
         "@balebase/diagnostics": "workspace:*",
         "@balebase/ui": "workspace:*",
@@ -59,7 +59,7 @@
     },
     "packages/app": {
       "name": "@balebase/app",
-      "version": "0.1.206",
+      "version": "0.1.207",
       "dependencies": {
         "@balebase/client-sdk": "workspace:*",
         "@balebase/ui": "workspace:*",
