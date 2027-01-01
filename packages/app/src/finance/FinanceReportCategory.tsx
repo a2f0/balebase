@@ -9,6 +9,7 @@ import { FinanceTransactionHistory } from "./FinanceTransactionHistory";
 import {
   carriedReport,
   type FinanceAddress,
+  totalsCategoryOf,
   withFilters,
 } from "./financeAddress";
 import type { OverviewHandlers } from "./financeOverviewHandlers";
@@ -57,7 +58,9 @@ export function ReportCategoryBack({
     <div>
       <BackLink
         href={carriedReport(financeReportsPath, address.search)}
-        isList={(pathname) => pathname === financeReportsPath}
+        isList={(pathname, search) =>
+          totalsCategoryOf(address, { pathname, search })
+        }
         onNavigate={onNavigate}
       >
         All categories

@@ -3,6 +3,7 @@ import {
   expenseCategoryFiltersFor,
   financeOverviewPath,
   financePath,
+  financeReportsPath,
   isFinanceOverview,
   listsTransactions,
   reportCategoryFiltersFor,
@@ -180,7 +181,29 @@ export function listsPayeeOf(address: FinanceAddress, from: FinanceAddress) {
   if (payeeAt(from) !== null) return false;
   return isFinanceOverview(address.pathname)
     ? isFinanceOverview(from.pathname)
-    : from.pathname === address.pathname;
+    : reportsFor(address.pathname, address, from);
+}
+
+/** Whether `from` shows the totals that `address` lists one category of. */
+export function totalsCategoryOf(
+  address: FinanceAddress,
+  from: FinanceAddress,
+) {
+  return reportsFor(financeReportsPath, address, from);
+}
+
+/**
+ * Whether `from` is the report at `path`, for the dates `address` has. A
+ * report left for other dates is not what its way up leads to: those carry.
+ */
+function reportsFor(
+  path: string,
+  address: FinanceAddress,
+  from: FinanceAddress,
+) {
+  const dates = ({ search }: FinanceAddress) =>
+    addressOf("", kept(search, period));
+  return from.pathname === path && dates(from) === dates(address);
 }
 
 export type ReportPeriod = { preset: ReportPreset; range: ReportRange };

@@ -8,7 +8,7 @@ import {
 import { stylesheets } from "./stylesheets";
 
 /** Finance in a browser tab, with what the tests do and ask of it. */
-async function openFinance(browser: Browser) {
+async function openFinance(browser: Browser, path = "/finance") {
   const built = await Bun.build({
     entrypoints: [
       fileURLToPath(new URL("./financeBackFixture.tsx", import.meta.url)),
@@ -33,7 +33,7 @@ async function openFinance(browser: Browser) {
       body: `<!doctype html><html><head><style>${css}</style></head><body><div id="root"></div></body></html>`,
     });
   });
-  await page.goto("https://finance.test/finance", {
+  await page.goto(`https://finance.test${path}`, {
     waitUntil: "domcontentloaded",
   });
   await page.evaluate(async (code) => {
@@ -157,4 +157,63 @@ it("returns from a payee's transaction to the payee, then to the payees", async 
   await finance.clickOnScreen(`a[href="${list}"]`);
   expect(await finance.at(list, payees, 500)).toBe(left);
   expect(await finance.page.evaluate(() => history.length)).toBe(entries);
+}, 30_000);
+
+it("returns from a report's category for the dates chosen there", async () => {
+  const reports = "/finance/reports";
+  const finance = await openFinance(browser as Browser, reports);
+  const { page } = finance;
+  /** Clicks the first of `kind` a person sees, once one shows. */
+  const click = (label: string, kind = "a, button") =>
+    page.waitForFunction(
+      (label, kind) => {
+        const control = [...document.querySelectorAll<HTMLElement>(kind)].find(
+          (control) =>
+            control.checkVisibility() &&
+            control.textContent?.trim().startsWith(label),
+        );
+        control?.click();
+        return Boolean(control);
+      },
+      { timeout: 5_000 },
+      label,
+      kind,
+    );
+  const reached = (address: string) =>
+    page.waitForFunction(
+      (address) => location.pathname + location.search === address,
+      { timeout: 5_000 },
+      address,
+    );
+  const entries = () => page.evaluate(() => history.length);
+  const category = `${reports}/category/uncategorized`;
+
+  // Left as it was, the way up is the step back.
+  await click("Uncategorized");
+  await reached(category);
+  const opened = await entries();
+  await click("All categories");
+  await reached(reports);
+  expect(await entries()).toBe(opened);
+
+  // Other dates carry back, rather than the totals' own returning.
+  await click("Uncategorized");
+  await reached(category);
+  await click("Last month");
+  await reached(`${category}?period=last-month`);
+  await click("All categories");
+  await reached(`${reports}?period=last-month`);
+
+  // As they do from one of the category's payees.
+  await page.evaluate(() => history.back());
+  await reached(`${category}?period=last-month`);
+  await click("All time");
+  await click("By payee");
+  await reached(`${category}?period=all-time&view=payees`);
+  await click("Transaction", `${payees} a.rowTarget`);
+  await page.waitForFunction(() => location.search.includes("payee="));
+  await click("This year");
+  await page.waitForFunction(() => location.search.includes("this-year"));
+  await click("Uncategorized");
+  await reached(`${category}?period=this-year&view=payees`);
 }, 30_000);

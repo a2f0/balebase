@@ -12,6 +12,7 @@ import {
   listsPayeeOf,
   ofListedAccounts,
   reportPeriodAt,
+  totalsCategoryOf,
   unfiltered,
 } from "./financeAddress";
 
@@ -196,6 +197,19 @@ it("knows the list a payee's page is part of", () => {
   const reported = at(`${report}?payee=Shell`);
   expect(listsPayeeOf(reported, at(report))).toBe(true);
   expect(listsPayeeOf(reported, at("/finance/reports"))).toBe(false);
+  // Chosen for the payee, other dates carry back to the category.
+  const earlier = at(`${report}?payee=Shell&period=last-month`);
+  expect(listsPayeeOf(earlier, at(report))).toBe(false);
+  expect(listsPayeeOf(earlier, at(`${report}?period=last-month`))).toBe(true);
+});
+
+it("knows the totals a category is one of, for the same dates", () => {
+  const totals = at("/finance/reports?period=last-month&year=2026");
+  expect(totalsCategoryOf(at(`${report}?period=last-month`), totals)).toBe(
+    true,
+  );
+  expect(totalsCategoryOf(at(report), totals)).toBe(false);
+  expect(totalsCategoryOf(at(report), at("/finance"))).toBe(false);
 });
 
 describe("report periods", () => {
