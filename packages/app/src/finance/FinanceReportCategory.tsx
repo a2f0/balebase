@@ -6,7 +6,11 @@ import {
 import type { ReportRange } from "./expenseReport";
 import { FinanceSavedCopyBanner } from "./FinanceSavedCopyBanner";
 import { FinanceTransactionHistory } from "./FinanceTransactionHistory";
-import { carriedReport, type FinanceAddress } from "./financeAddress";
+import {
+  carriedReport,
+  type FinanceAddress,
+  withFilters,
+} from "./financeAddress";
 import type { OverviewHandlers } from "./financeOverviewHandlers";
 import { reportTransactions } from "./financeTransactions";
 import { PayeeBack } from "./PayeeBack";
@@ -80,7 +84,8 @@ export function FinanceReportCategory({
 }) {
   const categories = data?.categories ?? [];
   // The report's dates apply here, not the year and accounts of the overview.
-  const filters = { ...props.listing.filters, accountIds: [], year: null };
+  const listing = withFilters(props.listing, { accountIds: [], year: null });
+  const { filters } = listing;
   // A load that failed before any transactions arrived matched nothing yet.
   const unread = loading || (props.loadError && !data?.transactions.length);
   const matching =
@@ -95,7 +100,7 @@ export function FinanceReportCategory({
         accountName={undefined}
         busy={props.busy}
         categories={categories}
-        listing={{ ...props.listing, filters } as typeof props.listing}
+        listing={listing}
         matching={matching}
         refreshing={refreshing}
         report

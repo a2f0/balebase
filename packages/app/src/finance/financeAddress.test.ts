@@ -10,6 +10,7 @@ import {
   type ListingDefaults,
   listingAt,
   listsPayeeOf,
+  ofListedAccounts,
   reportPeriodAt,
   unfiltered,
 } from "./financeAddress";
@@ -89,6 +90,18 @@ describe("listingAt", () => {
       listingAt(at("/finance?sort=up&view=map&year=20x6"), plain),
     ).toMatchObject({ filters: { year: null }, sort: "newest", view: "list" });
   });
+});
+
+it("narrows nothing by an account Finance does not have", () => {
+  const listing = listingAt(at("/finance?account=a&account=gone"), plain);
+  const named = (accounts: { id: string }[] | undefined) =>
+    ofListedAccounts(listing, accounts).filters.accountIds;
+  expect(named([{ id: "a" }, { id: "b" }])).toEqual(["a"]);
+  // Another organization's, which may have none at all.
+  expect(named([{ id: "c" }])).toEqual([]);
+  expect(named([])).toEqual([]);
+  // Nothing has loaded to tell by yet.
+  expect(named(undefined)).toEqual(["a", "gone"]);
 });
 
 describe("changedListing", () => {

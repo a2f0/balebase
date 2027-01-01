@@ -104,6 +104,29 @@ export function listingAt(
     : { ...listing, sort: oneOf(listSorts, query.get("sort")), view: "list" };
 }
 
+export function withFilters<Listing extends TransactionListing>(
+  listing: Listing,
+  filters: Partial<FinanceFilters>,
+): Listing {
+  return { ...listing, filters: { ...listing.filters, ...filters } };
+}
+
+/**
+ * The listing without accounts Finance does not have: an address may name a
+ * disconnected one, or another organization's after switching.
+ */
+export function ofListedAccounts(
+  listing: TransactionListing,
+  accounts: { id: string }[] | undefined,
+) {
+  if (!accounts) return listing;
+  return withFilters(listing, {
+    accountIds: listing.filters.accountIds.filter((listed) =>
+      accounts.some(({ id }) => id === listed),
+    ),
+  });
+}
+
 /** The address of the same list with `change` made to it. */
 export function changedListing(
   { pathname, search }: FinanceAddress,

@@ -50,6 +50,7 @@ import {
   type ListingChange,
   type ListingDefaults,
   listingAt,
+  ofListedAccounts,
   unfiltered,
 } from "./financeAddress";
 import {
@@ -372,7 +373,8 @@ function FinanceOverview({
   ...props
 }: OverviewHandlers &
   FinanceState & { address: FinanceAddress; onReload: () => Promise<void> }) {
-  const { filters } = props.listing;
+  const listing = ofListedAccounts(props.listing, data?.accounts);
+  const { filters } = listing;
   const selectedAccounts =
     data?.accounts.filter((account) =>
       filters.accountIds.includes(account.id),
@@ -414,6 +416,7 @@ function FinanceOverview({
         {...props}
         accountName={accountName}
         busy={props.busy}
+        listing={listing}
         refreshing={refreshing}
         categories={data?.categories ?? []}
         matching={matching}

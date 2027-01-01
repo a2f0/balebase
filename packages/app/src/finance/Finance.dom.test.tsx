@@ -37,6 +37,21 @@ const {
 } = finance;
 
 describe("Finance filters", () => {
+  it("lists every transaction when the address names another organization's account", async () => {
+    respond(() =>
+      Response.json({
+        ...data,
+        transactions: [transaction("Fuel", { accountId: "checking" })],
+      }),
+    );
+    await mountFinance("/finance?account=elsewhere");
+    expect(selectedAccounts()).toEqual([]);
+    expect(rowNames()).toEqual(["Fuel"]);
+    // The next choice leaves it out of the address too.
+    await click("Checking");
+    expect(finance.currentPath).toBe("/finance?account=checking");
+  });
+
   it("filters saved transactions on the device without asking the server again", async () => {
     let requests = 0;
     respond(() => {
