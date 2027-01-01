@@ -60,6 +60,8 @@ export function FormHome({
       const { template } =
         await balebase().api.forms.createTemplate("Untitled template");
       onNavigate(formTemplatePath(template.id));
+      // The list still shows if the person left it and came back meanwhile.
+      await templates.reload();
     });
   }
 

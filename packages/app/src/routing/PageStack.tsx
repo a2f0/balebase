@@ -65,6 +65,14 @@ export function PageStack({
     [discardWhen],
   );
   const current = useRef<number>(undefined);
+  // Every page is left once the stack goes, as on changing organization.
+  // Before the next effect, which marks the page shown when they run again.
+  useLayoutEffect(
+    () => () => {
+      current.current = undefined;
+    },
+    [],
+  );
   useLayoutEffect(() => {
     current.current = stack.pages.find(
       ({ status }) => status === "shown",

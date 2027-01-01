@@ -293,6 +293,8 @@ describe("Global templates", () => {
       `GET ${admin}`,
       `GET ${admin}?view=discarded`,
       `POST ${admin}`,
+      // For a person back on the list by then, whom it takes nowhere.
+      `GET ${admin}`,
     ]);
     expect(paths).toEqual(["/root/global-templates/new%2Ftemplate"]);
   });

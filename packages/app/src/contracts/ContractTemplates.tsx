@@ -105,7 +105,10 @@ function TemplateList({
     await uploader.run(async () => {
       const template = await balebase().api.contractTemplates.upload(file);
       if (!template) throw new Error("Contract template not found.");
-      if (mounted.current) onNavigate(contractTemplatePath(template.id));
+      if (!mounted.current) return;
+      onNavigate(contractTemplatePath(template.id));
+      // The list still shows if the person left it and came back meanwhile.
+      await list.reload();
     });
     uploading.current = false;
   }

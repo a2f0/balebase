@@ -75,6 +75,8 @@ function useContractList(onNavigate: (pathname: string) => void) {
       const created = await balebase().api.contracts.upload(file);
       if (!created) throw new Error("Contract not found.");
       onNavigate(contractPath(created.id));
+      // The list still shows if the person left it and came back meanwhile.
+      await list.reload();
     });
   return {
     contracts: list.data,

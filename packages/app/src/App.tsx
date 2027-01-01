@@ -37,7 +37,7 @@ import {
 } from "./organizations/organizationState";
 import { PaidFeaturesContext } from "./organizations/PaidFeatures";
 import { useOrganizationAccess } from "./organizations/useOrganizationAccess";
-import { PageRouteProvider } from "./routing/PageRoute";
+import { PageRouteProvider, usePageRoute } from "./routing/PageRoute";
 import { PageStack } from "./routing/PageStack";
 import type { Navigate } from "./routing/route";
 import { useWorkspaceNavigation } from "./routing/workspaceHistory";
@@ -379,6 +379,7 @@ function WorkspacePages({
     user.id,
     workspace.activeOrganizationId,
   );
+  const { navigate: navigateWorkspace } = usePageRoute();
   return (
     <PageStack
       access={access.granted}
@@ -398,6 +399,12 @@ function WorkspacePages({
             />
           ),
           navigate,
+          onOrganizationDeleted: async () => {
+            await workspace.refresh();
+            // By now another organization may show in place of the page that
+            // asked, which can no longer navigate.
+            navigateWorkspace("/");
+          },
           onSecurityChanged: async () => {
             await onSessionChanged();
             await access.refresh();

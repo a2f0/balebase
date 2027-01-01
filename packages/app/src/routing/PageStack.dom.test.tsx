@@ -214,6 +214,25 @@ describe("useReturn", () => {
     expect(opened).toEqual(["/list/b"]);
   });
 
+  it("goes nowhere once the workspace itself has gone", async () => {
+    const visit = visits("/list/a");
+    const opened: string[] = [];
+    const view = await mount(
+      workspace(visit.opened, {
+        navigate: (path) => void opened.push(path),
+        stepBack: () => {
+          opened.push("back");
+          return true;
+        },
+      }),
+    );
+    const open = openRecord;
+    await view.render(<p>Another organization</p>);
+    open("/list/b");
+    finishDeletion();
+    expect(opened).toEqual([]);
+  });
+
   it("goes nowhere once the person has left the record", async () => {
     const visit = visits("/list");
     const opened: string[] = [];

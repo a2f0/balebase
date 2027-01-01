@@ -58,6 +58,7 @@ interface RouteContext {
   addAccount: () => void;
   library: ReactNode;
   navigate: Navigate;
+  onOrganizationDeleted: () => Promise<void>;
   onSecurityChanged: () => Promise<unknown>;
   pathname: string;
   user: {
@@ -316,13 +317,20 @@ const routes: WorkspaceRoute[] = [
     // The settings tabs share a header, which keeps the focused tab.
     pageAt: (pathname) =>
       isOrganizationRecord(pathname) ? pathname : "/organization",
-    render: ({ access, navigate, pathname, workspace }) => (
+    render: ({
+      access,
+      navigate,
+      onOrganizationDeleted,
+      pathname,
+      workspace,
+    }) => (
       <OrganizationSettings
         activeOrganizationId={workspace.activeOrganizationId}
         accessError={access.loadError}
         memberRole={access.memberRole}
         onAccessChanged={access.refresh}
         onNavigate={navigate}
+        onDeleted={onOrganizationDeleted}
         onWorkspaceChanged={workspace.refresh}
         organizations={workspace.organizations}
         ownerCount={access.ownerCount}

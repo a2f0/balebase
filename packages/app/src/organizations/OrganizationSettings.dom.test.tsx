@@ -48,6 +48,9 @@ describe("leaving the session's organization", () => {
   ])("waits for background saves: %s", async (label, request) => {
     const writes: string[] = [];
     let changed = 0;
+    const change = async () => {
+      changed++;
+    };
     respond((url, init) => {
       if (init?.method && init.method !== "GET")
         writes.push(`${init.method} ${url.pathname}`);
@@ -61,10 +64,9 @@ describe("leaving the session's organization", () => {
           activeOrganizationId={organization.id}
           memberRole="owner"
           onAccessChanged={async () => undefined}
+          onDeleted={change}
           onNavigate={() => undefined}
-          onWorkspaceChanged={async () => {
-            changed++;
-          }}
+          onWorkspaceChanged={change}
           organizations={[organization, { id: "other", name: "Other" }]}
           ownerCount={2}
           pathname="/organization"

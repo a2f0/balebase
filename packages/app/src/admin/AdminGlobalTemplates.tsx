@@ -92,6 +92,8 @@ function GlobalFormList({
       const { template } =
         await balebase().api.adminFormTemplates.create("Untitled template");
       onNavigate(globalTemplatesPath(template.id));
+      // The list still shows if the person left it and came back meanwhile.
+      await loaded.reload();
     });
   }
 
