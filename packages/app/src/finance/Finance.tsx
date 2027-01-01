@@ -208,9 +208,8 @@ function financeActions(
     createRule: createRuleAction(async (create) =>
       save(async () => {
         // A rule fills uncategorized transactions: as people left them.
-        await queue.finished();
-        if (queue.getState().failed)
-          throw new Error("Retry or dismiss the unsaved categories first.");
+        if (!(await queue.finished()))
+          throw new Error("Rule not created: some categories were not saved.");
         return create();
       }),
     ),

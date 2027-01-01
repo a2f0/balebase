@@ -13,11 +13,12 @@ import { financeLimits } from "@balebase/validators/rules";
  * | any       | `caughtUp`  | unchanged, without saves the shown data has    |
  * | any       | `dismissed` | unchanged, without `failed`                    |
  * | any       | `savedElsewhere` | unchanged, keeping only that save of the transaction |
+ * | any       | `discarded` | `idle`, keeping only what saved                |
  * | any       | `cleared`   | `idle` with nothing kept                       |
  *
  * One request is out at a time, so a transaction's changes land in the order
  * they were chosen. Each request carries its own number, so an answer that
- * arrives after the queue was cleared changes nothing.
+ * arrives after its changes were given up changes nothing.
  */
 export type CategoryQueueState =
   | (Kept & { status: "idle" })
@@ -69,6 +70,7 @@ export type CategoryQueueEvent =
   | { type: "dismissed" }
   /** A transaction's own page saved its category, after any kept here. */
   | { type: "savedElsewhere"; id: string; to: string | null }
+  | { type: "discarded" }
   | { type: "cleared" };
 
 export const initialCategoryQueue: CategoryQueueState = {
@@ -124,6 +126,8 @@ export function categoryQueueTransition(
         saved: new Map(state.saved).set(event.id, { request, to: event.to }),
       };
     }
+    case "discarded":
+      return { ...cleared(state), saved: state.saved };
     case "cleared":
       return cleared(state);
     default:

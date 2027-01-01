@@ -260,6 +260,39 @@ describe("Categorizing in the background", () => {
     expect(done).toEqual(["Coffee", "organization"]);
   });
 
+  it("holds an organization change begun during the reload after a save", async () => {
+    await mount(scoped);
+    await pick("Coffee", "meals");
+    const held = Promise.withResolvers<void>();
+    feedHeld = held.promise;
+    await save(0).answer();
+    let left = false;
+    const changing = guardWorkspaceChange(async () => {
+      left = true;
+    })();
+    await act(async () => Bun.sleep(5));
+    expect(left).toBe(false);
+    // Everything saved, so closing the tab loses nothing.
+    expect(warnsOnClose()).toBe(false);
+    await act(async () => held.resolve());
+    await changing;
+    expect(left).toBe(true);
+  });
+
+  it("tells whether what it was sending saved", async () => {
+    const queue = new CategoryQueue();
+    queue.choose(rows.slice(0, 1), "meals");
+    const first = queue.finished();
+    await save(0).answer();
+    expect(await first).toBe(true);
+    queue.choose(rows.slice(1, 2), "meals");
+    const second = queue.finished();
+    queue.clear();
+    expect(await second).toBe(false);
+    // Nothing was waiting to be told of the changes given up before.
+    expect(await queue.finished()).toBe(true);
+  });
+
   it("names failed rows, and retries those still there", async () => {
     await mountFinance();
     await pick("Coffee", "meals");
@@ -410,7 +443,7 @@ describe("Categorizing in the background", () => {
       expect(rules).toBe(status === 200 ? 1 : 0);
       expect(
         finance.container.textContent?.includes(
-          "Retry or dismiss the unsaved categories first.",
+          "Rule not created: some categories were not saved.",
         ),
       ).toBe(status !== 200);
     });

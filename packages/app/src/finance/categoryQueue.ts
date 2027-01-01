@@ -46,9 +46,12 @@ export class CategoryQueue {
   readonly #leaveWaitMs: number;
   readonly #listeners = new Set<() => void>();
   #owner: QueueOwner | undefined;
-  #release: (() => void) | undefined;
   #reload: Promise<void> | undefined;
+  #removeGuard: (() => void) | undefined;
   #state = initialCategoryQueue;
+  #stopWarning: (() => void) | undefined;
+  /** How many times changes were given up before they saved. */
+  #timesDropped = 0;
 
   constructor(leaveWait = leaveWaitMs) {
     this.#leaveWaitMs = leaveWait;
@@ -106,18 +109,23 @@ export class CategoryQueue {
     this.#dispatch({ type: "cleared" });
   }
 
-  /** Resolves once nothing (or not transaction `id`) is being saved. */
+  /**
+   * Resolves once nothing (or not transaction `id`) is being saved: whether
+   * every change did save, none failing or given up.
+   */
   finished(id?: string) {
+    const dropped = this.#timesDropped;
     const done = () =>
       id === undefined
         ? this.#state.status === "idle"
         : !isSaving(this.#state, id);
-    return new Promise<void>((resolve) => {
-      if (done()) return resolve();
+    const saved = () => !this.#state.failed && this.#timesDropped === dropped;
+    return new Promise<boolean>((resolve) => {
+      if (done()) return resolve(saved());
       const stop = this.subscribe(() => {
         if (!done()) return;
         stop();
-        resolve();
+        resolve(saved());
       });
     });
   }
@@ -128,17 +136,14 @@ export class CategoryQueue {
     const state = categoryQueueTransition(before, event);
     if (state === before) return false;
     this.#state = state;
-    if (hasUnsavedChanges(state)) this.#release ??= this.#hold();
-    else {
-      this.#release?.();
-      this.#release = undefined;
-    }
+    if (givesUp(event)) this.#timesDropped++;
     for (const listener of [...this.#listeners]) listener();
     if (state.status === "sending") {
       if (state.requests !== before.requests) void this.#send(state);
     } else if (event.type === "saved" || event.type === "failed") {
-      this.#reload = this.#owner?.reload();
+      this.#startReload();
     }
+    this.#holdPage();
     return true;
   }
 
@@ -173,19 +178,39 @@ export class CategoryQueue {
     });
   }
 
-  #hold() {
-    const stopWarning = warnBeforeClosing();
-    const removeGuard = addWorkspaceGuard(() => this.#mayLeave());
-    return () => {
-      stopWarning();
-      removeGuard();
-    };
+  #startReload() {
+    const reload = this.#owner?.reload().finally(() => {
+      // A later one may have started since.
+      if (this.#reload === reload) {
+        this.#reload = undefined;
+        this.#holdPage();
+      }
+    });
+    this.#reload = reload;
+  }
+
+  /**
+   * Warns on closing the tab while changes are unsaved, and guards the
+   * session until the reload after them too: answered in the next
+   * organization, it would read as access to this one ending.
+   */
+  #holdPage() {
+    const unsaved = hasUnsavedChanges(this.#state);
+    if (unsaved) this.#stopWarning ??= warnBeforeClosing();
+    else {
+      this.#stopWarning?.();
+      this.#stopWarning = undefined;
+    }
+    if (unsaved || this.#reload)
+      this.#removeGuard ??= addWorkspaceGuard(() => this.#mayLeave());
+    else {
+      this.#removeGuard?.();
+      this.#removeGuard = undefined;
+    }
   }
 
   async #mayLeave() {
     await Promise.race([
-      // The reload too: answered in the next organization, it would read as
-      // access to this one ending.
       this.finished().then(() => this.#reload),
       new Promise((resolve) => setTimeout(resolve, this.#leaveWaitMs)),
     ]);
@@ -193,9 +218,14 @@ export class CategoryQueue {
     const leave = await confirmDiscardChanges(
       "Some category changes have not been saved.",
     );
-    if (leave) this.clear();
+    if (leave) this.#dispatch({ type: "discarded" });
     return leave;
   }
+}
+
+/** Whether an event ends the queue's work without saving what was left. */
+function givesUp({ type }: CategoryQueueEvent) {
+  return type === "cleared" || type === "discarded" || type === "refused";
 }
 
 /** One queue per person and organization, for as long as the app is open. */

@@ -292,6 +292,12 @@ describe("categoryQueueTransition", () => {
         idle(),
       ],
       [
+        "keeps what saved when the rest is discarded",
+        sending([taxi], { failed: failedCoffee, saved: savedCoffee }),
+        { type: "discarded" },
+        idle({ saved: savedCoffee }),
+      ],
+      [
         "clears everything but the request count",
         sending([taxi], { failed: failedCoffee, saved: savedCoffee }),
         { type: "cleared" },
