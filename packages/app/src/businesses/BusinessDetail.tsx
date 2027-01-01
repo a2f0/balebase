@@ -20,6 +20,7 @@ import {
 } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
+import { BackLink } from "../routing/BackLink";
 import { formatCalendarDate } from "../shared/labels";
 import { useFocusWhenFolded } from "../shared/useFocusWhenFolded";
 import { useLoad } from "../shared/useLoad";
@@ -73,23 +74,24 @@ export function BusinessDetailPage({
     <Page>
       <PageHeader
         actions={
-          <>
-            {detail?.canManage && !editing && (
-              <Button
-                icon="edit"
-                onClick={() => {
-                  sections.select("details");
-                  setEditing(true);
-                }}
-                ref={editButton}
-              >
-                Edit
-              </Button>
-            )}
-            <Button icon="arrowLeft" onClick={() => onNavigate(businessPath())}>
-              Businesses
+          detail?.canManage &&
+          !editing && (
+            <Button
+              icon="edit"
+              onClick={() => {
+                sections.select("details");
+                setEditing(true);
+              }}
+              ref={editButton}
+            >
+              Edit
             </Button>
-          </>
+          )
+        }
+        back={
+          <BackLink href={businessPath()} onNavigate={onNavigate}>
+            Businesses
+          </BackLink>
         }
         eyebrow="Business"
         tabs={business && sections.tabs}

@@ -225,7 +225,7 @@ describe("discarding a form, mounted", () => {
     expect(readOnly?.hasAttribute("disabled")).toBe(true);
     expect(pass && readOnly?.contains(pass)).toBe(true);
 
-    await click("Forms");
+    await click(container.querySelector(".runBack"));
     expect(navigated).toEqual(["/forms?view=deleted"]);
   });
 });

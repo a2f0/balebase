@@ -18,8 +18,13 @@ import { useCallback, useMemo, useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
 import { IssueList } from "../issues/IssueList";
+import { BackLink } from "../routing/BackLink";
 import { useAction } from "../shared/useAction";
-import { transactionIssuePath } from "../workspace/workspacePaths";
+import {
+  financePath,
+  isFinanceOverview,
+  transactionIssuePath,
+} from "../workspace/workspacePaths";
 import { FinanceTransactionRow } from "./FinanceTransactionRow";
 import { FinanceTransactionSourceData } from "./FinanceTransactionSourceData";
 import { useGuardedLoad } from "./useCacheScope";
@@ -65,10 +70,14 @@ export function FinanceTransactionPage({
           data?.transaction.name ??
           "Transaction"
         }
-        actions={
-          <Button onClick={() => onNavigate("/finance")}>
-            All transactions
-          </Button>
+        back={
+          <BackLink
+            href={financePath}
+            isList={isFinanceOverview}
+            onNavigate={onNavigate}
+          >
+            Transactions
+          </BackLink>
         }
       />
       <PageBody>

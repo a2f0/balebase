@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { act, StrictMode, useCallback } from "react";
+import { ApiError } from "@balebase/client-sdk";
+import { Activity, act, StrictMode, useCallback } from "react";
 import { installDom } from "../testing/dom";
 import { useAction } from "./useAction";
 import { useCursorPages } from "./useCursorPages";
@@ -108,6 +109,46 @@ describe("useLoad", () => {
     expect(hook.current().data).toBe("fresh");
   });
 
+  it("keeps what a page showed while it loads again on return, unless refused", async () => {
+    const responses = [
+      deferred<string>(),
+      deferred<string>(),
+      deferred<string>(),
+    ];
+    let calls = 0;
+    const load = () =>
+      (responses[calls++] as PromiseWithResolvers<string>).promise;
+    let shown: ReturnType<typeof useLoad<string>> | undefined;
+    const hook = () => useLoad(load, "Could not load.");
+    const onResult = (next: typeof shown) => {
+      shown = next;
+    };
+    const page = (mode: "hidden" | "visible") => (
+      <Activity mode={mode}>
+        <HookProbe hook={hook} onResult={onResult} props={{}} />
+      </Activity>
+    );
+    const view = await mount(page("visible"));
+    await act(async () => responses[0]?.resolve("first"));
+
+    await view.render(page("hidden"));
+    await view.render(page("visible"));
+    expect(shown).toMatchObject({ data: "first", loading: true });
+    await act(async () => responses[1]?.resolve("second"));
+    expect(shown).toMatchObject({ data: "second", loading: false });
+
+    await view.render(page("hidden"));
+    await view.render(page("visible"));
+    await act(async () =>
+      responses[2]?.reject(
+        new ApiError(new Response(null, { status: 403 }), {
+          error: "Access ended.",
+        }),
+      ),
+    );
+    expect(shown).toMatchObject({ data: undefined, error: "Access ended." });
+  });
+
   it("reloads with the newest loader when called from an older render", async () => {
     const requested: string[] = [];
     const loaders = new Map<string, () => Promise<string>>();
@@ -135,6 +176,25 @@ describe("useLoad", () => {
 });
 
 describe("useAction", () => {
+  it("forgets the outcome a page showed once it is hidden", async () => {
+    const hook = () => useAction("Could not save.");
+    let shown: ReturnType<typeof hook> | undefined;
+    const onResult = (next: typeof shown) => {
+      shown = next;
+    };
+    const page = (mode: "hidden" | "visible") => (
+      <Activity mode={mode}>
+        <HookProbe hook={hook} onResult={onResult} props={{}} />
+      </Activity>
+    );
+    const view = await mount(page("visible"));
+    await act(async () => void (await shown?.run(async () => {}, "Saved.")));
+    expect(shown?.notice).toBe("Saved.");
+    await view.render(page("hidden"));
+    await view.render(page("visible"));
+    expect(shown?.notice).toBeUndefined();
+  });
+
   it("reports busy, success notices, and mapped errors", async () => {
     const hook = await renderHook(() => useAction("Could not save."), {});
     const work = deferred<number>();
@@ -195,6 +255,37 @@ describe("useCursorPages", () => {
     await act(async () => hook.current().reload());
     expect(hook.current().items).toEqual(["a", "b"]);
     expect(requests).toEqual([undefined, "next", undefined]);
+  });
+
+  it("reads as many items again when its page is shown again", async () => {
+    const requests: (string | undefined)[] = [];
+    let first = ["a", "b"];
+    const fetchPage = async (cursor?: string) => {
+      requests.push(cursor);
+      return cursor
+        ? { items: ["c"], nextCursor: "later" }
+        : { items: first, nextCursor: "next" };
+    };
+    const hook = () => useCursorPages(fetchPage, "Could not load.");
+    let shown: ReturnType<typeof hook> | undefined;
+    const onResult = (next: typeof shown) => {
+      shown = next;
+    };
+    const page = (mode: "hidden" | "visible") => (
+      <Activity mode={mode}>
+        <HookProbe hook={hook} onResult={onResult} props={{}} />
+      </Activity>
+    );
+    const view = await mount(page("visible"));
+    await act(async () => void (await shown?.loadMore()));
+    expect(shown?.items).toEqual(["a", "b", "c"]);
+
+    requests.length = 0;
+    first = ["new", "b"];
+    await view.render(page("hidden"));
+    await view.render(page("visible"));
+    expect(requests).toEqual([undefined, "next"]);
+    expect(shown?.items).toEqual(["new", "b", "c"]);
   });
 
   it("drops a later page that arrives after the list changed", async () => {

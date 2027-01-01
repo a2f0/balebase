@@ -14,9 +14,7 @@ import { useLoad } from "../shared/useLoad";
  * loads that depend on it must not repeat (and discard unsaved input) when
  * nothing changed.
  */
-export function useCacheScope(
-  scope: CacheScope | undefined,
-): CacheScope | undefined {
+function useCacheScope(scope: CacheScope | undefined): CacheScope | undefined {
   const organizationId = scope?.organizationId;
   const userId = scope?.userId;
   return useMemo(

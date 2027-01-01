@@ -5,7 +5,9 @@ import { useLinkedOrganization } from "./linkedOrganization";
 const { mount, window: dom } = installDom({ url: "http://localhost:5173/" });
 
 function Linked(props: Parameters<typeof useLinkedOrganization>[0]) {
-  useLinkedOrganization(props);
+  useLinkedOrganization(props, (path) =>
+    dom.history.replaceState(null, "", path),
+  );
   return null;
 }
 

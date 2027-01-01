@@ -18,6 +18,8 @@ import type {
 import { useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { ErrorToast } from "../billing/ErrorToast";
+import { BackLink } from "../routing/BackLink";
+import { useReturn } from "../routing/PageRoute";
 import type { ErrorNotice } from "../shared/errors";
 import { formatDate } from "../shared/labels";
 import { globalTemplatesPath } from "../workspace/workspacePaths";
@@ -34,9 +36,10 @@ interface BuilderProps {
   onNavigate: (pathname: string) => void;
 }
 
-interface BackLink {
+/** The list the template belongs to. */
+interface TemplateList {
   label: string;
-  onBack: () => void;
+  path: string;
 }
 
 export function FormTemplateBuilder({
@@ -57,7 +60,7 @@ export function FormTemplateBuilder({
     setTemplate,
     setNotice,
   } = useTemplateBuilder({ id, manageGlobal, onNavigate });
-  const back = backLink(manageGlobal, onNavigate);
+  const list = manageGlobal ? globalTemplates : organizationForms;
   const [initialTab] = useState(() => openedTab(manageGlobal));
   const tabs = useSectionTabs(
     [
@@ -68,12 +71,20 @@ export function FormTemplateBuilder({
     ] as const,
     initialTab ? { initial: initialTab } : {},
   );
-  if (!template) return <BuilderLoading back={back} error={error?.message} />;
+  if (!template)
+    return (
+      <BuilderLoading
+        error={error?.message}
+        list={list}
+        onNavigate={onNavigate}
+      />
+    );
 
   return (
     <Page>
       <BuilderHeader
-        back={back}
+        list={list}
+        onNavigate={onNavigate}
         busy={busy}
         canPublish={canPublish}
         manageGlobal={manageGlobal}
@@ -119,18 +130,11 @@ function openedTab(manageGlobal: boolean) {
   return manageGlobal ? undefined : ("projects" as const);
 }
 
-/** A global template being managed returns to Global templates. */
-function backLink(
-  manageGlobal: boolean,
-  onNavigate: (pathname: string) => void,
-): BackLink {
-  return manageGlobal
-    ? {
-        label: "Global templates",
-        onBack: () => onNavigate(globalTemplatesPath()),
-      }
-    : { label: "Forms", onBack: () => onNavigate("/forms") };
-}
+const globalTemplates = {
+  label: "Global templates",
+  path: globalTemplatesPath(),
+};
+const organizationForms = { label: "Forms", path: "/forms" };
 
 function BuilderBody({
   busy,
@@ -243,7 +247,8 @@ function BuilderNotices({
 }
 
 function BuilderHeader({
-  back,
+  list,
+  onNavigate,
   busy,
   canPublish,
   currentStatus,
@@ -254,7 +259,8 @@ function BuilderHeader({
   template,
   versions,
 }: {
-  back: BackLink;
+  list: TemplateList;
+  onNavigate: (path: string) => void;
   busy: boolean;
   canPublish: boolean;
   currentStatus: string;
@@ -266,6 +272,7 @@ function BuilderHeader({
   versions: FormTemplateVersion[];
 }) {
   const customizing = template.scope === "global" && !manageGlobal;
+  const goBack = useReturn(onNavigate);
   return (
     <PageHeader
       actions={
@@ -273,7 +280,7 @@ function BuilderHeader({
           {manageGlobal ? (
             <GlobalFormControls
               busy={busy}
-              onDiscarded={back.onBack}
+              onDiscarded={() => goBack(list.path)}
               onSave={onSave}
               status={currentStatus}
               template={template}
@@ -319,7 +326,11 @@ function BuilderHeader({
           </Button>
         </div>
       }
-      back={<BackButton {...back} />}
+      back={
+        <BackLink className="formBack" href={list.path} onNavigate={onNavigate}>
+          {list.label}
+        </BackLink>
+      }
       eyebrow={
         <>
           {template.scope === "global"
@@ -336,35 +347,24 @@ function BuilderHeader({
   );
 }
 
-function BackButton({ label, onBack }: BackLink) {
-  return (
-    <Button
-      className="formBack"
-      icon="arrowLeft"
-      onClick={onBack}
-      size="sm"
-      variant="ghost"
-    >
-      {label}
-    </Button>
-  );
-}
-
 function BuilderLoading({
-  back,
   error,
+  list,
+  onNavigate,
 }: {
-  back: BackLink;
   error: string | undefined;
+  list: TemplateList;
+  onNavigate: (path: string) => void;
 }) {
+  const goBack = useReturn(onNavigate);
   const returnButton = (
     <Button
       icon="arrowLeft"
-      onClick={back.onBack}
+      onClick={() => goBack(list.path)}
       size={error ? "sm" : "md"}
       variant={error ? "secondary" : "ghost"}
     >
-      Return to {back.label.toLowerCase()}
+      Return to {list.label.toLowerCase()}
     </Button>
   );
   return (

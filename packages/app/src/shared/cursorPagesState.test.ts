@@ -72,13 +72,19 @@ describe("cursorPagesTransition", () => {
     [
       "keeps the list when a refresh fails",
       { status: "refreshing", request: 2, list },
-      { type: "failed", request: 2, error: "Offline" },
+      { type: "failed", request: 2, error: "Offline", gone: false },
       { status: "idle", list, error: "Offline" },
+    ],
+    [
+      "clears the list when the server now refuses it",
+      { status: "refreshing", request: 2, list },
+      { type: "failed", request: 2, error: "No access", gone: true },
+      { status: "idle", list: undefined, error: "No access" },
     ],
     [
       "keeps the list when a later page fails",
       { status: "loadingMore", request: 2, list },
-      { type: "failed", request: 2, error: "Offline" },
+      { type: "failed", request: 2, error: "Offline", gone: false },
       { status: "idle", list, error: "Offline" },
     ],
   ])("%s", (_, state, event, next) => {
@@ -134,12 +140,12 @@ describe("cursorPagesTransition", () => {
     [
       "a failure while idle",
       { status: "idle", list },
-      { type: "failed", request: 1, error: "Offline" },
+      { type: "failed", request: 1, error: "Offline", gone: false },
     ],
     [
       "a replaced request's failure",
       { status: "refreshing", request: 3, list },
-      { type: "failed", request: 2, error: "Offline" },
+      { type: "failed", request: 2, error: "Offline", gone: false },
     ],
   ])("ignores %s", (_, state, event) => {
     expect(cursorPagesTransition(state, event)).toBe(state);
@@ -178,7 +184,7 @@ describe("cursorPagesTransition", () => {
         request: 2,
         page: { items: ["stale"], nextCursor: null },
       },
-      { type: "failed", request: 2, error: "Offline" },
+      { type: "failed", request: 2, error: "Offline", gone: false },
     );
     expect(state).toEqual({ status: "refreshing", request: 3, list });
   });

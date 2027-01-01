@@ -28,6 +28,8 @@ import {
   TemplateViewSwitcher,
 } from "../forms/TemplateCollections";
 import { useDevice } from "../offline/offlineContext";
+import { BackLink } from "../routing/BackLink";
+import { useReturn } from "../routing/PageRoute";
 import { ListRow } from "../shared/ListRow";
 import { countLabel } from "../shared/labels";
 import { useAction } from "../shared/useAction";
@@ -70,11 +72,12 @@ function useProjectDetail(id: string, onNavigate: (pathname: string) => void) {
     return saved;
   }
 
+  const goBack = useReturn(onNavigate);
   async function remove(project: Project) {
     if (!(await confirmProjectDeletion(project))) return;
     await action.run(async () => {
       await balebase().api.projects.delete(id);
-      onNavigate(projectPath());
+      goBack(projectPath());
     });
   }
 
@@ -151,14 +154,9 @@ export function ProjectDetailPage({
           )
         }
         back={
-          <Button
-            icon="arrowLeft"
-            onClick={() => onNavigate(projectPath())}
-            size="sm"
-            variant="ghost"
-          >
+          <BackLink href={projectPath()} onNavigate={onNavigate}>
             Projects
-          </Button>
+          </BackLink>
         }
         description={project?.description || undefined}
         eyebrow="Project"

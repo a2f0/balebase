@@ -26,10 +26,15 @@ import {
 } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
+import { BackLink } from "../routing/BackLink";
+import { useReturn } from "../routing/PageRoute";
 import { AppLink } from "../shared/AppLink";
 import { countLabel, formatDateTime, formatLabel } from "../shared/labels";
 import { useAction } from "../shared/useAction";
-import { financeAccountPath } from "../workspace/workspacePaths";
+import {
+  financeAccountPath,
+  financeConnectionsPath,
+} from "../workspace/workspacePaths";
 import { connectionTone } from "./FinanceAccounts";
 import { FinanceInstitutionHealth } from "./FinanceInstitutionHealth";
 import { FinanceSourceFields, type SourceField } from "./FinanceSourceFields";
@@ -71,18 +76,18 @@ export function FinanceConnectionPage({
     <Page>
       <PageHeader
         actions={
-          <>
-            {data && (
-              <ConnectionActions
-                busy={busy}
-                connection={data.connection}
-                {...actions}
-              />
-            )}
-            <Button onClick={() => onNavigate("/finance/connections")}>
-              All connections
-            </Button>
-          </>
+          data && (
+            <ConnectionActions
+              busy={busy}
+              connection={data.connection}
+              {...actions}
+            />
+          )
+        }
+        back={
+          <BackLink href={financeConnectionsPath} onNavigate={onNavigate}>
+            Connections
+          </BackLink>
         }
         eyebrow="Finance connection"
         tabs={data && sections.tabs}
@@ -370,6 +375,7 @@ function useConnection(
     guard,
   );
   const action = useAction("Could not update the connection.");
+  const goBack = useReturn(onNavigate);
   async function run(work: () => Promise<string>) {
     await action.run(work, (notice) => notice);
     // A failed sync records the connection's error, so reload either way.
@@ -380,7 +386,7 @@ function useConnection(
       if (!data || !(await confirmDataDeletion(data.connection))) return;
       await action.run(async () => {
         await guard(balebase().api.finance.deleteConnectionData(id));
-        onNavigate("/finance/connections");
+        goBack(financeConnectionsPath);
       });
     },
     disconnect: async () => {

@@ -27,6 +27,8 @@ import {
 } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
+import { BackLink } from "../routing/BackLink";
+import { useReturn } from "../routing/PageRoute";
 import { AppLink } from "../shared/AppLink";
 import { formatDate } from "../shared/labels";
 import { useAction } from "../shared/useAction";
@@ -79,6 +81,10 @@ function TemplateList({
   const writer = useTemplateRequest<ContractTemplate>((template) =>
     onNavigate(contractTemplatePath(template.id)),
   );
+  // A template still being created when the person leaves opens nothing when
+  // they come back; the list then shows it.
+  const { reset } = writer;
+  useEffect(() => reset, [reset]);
   const error = writer.error ?? uploader.error ?? list.error;
   const busy = writer.busy || uploader.busy;
   function writeTemplate() {
@@ -96,12 +102,12 @@ function TemplateList({
   async function upload(file: File) {
     if (uploading.current) return;
     uploading.current = true;
-    const uploaded = await uploader.run(async () => {
+    await uploader.run(async () => {
       const template = await balebase().api.contractTemplates.upload(file);
       if (!template) throw new Error("Contract template not found.");
       if (mounted.current) onNavigate(contractTemplatePath(template.id));
     });
-    if (!uploaded) uploading.current = false;
+    uploading.current = false;
   }
   const choose = () => fileInput.current?.click();
   return (
@@ -124,14 +130,9 @@ function TemplateList({
           </>
         }
         back={
-          <Button
-            icon="arrowLeft"
-            onClick={() => onNavigate(contractPath())}
-            size="sm"
-            variant="ghost"
-          >
+          <BackLink href={contractPath()} onNavigate={onNavigate}>
             Contracts
-          </Button>
+          </BackLink>
         }
         description="Place fields once, then map signer roles to people each time you use a template."
         eyebrow="Contracts"
@@ -230,16 +231,9 @@ function TemplatePage({
       <PageHeader
         actions={template && <TemplateActions page={page} />}
         back={
-          <Button
-            icon="arrowLeft"
-            onClick={() => {
-              onNavigate(contractTemplatePath());
-            }}
-            size="sm"
-            variant="ghost"
-          >
+          <BackLink href={contractTemplatePath()} onNavigate={onNavigate}>
             Templates
-          </Button>
+          </BackLink>
         }
         description={template?.document.filename}
         tabs={template && sections.tabs}
@@ -416,12 +410,13 @@ function useTemplatePage(id: string, onNavigate: (pathname: string) => void) {
     setDirty(false);
     setNotice(`Version ${value.version} saved.`);
   }
+  const goBack = useReturn(onNavigate);
   async function remove() {
     if (!(await confirmTemplateDeletion())) return;
     versionLoad.reset();
     await deletion.run(async () => {
       await balebase().api.contractTemplates.delete(id);
-      if (mounted.current) onNavigate(contractTemplatePath());
+      if (mounted.current) goBack(contractTemplatePath());
     });
   }
   return {

@@ -7,7 +7,7 @@ import {
   PageBody,
   PageHeader,
 } from "@balebase/ui/react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect } from "react";
 import {
   accountReturnPath,
   addAccountPath,
@@ -21,7 +21,10 @@ import { useSessionRefetch } from "./auth/useSessionRefetch";
 import { BackgroundChecksAccessContext } from "./backgroundChecks/BackgroundChecksAccess";
 import { balebase } from "./balebase";
 import { SigningPage } from "./contracts/SigningPage";
-import { useRevokedFinanceCleanup } from "./finance/useRevokedFinanceCleanup";
+import {
+  useDiscardedFinance,
+  useRevokedFinanceCleanup,
+} from "./finance/useRevokedFinanceCleanup";
 import { Library } from "./library/Library";
 import { DeviceContext } from "./offline/offlineContext";
 import { useOfflineSlot } from "./offline/offlineSlot";
@@ -34,13 +37,16 @@ import {
 } from "./organizations/organizationState";
 import { PaidFeaturesContext } from "./organizations/PaidFeatures";
 import { useOrganizationAccess } from "./organizations/useOrganizationAccess";
+import { PageRouteProvider } from "./routing/PageRoute";
+import { PageStack } from "./routing/PageStack";
+import type { Navigate } from "./routing/route";
+import { useWorkspaceNavigation } from "./routing/workspaceHistory";
 import { authCallbackUrl } from "./shared/config";
 import { useSession } from "./shared/useSession";
 import { capabilityGate } from "./workspace/capabilityGate";
 import {
   guardWorkspaceChange,
   useDismissDialogsOnWorkspaceChange,
-  useWorkspaceNavigation,
 } from "./workspace/navigationGuard";
 import {
   type OrganizationSession,
@@ -53,17 +59,19 @@ import {
   organizationPathRequiresAccess,
   signingTokenForPath,
 } from "./workspace/workspacePaths";
-import { workspaceRoute } from "./workspace/workspaceRoutes";
+import { workspacePage, workspaceRoute } from "./workspace/workspaceRoutes";
 
 export function App() {
   const { data: session, error, isPending, refetch } = useSession();
   const sessionRefetch = useSessionRefetch(session, isPending, error, refetch);
-  const [pathname, setPathname] = useState(initialPathname);
+  const navigation = useWorkspaceNavigation(movedWorkspacePath);
+  const { navigate } = navigation;
+  const { pathname } = navigation.route;
   const isAddAccountPage = pathname === "/add-account";
   const isResetPage = pathname === "/reset-password";
   const verification = verificationFeedback();
   const workspace = useWorkspaceOrganizations(session, () => refetch());
-  useLinkedOrganization(workspace);
+  useLinkedOrganization(workspace, navigate);
   const access = useOrganizationAccess(
     session?.user.id,
     workspace.activeOrganizationId,
@@ -71,7 +79,6 @@ export function App() {
   useRevokedFinanceCleanup(session?.user.id, workspace, access);
   const accounts = useAccountSessions(session, () => refetch());
 
-  const navigate = useWorkspaceNavigation(setPathname);
   const device = useOfflineRoute(
     session,
     workspace,
@@ -83,22 +90,19 @@ export function App() {
   useDismissDialogsOnWorkspaceChange(session, workspace.activeOrganizationId);
 
   useEffect(() => {
-    if (verification.shouldClear) {
-      window.history.replaceState(
-        window.history.state,
-        "",
-        window.location.pathname,
-      );
-    }
-  }, [verification.shouldClear]);
+    if (verification.shouldClear)
+      navigate(window.location.pathname, { replace: true });
+  }, [navigate, verification.shouldClear]);
 
   const offlineRoute = device.page;
   const offline = useOfflineSlot(offlineRoute?.page);
   return (
-    <DeviceContext.Provider value={device.device}>
-      {routeContent()}
-      {offline.portal}
-    </DeviceContext.Provider>
+    <PageRouteProvider value={navigation}>
+      <DeviceContext.Provider value={device.device}>
+        {routeContent()}
+        {offline.portal}
+      </DeviceContext.Provider>
+    </PageRouteProvider>
   );
 
   function routeContent() {
@@ -123,11 +127,10 @@ export function App() {
         <AuthenticationRoute
           activeSessionToken={session?.session.token}
           addingAccount={isAddAccountPage}
-          leaveResetPage={(destination) => {
-            // Replace, not push: Back must not return to the spent reset link.
-            window.history.replaceState(window.history.state, "", destination);
-            setPathname(destination);
-          }}
+          // Replace, not push: Back must not return to the spent reset link.
+          leaveResetPage={(destination) =>
+            navigate(destination, { replace: true })
+          }
           navigate={navigate}
           pathname={pathname}
           refetchSession={sessionRefetch.request}
@@ -277,7 +280,7 @@ function AuthenticatedWorkspace({
 }: {
   access: ReturnType<typeof useOrganizationAccess>;
   accounts: ReturnType<typeof useAccountSessions>;
-  navigate: (pathname: string) => void;
+  navigate: Navigate;
   offlinePage: ReactNode;
   onSessionChanged: () => Promise<unknown>;
   pathname: string;
@@ -294,22 +297,12 @@ function AuthenticatedWorkspace({
   );
   // Keep device work visible while access loads.
   if (blocked && !offlinePage) return blocked;
-  const library = (
-    <Library
-      initialNotice={verificationNotice}
-      onNavigate={navigate}
-      onResendVerification={() => resendVerification(session.user.email)}
-      pathname={pathname}
-      user={session.user}
-    />
-  );
   const contentKey = workspaceContentKey(
     pathname,
     session.user.id,
     workspace.activeOrganizationId,
   );
   const addAccount = () => navigate(addAccountPath(currentLocation()));
-  const route = workspaceRoute(pathname);
   const hasWorkspace = workspace.organizations.length > 0;
   const showContent =
     hasWorkspace ||
@@ -319,7 +312,7 @@ function AuthenticatedWorkspace({
     <WorkspaceShell
       accountLoadError={accounts.loadError}
       accounts={accounts.accounts}
-      activePage={route.page}
+      activePage={workspaceRoute(pathname).page}
       activeOrganizationId={workspace.activeOrganizationId}
       activeSessionToken={session.session.token}
       canAccessBackgroundChecks={access.can("background_checks")}
@@ -347,19 +340,14 @@ function AuthenticatedWorkspace({
               signOut={guardWorkspaceChange(accounts.signOutActiveAccount)}
             >
               {showContent ? (
-                route.render({
-                  access,
-                  addAccount,
-                  library,
-                  navigate,
-                  onSecurityChanged: async () => {
-                    await onSessionChanged();
-                    await access.refresh();
-                  },
-                  pathname,
-                  user: session.user,
-                  workspace,
-                })
+                <WorkspacePages
+                  access={access}
+                  addAccount={addAccount}
+                  onSessionChanged={onSessionChanged}
+                  user={session.user}
+                  verificationNotice={verificationNotice}
+                  workspace={workspace}
+                />
               ) : (
                 <NoOrganization />
               )}
@@ -368,6 +356,54 @@ function AuthenticatedWorkspace({
         </BackgroundChecksAccessContext>
       </PaidFeaturesContext>
     </WorkspaceShell>
+  );
+}
+
+/** The routed page, over the lists that Back can return to. */
+function WorkspacePages({
+  access,
+  addAccount,
+  onSessionChanged,
+  user,
+  verificationNotice,
+  workspace,
+}: Pick<
+  ComponentProps<typeof AuthenticatedWorkspace>,
+  "access" | "onSessionChanged" | "verificationNotice" | "workspace"
+> & { addAccount: () => void; user: AuthenticatedSession["user"] }) {
+  const discardWhen = useDiscardedFinance(
+    user.id,
+    workspace.activeOrganizationId,
+  );
+  return (
+    <PageStack
+      access={access.granted}
+      discardWhen={discardWhen}
+      pageFor={workspacePage}
+      render={({ navigate, route: { pathname } }) =>
+        workspaceRoute(pathname).render({
+          access,
+          addAccount,
+          library: (
+            <Library
+              initialNotice={verificationNotice}
+              onNavigate={navigate}
+              onResendVerification={() => resendVerification(user.email)}
+              pathname={pathname}
+              user={user}
+            />
+          ),
+          navigate,
+          onSecurityChanged: async () => {
+            await onSessionChanged();
+            await access.refresh();
+          },
+          pathname,
+          user,
+          workspace,
+        })
+      }
+    />
   );
 }
 
@@ -443,21 +479,6 @@ async function resendVerification(email: string) {
       result.error.message ?? "Could not send verification email.",
     );
   }
-}
-
-/**
- * The path to open, moving an older link to where it now lives. The address
- * bar is updated in place, so Back does not return to the old address.
- */
-function initialPathname() {
-  const moved = movedWorkspacePath(window.location.pathname);
-  if (!moved) return window.location.pathname;
-  window.history.replaceState(
-    window.history.state,
-    "",
-    `${moved}${window.location.search}${window.location.hash}`,
-  );
-  return moved;
 }
 
 function currentLocation() {

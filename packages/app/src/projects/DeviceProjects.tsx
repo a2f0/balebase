@@ -1,7 +1,6 @@
 import { productName } from "@balebase/ui/brand";
 import {
   Banner,
-  Button,
   Card,
   EmptyState,
   Page,
@@ -11,6 +10,7 @@ import {
 } from "@balebase/ui/react";
 import { OfflineFormEditor } from "../offline/OfflineFormEditor";
 import { useDevice } from "../offline/offlineContext";
+import { BackLink } from "../routing/BackLink";
 import { ListRow } from "../shared/ListRow";
 import { countLabel } from "../shared/labels";
 import {
@@ -138,14 +138,9 @@ function DeviceProjectPage({
     <Page>
       <PageHeader
         back={
-          <Button
-            icon="arrowLeft"
-            onClick={() => onNavigate(projectPath())}
-            size="sm"
-            variant="ghost"
-          >
+          <BackLink href={projectPath()} onNavigate={onNavigate}>
             Projects
-          </Button>
+          </BackLink>
         }
         description={project?.description || undefined}
         eyebrow="Project · On this device"
@@ -191,15 +186,14 @@ export function DeviceFormPage({
   const { error, workspace } = useDevice();
   const form = workspace?.forms.find((entry) => entry.id === formId);
   const project = workspace?.projects.find((entry) => entry.id === projectId);
-  // Navigating asks the unsaved-changes guards itself.
-  const back = () => onNavigate(projectPath(projectId));
   return (
     <Page>
       <PageHeader
         back={
-          <Button icon="arrowLeft" onClick={back} size="sm" variant="ghost">
+          // Navigating asks the unsaved-changes guards itself.
+          <BackLink href={projectPath(projectId)} onNavigate={onNavigate}>
             {project?.name ?? "Project"}
-          </Button>
+          </BackLink>
         }
         eyebrow="Form · On this device"
         title={form ? form.template.name : "Form unavailable"}

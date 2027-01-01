@@ -6,6 +6,7 @@ import {
   type AppliedOperation,
   appliedReply,
   press,
+  pressLink,
   withOfflineBrowser,
 } from "./offlineBrowser";
 
@@ -208,8 +209,8 @@ it("guards unsaved offline issue details and photos when toggling or leaving the
     expect(await page.$eval(title, (field) => field.value)).toBe(
       "Keep this issue",
     );
-    // The header's back button names the form's project.
-    await press(page, "Site");
+    // The header's back link names the form's project.
+    await pressLink(page, "Site");
     await press(page, "Keep editing");
     expect(
       await page.$eval(
@@ -220,7 +221,7 @@ it("guards unsaved offline issue details and photos when toggling or leaving the
     expect(new URL(page.url()).pathname).toMatch(
       /^\/projects\/project-1\/forms\//,
     );
-    await press(page, "Site");
+    await pressLink(page, "Site");
     await press(page, "Discard changes");
     await page.waitForFunction(
       () => location.pathname === "/projects/project-1",
@@ -230,7 +231,7 @@ it("guards unsaved offline issue details and photos when toggling or leaving the
     await openDraft(page);
     await press(page, "Raise issue");
     await (await page.$('input[type="file"]'))?.uploadFile(photo);
-    await press(page, "Site");
+    await pressLink(page, "Site");
     await press(page, "Keep editing");
     expect(
       (await page.evaluate(() => window.offlineTest.read()))?.forms,

@@ -5,12 +5,12 @@ import {
   dismissDialogs,
   promptDialog,
 } from "@balebase/ui/react";
-import { act, type ReactNode } from "react";
+import { act, type ReactNode, useEffect } from "react";
+import { createWorkspaceNavigation } from "../routing/workspaceHistory";
 import { installDom } from "../testing/dom";
 import {
   addNavigationGuard,
   useDismissDialogsOnWorkspaceChange,
-  useWorkspaceNavigation,
 } from "./navigationGuard";
 import { confirmDiscardChanges } from "./unsavedChanges";
 
@@ -27,7 +27,12 @@ function NavigationWorkspace({
 }: {
   onNavigated: (pathname: string) => void;
 }) {
-  useWorkspaceNavigation(onNavigated);
+  useEffect(
+    () =>
+      createWorkspaceNavigation(window, ({ pathname }) => onNavigated(pathname))
+        .dispose,
+    [onNavigated],
+  );
   return null;
 }
 

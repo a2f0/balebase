@@ -1,4 +1,3 @@
-import type { CacheScope } from "@balebase/client-sdk";
 import type { ReactNode } from "react";
 import { AccountSettings } from "../account/AccountSettings";
 import { Activity } from "../activity/Activity";
@@ -12,9 +11,9 @@ import { Businesses } from "../businesses/Businesses";
 import { Contracts } from "../contracts/Contracts";
 import { MyDocuments } from "../employeeForms/MyDocuments";
 import { Equipment } from "../equipment/Equipment";
+import { Finance } from "../finance/Finance";
 import { FinanceAccountPage } from "../finance/FinanceAccountPage";
 import { FinanceConnectionPage } from "../finance/FinanceConnectionPage";
-import { FinanceSection } from "../finance/FinanceSection";
 import { FinanceTransactionPage } from "../finance/FinanceTransactionPage";
 import { financePeriodOf } from "../finance/financePeriod";
 import { Forms } from "../forms/Forms";
@@ -28,15 +27,29 @@ import {
 } from "../organizations/organizationState";
 import type { useOrganizationAccess } from "../organizations/useOrganizationAccess";
 import { Projects } from "../projects/Projects";
+import type { PageKind } from "../routing/pageStackState";
+import type { Navigate } from "../routing/route";
 import type { WorkspacePage } from "./WorkspaceShell";
 import {
   adminJobPath,
   adminOrganizationPath,
   adminPlaidUsagePath,
   adminUserPath,
+  backgroundCheckPath,
+  businessPath,
+  contractPath,
+  contractTemplatePath,
+  equipmentPath,
+  financePath,
+  financeRecordForPath,
   globalTemplatesPath,
+  isOrganizationRecord,
   isWithin,
-  recordIdForPath,
+  libraryFileIdForPath,
+  myDocumentsPath,
+  organizationAccessPath,
+  organizationPeoplePath,
+  projectPath,
 } from "./workspacePaths";
 
 /** What a workspace page can use from the signed-in shell around it. */
@@ -44,7 +57,7 @@ interface RouteContext {
   access: ReturnType<typeof useOrganizationAccess>;
   addAccount: () => void;
   library: ReactNode;
-  navigate: (pathname: string) => void;
+  navigate: Navigate;
   onSecurityChanged: () => Promise<unknown>;
   pathname: string;
   user: {
@@ -63,9 +76,17 @@ interface RouteContext {
 }
 
 interface WorkspaceRoute {
+  /**
+   * The section's pages that list records or folders. Each is kept as it was
+   * left while another page shows, so Back returns to the same place in it
+   * (see `PageStack`); a record's page opens afresh.
+   */
+  lists?: (pathname: string) => boolean;
   matches: (pathname: string) => boolean;
   /** The sidebar entry marked current. */
   page: WorkspacePage;
+  /** The path that names the page, when several show one that changes. */
+  pageAt?: (pathname: string) => string;
   render: (context: RouteContext) => ReactNode;
 }
 
@@ -75,8 +96,15 @@ const exactly =
   (pathname: string) =>
     paths.includes(pathname);
 
+const financeRecordPages = {
+  account: FinanceAccountPage,
+  connection: FinanceConnectionPage,
+  transaction: FinanceTransactionPage,
+};
+
 const routes: WorkspaceRoute[] = [
   {
+    lists: exactly("/issues"),
     matches: within("/issues"),
     page: "issues",
     render: ({ access, navigate, pathname }) => (
@@ -88,6 +116,7 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly("/activity"),
     matches: exactly("/activity"),
     page: "activity",
     render: ({ access, navigate }) => (
@@ -99,6 +128,7 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly(projectPath()),
     matches: within("/projects"),
     page: "projects",
     render: ({ navigate, pathname }) => (
@@ -106,6 +136,7 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly("/forms"),
     matches: within("/forms"),
     page: "forms",
     render: ({ access, navigate, pathname }) => (
@@ -117,6 +148,7 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly(myDocumentsPath()),
     matches: within("/me"),
     page: "myDocuments",
     render: ({ navigate, pathname, workspace }) => (
@@ -130,25 +162,41 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: (pathname) => !financeRecordForPath(pathname),
     matches: within("/finance"),
     page: "finance",
+    // Finance's own pages share its filters and data.
+    pageAt: (pathname) =>
+      financeRecordForPath(pathname) ? pathname : financePath,
     render: ({ navigate, pathname, user, workspace }) => {
       const scope = workspace.activeOrganizationId
         ? { organizationId: workspace.activeOrganizationId, userId: user.id }
         : undefined;
+      const record = financeRecordForPath(pathname);
+      if (record) {
+        const RecordPage = financeRecordPages[record.type];
+        return (
+          <RecordPage
+            id={record.id}
+            key={pathname}
+            onNavigate={navigate}
+            scope={scope}
+          />
+        );
+      }
       return (
-        <FinanceSection
-          navigate={navigate}
+        <Finance
+          onNavigate={navigate}
           opensByPayee={Boolean(user.financeOpensByPayee)}
           opensPeriod={financePeriodOf(user.financeOpensPeriod)}
           pathname={pathname}
-          record={financeRecordPage(pathname, navigate, scope)}
           scope={scope}
         />
       );
     },
   },
   {
+    lists: exactly(backgroundCheckPath()),
     // App blocks this path without Background checks access.
     matches: within("/background-checks"),
     page: "backgroundChecks",
@@ -161,6 +209,7 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly(businessPath()),
     matches: within("/businesses"),
     page: "businesses",
     render: ({ navigate, pathname }) => (
@@ -168,6 +217,7 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly(contractPath(), contractTemplatePath()),
     matches: within("/contracts"),
     page: "contracts",
     render: ({ access, navigate, pathname }) => (
@@ -179,6 +229,7 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly(equipmentPath()),
     matches: within("/equipment"),
     page: "equipment",
     render: ({ navigate, pathname }) => (
@@ -186,6 +237,7 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly("/inbox"),
     matches: exactly("/inbox"),
     page: "inbox",
     render: ({ access, navigate, workspace }) => (
@@ -198,6 +250,7 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly(adminJobPath()),
     matches: within(adminJobPath()),
     page: "rootJobs",
     render: ({ navigate, pathname }) => (
@@ -205,6 +258,7 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly(adminUserPath()),
     matches: within(adminUserPath()),
     page: "rootUsers",
     render: ({ navigate, pathname, user }) => (
@@ -216,6 +270,7 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly(globalTemplatesPath()),
     matches: within(globalTemplatesPath()),
     page: "rootGlobalTemplates",
     render: ({ navigate, pathname }) => (
@@ -223,6 +278,7 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly(adminOrganizationPath()),
     matches: within(adminOrganizationPath()),
     page: "rootOrganizations",
     render: ({ navigate, pathname }) => (
@@ -230,6 +286,7 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly(adminPlaidUsagePath()),
     matches: exactly(adminPlaidUsagePath()),
     page: "rootPlaidUsage",
     render: ({ navigate }) => <AdminPlaidUsage onNavigate={navigate} />,
@@ -237,6 +294,7 @@ const routes: WorkspaceRoute[] = [
   {
     matches: exactly("/account", "/account/security"),
     page: "account",
+    pageAt: () => "/account",
     render: ({ navigate, onSecurityChanged, pathname, user, workspace }) => (
       <AccountSettings
         defaultOrganizationId={user.defaultOrganizationId}
@@ -252,8 +310,12 @@ const routes: WorkspaceRoute[] = [
     ),
   },
   {
+    lists: exactly(organizationPeoplePath(), organizationAccessPath),
     matches: within("/organization"),
     page: "organization",
+    // The settings tabs share a header, which keeps the focused tab.
+    pageAt: (pathname) =>
+      isOrganizationRecord(pathname) ? pathname : "/organization",
     render: ({ access, navigate, pathname, workspace }) => (
       <OrganizationSettings
         activeOrganizationId={workspace.activeOrganizationId}
@@ -283,6 +345,7 @@ const routes: WorkspaceRoute[] = [
 ];
 
 const libraryRoute: WorkspaceRoute = {
+  lists: (pathname) => !libraryFileIdForPath(pathname),
   matches: () => true,
   page: "library",
   render: ({ library }) => library,
@@ -293,41 +356,9 @@ export function workspaceRoute(pathname: string) {
   return routes.find((route) => route.matches(pathname)) ?? libraryRoute;
 }
 
-/** The Finance record page a path names, if it names one. */
-function financeRecordPage(
-  pathname: string,
-  navigate: (path: string) => void,
-  scope: CacheScope | undefined,
-) {
-  const accountId = recordIdForPath(pathname, "/finance/accounts");
-  if (accountId)
-    return (
-      <FinanceAccountPage
-        key={pathname}
-        id={accountId}
-        onNavigate={navigate}
-        scope={scope}
-      />
-    );
-  const connectionId = recordIdForPath(pathname, "/finance/connections");
-  if (connectionId)
-    return (
-      <FinanceConnectionPage
-        key={pathname}
-        id={connectionId}
-        onNavigate={navigate}
-        scope={scope}
-      />
-    );
-  const transactionId = recordIdForPath(pathname, "/finance/transactions");
-  if (transactionId)
-    return (
-      <FinanceTransactionPage
-        key={pathname}
-        id={transactionId}
-        onNavigate={navigate}
-        scope={scope}
-      />
-    );
-  return undefined;
+/** The page for a path: its name, and whether it is kept for Back. */
+export function workspacePage(pathname: string): PageKind {
+  const { lists, pageAt } = workspaceRoute(pathname);
+  const path = pathname.replace(/(?<=.)\/+$/, "");
+  return { kept: lists?.(path) ?? false, name: pageAt?.(path) ?? path };
 }

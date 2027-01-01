@@ -17,6 +17,8 @@ import type { Issue, IssueInput } from "@balebase/validators/issues";
 import { useCallback, useState } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
+import { BackLink } from "../routing/BackLink";
+import { useReturn } from "../routing/PageRoute";
 import { formatLabel } from "../shared/labels";
 import { useLoad } from "../shared/useLoad";
 import {
@@ -163,6 +165,7 @@ function NewIssue({
     );
     onNavigate(issuePath(issueId));
   }
+  const goBack = useReturn(onNavigate);
   const backPath = transactionId
     ? financeTransactionPath(transactionId)
     : "/issues";
@@ -170,19 +173,14 @@ function NewIssue({
     <Page narrow>
       <PageHeader
         back={
-          <Button
-            icon="arrowLeft"
-            onClick={() => onNavigate(backPath)}
-            size="sm"
-            variant="ghost"
-          >
+          <BackLink href={backPath} onNavigate={onNavigate}>
             {transactionId ? "Transaction" : "Issues"}
-          </Button>
+          </BackLink>
         }
         eyebrow={transactionId ? "Transaction issue" : "Workspace issue"}
         title="Raise issue"
         description={label}
-        actions={<Button onClick={() => onNavigate(backPath)}>Cancel</Button>}
+        actions={<Button onClick={() => goBack(backPath)}>Cancel</Button>}
       />
       <PageBody>
         {error ? (
@@ -253,14 +251,9 @@ function IssueDetail({
     <Page>
       <PageHeader
         back={
-          <Button
-            icon="arrowLeft"
-            onClick={() => onNavigate("/issues")}
-            size="sm"
-            variant="ghost"
-          >
+          <BackLink href="/issues" onNavigate={onNavigate}>
             Issues
-          </Button>
+          </BackLink>
         }
         eyebrow={<IssueDetailEyebrow issue={issue} />}
         tabs={issue && sections.tabs}

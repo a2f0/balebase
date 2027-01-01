@@ -133,6 +133,7 @@ function ProjectListPage({
   const add = (input: NewProject) =>
     creating.run(async () => {
       const created = await balebase().api.projects.create(input);
+      dispatch({ type: "added" });
       onNavigate(projectPath(created.id));
     });
 

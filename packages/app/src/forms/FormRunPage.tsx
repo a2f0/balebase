@@ -17,6 +17,8 @@ import type {
 import { type ReactNode, useMemo } from "react";
 import { ActivityFeed } from "../activity/ActivityFeed";
 import { balebase } from "../balebase";
+import { BackLink } from "../routing/BackLink";
+import { useReturn } from "../routing/PageRoute";
 import { countLabel, formatDate } from "../shared/labels";
 import { useAction } from "../shared/useAction";
 import { FormQuestions } from "./FormQuestions";
@@ -57,6 +59,8 @@ export function FormRunPage({ id, onNavigate }: FormRunPageProps) {
     }, success);
   }
 
+  const goBack = useReturn(onNavigate);
+
   async function save(status: "completed" | "in_progress") {
     if (!detail) return;
     const { revision } = detail.form;
@@ -75,19 +79,27 @@ export function FormRunPage({ id, onNavigate }: FormRunPageProps) {
     }, "Form discarded.");
   }
 
+  const deletedAt = detail?.form.deletedAt;
+  const formsPath = deletedAt ? "/forms?view=deleted" : "/forms";
+  const back = (
+    <BackLink className="runBack" href={formsPath} onNavigate={onNavigate}>
+      Forms
+    </BackLink>
+  );
   if (!detail) {
-    return <RunLoading error={error} onBack={() => onNavigate("/forms")} />;
+    return (
+      <RunLoading back={back} error={error} onBack={() => goBack(formsPath)} />
+    );
   }
 
-  const { deletedAt } = detail.form;
   return (
     <Page>
       <RunHeader
+        back={back}
         busy={busy}
         discarded={Boolean(deletedAt)}
         error={error}
         name={detail.form.templateName}
-        onBack={() => onNavigate(deletedAt ? "/forms?view=deleted" : "/forms")}
         notice={notice}
         onSave={save}
         status={detail.form.status}

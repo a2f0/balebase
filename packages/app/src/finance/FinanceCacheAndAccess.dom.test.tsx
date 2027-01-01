@@ -2,17 +2,22 @@ import { describe, expect, it } from "bun:test";
 import type { FinanceData } from "@balebase/validators/finance";
 import { act } from "react";
 import { balebase } from "../balebase";
+import { PageRouteProvider } from "../routing/PageRoute";
+import { PageStack } from "../routing/PageStack";
+import type { Route } from "../routing/route";
 import { apiUrl } from "../shared/config";
 import { holdTimers, installDom } from "../testing/dom";
 import { IntersectionObserverFixture } from "../testing/intersectionObserver";
+import { visits } from "../testing/visits";
+import { financeRecordForPath } from "../workspace/workspacePaths";
 import { Finance } from "./Finance";
-import { FinanceSection } from "./FinanceSection";
 import { syncPollMs } from "./financeConnectionActions";
 import { createFinanceDomHarness, isFeed } from "./financeDomFixture";
 import {
   financeData as data,
   financeDomTransaction as transaction,
 } from "./financeFixture";
+import { useDiscardedFinance } from "./useRevokedFinanceCleanup";
 
 const installed = installDom({
   url: "http://localhost:5173/finance",
@@ -33,6 +38,47 @@ const {
   respond,
   rowNames,
 } = finance;
+
+const scope = { organizationId: "organization", userId: "person" };
+/** Finance in the workspace at `route`; transaction paths name a record. */
+function Workspace({ route }: { route: Route }) {
+  const discardWhen = useDiscardedFinance(scope.userId, scope.organizationId);
+  return (
+    <PageRouteProvider
+      value={{
+        isShown: () => true,
+        navigate: () => undefined,
+        route,
+        stepBack: () => false,
+      }}
+    >
+      <PageStack
+        access=""
+        discardWhen={discardWhen}
+        pageFor={(pathname) => {
+          const record = financeRecordForPath(pathname);
+          return record
+            ? { kept: false, name: pathname }
+            : { kept: true, name: "/finance" };
+        }}
+        render={({ navigate, route: { pathname } }) =>
+          financeRecordForPath(pathname) ? (
+            <p>Record</p>
+          ) : (
+            <Finance
+              onNavigate={navigate}
+              opensByPayee={false}
+              opensPeriod="allTime"
+              pathname={pathname}
+              scope={scope}
+            />
+          )
+        }
+      />
+    </PageRouteProvider>
+  );
+}
+const section = (route: Route) => <Workspace route={route} />;
 
 describe("Finance cache and access", () => {
   it("shows the saved copy when the server cannot be reached, and recovers", async () => {
@@ -242,46 +288,20 @@ describe("Finance cache and access", () => {
     );
   });
 
-  /**
-   * Finance's section at `pathname`, shown by the history entry `entry` as
-   * the workspace's navigation tags it; transaction paths name a record.
-   */
-  const scope = { organizationId: "organization", userId: "person" };
-  function section(pathname: string, entry: string) {
-    dom.history.replaceState({ workspaceEntry: entry }, "", pathname);
-    return (
-      <FinanceSection
-        navigate={() => undefined}
-        opensByPayee={false}
-        opensPeriod="allTime"
-        pathname={pathname}
-        record={
-          pathname.startsWith("/finance/transactions/") ? (
-            <p>Record</p>
-          ) : undefined
-        }
-        scope={scope}
-      />
-    );
-  }
-
   it("keeps Finance for Back from a record, unless its transactions were cleared meanwhile", async () => {
     respond(() => Response.json(data));
-    try {
-      const view = await mount(section("/finance", "overview"));
-      await click("By payee");
-      await view.render(section("/finance/transactions/Coffee", "record"));
-      await view.render(section("/finance", "overview"));
-      expect(button("By payee").getAttribute("aria-pressed")).toBe("true");
+    const visit = visits("/finance");
+    const view = await mount(section(visit.opened));
+    await click("By payee");
+    await view.render(section(visit.push("/finance/transactions/Coffee")));
+    await view.render(section(visit.back()));
+    expect(button("By payee").getAttribute("aria-pressed")).toBe("true");
 
-      await view.render(section("/finance/transactions/Coffee", "record"));
-      // Access ended while the record showed, and its page cleared the copy.
-      await act(async () => balebase().financeCache.clearScope(scope));
-      await view.render(section("/finance", "overview"));
-      expect(button("By payee").getAttribute("aria-pressed")).toBe("false");
-    } finally {
-      dom.history.replaceState(null, "", "/finance");
-    }
+    await view.render(section(visit.push("/finance/transactions/Coffee")));
+    // Access ended while the record showed, and its page cleared the copy.
+    await act(async () => balebase().financeCache.clearScope(scope));
+    await view.render(section(visit.back()));
+    expect(button("By payee").getAttribute("aria-pressed")).toBe("false");
   });
 
   it("keeps the saved copy's rows on Back while Finance's first refresh waits", async () => {
@@ -290,37 +310,34 @@ describe("Finance cache and access", () => {
       if (isFeed(url)) await held;
       return Response.json(data);
     });
-    try {
-      const view = await mount(section("/finance", "overview"));
-      await view.render(section("/finance/categories", "categories"));
-      const download = Promise.withResolvers<void>();
-      held = download.promise;
-      // The saved copy shows while the overview's refresh stalls.
-      await view.render(section("/finance", "stalled"));
-      expect(rowNames()).toEqual(["Coffee", "Supplies"]);
-      await view.render(section("/finance/transactions/Coffee", "record"));
+    const visit = visits("/finance");
+    const view = await mount(section(visit.opened));
+    await view.render(section(visit.push("/finance/categories")));
+    const download = Promise.withResolvers<void>();
+    held = download.promise;
+    // The saved copy shows while the overview's refresh stalls.
+    await view.render(section(visit.push("/finance")));
+    expect(rowNames()).toEqual(["Coffee", "Supplies"]);
+    await view.render(section(visit.push("/finance/transactions/Coffee")));
 
-      // Shown again, Finance loads again. Its rows stay throughout, even for
-      // a moment: the page Back returns to must keep its height.
-      const removed: string[] = [];
-      const observer = new dom.MutationObserver((records) => {
-        for (const { removedNodes } of records)
-          for (const node of removedNodes) removed.push(node.textContent ?? "");
-      });
-      observer.observe(finance.container as never, {
-        childList: true,
-        subtree: true,
-      });
-      await view.render(section("/finance", "stalled"));
-      await act(async () => undefined);
-      observer.disconnect();
-      expect(removed.filter((text) => text.includes("Coffee"))).toEqual([]);
-      expect(rowNames()).toEqual(["Coffee", "Supplies"]);
-      await act(async () => download.resolve());
-      expect(rowNames()).toEqual(["Coffee", "Supplies"]);
-    } finally {
-      dom.history.replaceState(null, "", "/finance");
-    }
+    // Shown again, Finance loads again. Its rows stay throughout, even for
+    // a moment: the page Back returns to must keep its height.
+    const removed: string[] = [];
+    const observer = new dom.MutationObserver((records) => {
+      for (const { removedNodes } of records)
+        for (const node of removedNodes) removed.push(node.textContent ?? "");
+    });
+    observer.observe(finance.container as never, {
+      childList: true,
+      subtree: true,
+    });
+    await view.render(section(visit.back()));
+    await act(async () => undefined);
+    observer.disconnect();
+    expect(removed.filter((text) => text.includes("Coffee"))).toEqual([]);
+    expect(rowNames()).toEqual(["Coffee", "Supplies"]);
+    await act(async () => download.resolve());
+    expect(rowNames()).toEqual(["Coffee", "Supplies"]);
   });
 
   it("discards a hidden Finance whose own load is refused after it hid", async () => {
@@ -333,21 +350,18 @@ describe("Finance cache and access", () => {
         { status: 403 },
       );
     });
-    try {
-      const view = await mount(section("/finance", "overview"));
-      await click("By payee");
-      await view.render(section("/finance/transactions/Coffee", "record"));
-      // Hidden, Finance ignores its load, but the refusal clears the copy
-      // this tab keeps in memory (no IndexedDB here).
-      await act(async () => {
-        feed.resolve();
-        await Bun.sleep(5);
-      });
-      await view.render(section("/finance", "overview"));
-      expect(button("By payee").getAttribute("aria-pressed")).toBe("false");
-    } finally {
-      dom.history.replaceState(null, "", "/finance");
-    }
+    const visit = visits("/finance");
+    const view = await mount(section(visit.opened));
+    await click("By payee");
+    await view.render(section(visit.push("/finance/transactions/Coffee")));
+    // Hidden, Finance ignores its load, but the refusal clears the copy
+    // this tab keeps in memory (no IndexedDB here).
+    await act(async () => {
+      feed.resolve();
+      await Bun.sleep(5);
+    });
+    await view.render(section(visit.back()));
+    expect(button("By payee").getAttribute("aria-pressed")).toBe("false");
   });
 
   it("stops showing transactions once the session belongs to another organization", async () => {

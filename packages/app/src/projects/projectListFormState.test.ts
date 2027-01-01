@@ -32,6 +32,7 @@ describe("projectListFormTransition", () => {
   it.each<[string, ProjectListForm, ProjectListFormEvent, ProjectListForm]>([
     ["opens the new project form", closed, { type: "addOpened" }, adding],
     ["opens an edit", closed, opened, editing],
+    ["closes once the project is created", adding, { type: "added" }, closed],
     ["cancels a new project", adding, { type: "cancelled" }, closed],
     ["cancels an edit", editing, { type: "cancelled" }, closed],
     [
@@ -49,6 +50,8 @@ describe("projectListFormTransition", () => {
     ["a save with no form", closed, { form: editing, type: "editSaved" }],
     ["an edit over a new project", adding, opened],
     ["a second new project form", adding, { type: "addOpened" }],
+    ["a created project with no form", closed, { type: "added" }],
+    ["a created project over an edit", editing, { type: "added" }],
     ["a save over a new project", adding, { form: editing, type: "editSaved" }],
     ["a new project over an edit", editing, { type: "addOpened" }],
     ["a second edit", editing, opened],

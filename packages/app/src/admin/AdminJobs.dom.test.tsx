@@ -8,7 +8,7 @@ import { AdminJobRun, runPollMs } from "./AdminJobRun";
 import { AdminJobs } from "./AdminJobs";
 import { historyPollMs } from "./useJobHistory";
 
-const { button, click, fill, mount, respond } = installDom({
+const { button, click, fill, link, mount, respond } = installDom({
   url: "http://localhost:5173/root/jobs",
   globals: () => ({
     IntersectionObserver: IntersectionObserverFixture,
@@ -867,7 +867,7 @@ it("shows one job's schedule, its own run history, and its schedule changes", as
   );
   expect(container.textContent).toContain("Paused");
   expect(container.textContent).toContain("Admin Actor");
-  await act(async () => button("Jobs").click());
+  await click(link("Jobs"));
   expect(navigations).toEqual(["/root/jobs"]);
 });
 

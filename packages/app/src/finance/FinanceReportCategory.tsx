@@ -1,6 +1,6 @@
 import type { FinanceFilters } from "@balebase/client-sdk";
 import { useState } from "react";
-import { AppButtonLink } from "../shared/AppLink";
+import { BackLink } from "../routing/BackLink";
 import {
   type ExpenseCategoryFilters,
   financeReportsPath,
@@ -37,15 +37,9 @@ export function ReportCategoryBack({
 }: Pick<OverviewHandlers, "onNavigate">) {
   return (
     <div>
-      <AppButtonLink
-        href={financeReportsPath}
-        icon="arrowLeft"
-        onNavigate={onNavigate}
-        size="sm"
-        variant="ghost"
-      >
+      <BackLink href={financeReportsPath} onNavigate={onNavigate}>
         All categories
-      </AppButtonLink>
+      </BackLink>
     </div>
   );
 }

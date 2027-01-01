@@ -146,6 +146,7 @@ export function installDom({ globals, url }: DomOptions = {}) {
     click,
     clickLink,
     fill,
+    link,
     mount,
     queryButton,
     render,
@@ -245,6 +246,15 @@ async function click(target: Element | string | null | undefined) {
   expect(element).toBeTruthy();
   await act(async () => (element as HTMLElement).click());
   await settle();
+}
+
+/** The first link in `scope` with this text, such as a page's back link. */
+function link(label: string, scope: ParentNode = document) {
+  const match = [...scope.querySelectorAll("a")].find(
+    (element) => element.textContent?.trim() === label,
+  );
+  if (!match) throw new Error(`No link labeled ${label}`);
+  return match;
 }
 
 /** Clicks a link as a mouse does and reports whether the app took it over. */

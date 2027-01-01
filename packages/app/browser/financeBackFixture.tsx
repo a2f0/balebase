@@ -1,30 +1,47 @@
-import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { FinanceSection } from "../src/finance/FinanceSection";
-import { useWorkspaceNavigation } from "../src/workspace/navigationGuard";
-import { recordIdForPath } from "../src/workspace/workspacePaths";
+import { Finance } from "../src/finance/Finance";
+import { PageRouteProvider } from "../src/routing/PageRoute";
+import { PageStack } from "../src/routing/PageStack";
+import { useWorkspaceNavigation } from "../src/routing/workspaceHistory";
+import {
+  financePath,
+  financeRecordForPath,
+} from "../src/workspace/workspacePaths";
 import { financeResponse } from "./historyScrollFixture";
 
 /** Transactions Finance holds here: three of the overview's pages. */
 const financeTotal = 750;
 
 /**
- * Finance navigated as the workspace navigates, with a short page for each
+ * Finance in the workspace's page stack, with a short page for each
  * transaction in place of its record page.
  */
-function Section() {
-  const [pathname, setPathname] = useState(location.pathname);
-  const navigate = useWorkspaceNavigation(setPathname);
-  const id = recordIdForPath(pathname, "/finance/transactions");
+function Workspace() {
+  const navigation = useWorkspaceNavigation(() => undefined);
   return (
-    <FinanceSection
-      navigate={navigate}
-      opensByPayee={false}
-      opensPeriod="allTime"
-      pathname={pathname}
-      record={id === undefined ? undefined : <p className="record">{id}</p>}
-      scope={undefined}
-    />
+    <PageRouteProvider value={navigation}>
+      <PageStack
+        access=""
+        discardWhen={() => undefined}
+        pageFor={(pathname) =>
+          financeRecordForPath(pathname)
+            ? { kept: false, name: pathname }
+            : { kept: true, name: financePath }
+        }
+        render={({ navigate, route: { pathname } }) => {
+          const record = financeRecordForPath(pathname);
+          if (record) return <p className="record">{record.id}</p>;
+          return (
+            <Finance
+              onNavigate={navigate}
+              opensByPayee={false}
+              opensPeriod="allTime"
+              pathname={pathname}
+            />
+          );
+        }}
+      />
+    </PageRouteProvider>
   );
 }
 
@@ -34,5 +51,5 @@ export function mount(element: HTMLElement) {
       financeResponse(new URL(String(input)), financeTotal),
     { preconnect: () => {} },
   );
-  createRoot(element).render(<Section />);
+  createRoot(element).render(<Workspace />);
 }
