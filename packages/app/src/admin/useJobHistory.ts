@@ -17,14 +17,27 @@ const initialState: HistoryState = { loadingMore: false, refreshing: false };
 /** How long history waits between refreshes, for each page it has loaded. */
 export const historyPollMs = 5_000;
 
+/**
+ * A job's runs, newest first, polled while they show. A page shown again (see
+ * `PageStack`) keeps the runs it had and refreshes them; another job or status
+ * starts over.
+ */
 export function useJobHistory(jobId: string, status: JobRun["status"] | "") {
   const [state, setState] = useState(initialState);
   const nextPage = useRef<() => Promise<boolean>>(undefined);
+  const shown = useRef<{ data?: History; list: string }>(undefined);
   useEffect(() => {
-    setState(initialState);
+    const list = JSON.stringify([jobId, status]);
+    const kept = shown.current?.list === list ? shown.current.data : undefined;
+    shown.current = { list, ...(kept && { data: kept }) };
+    setState(kept ? { ...initialState, data: kept } : initialState);
     const loader = historyLoader(
       { ...(jobId ? { jobId } : {}), ...(status ? { status } : {}) },
-      (update) => setState((current) => ({ ...current, ...update })),
+      kept,
+      (update) => {
+        if (update.data) shown.current = { data: update.data, list };
+        setState((current) => ({ ...current, ...update }));
+      },
     );
     nextPage.current = loader.loadMore;
     loader.start();
@@ -38,11 +51,11 @@ export function useJobHistory(jobId: string, status: JobRun["status"] | "") {
 
 function historyLoader(
   query: Query,
+  data: History | undefined,
   publish: (state: Partial<HistoryState>) => void,
 ) {
   let active = true;
   let busy = false;
-  let data: History | undefined;
   let pageCount = 1;
   let timer: ReturnType<typeof setTimeout>;
   async function load(cursor?: string) {

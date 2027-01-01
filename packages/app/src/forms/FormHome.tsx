@@ -83,11 +83,13 @@ export function FormHome({
         />
         <FormHistory
           error={runList.error}
+          generation={runList.generation}
           loadingMore={runList.loadingMore}
           nextCursor={runList.nextCursor}
           onLoadMore={runList.loadMore}
           onOpen={(id) => onNavigate(formRunPath(id))}
           onViewChange={runList.changeView}
+          refreshing={runList.refreshing}
           runs={runList.items}
           view={runList.view}
         />
@@ -236,20 +238,24 @@ const runViews: { icon: IconName; label: string; view: FormRunView }[] = [
 
 function FormHistory({
   error,
+  generation,
   loadingMore,
   nextCursor,
   onLoadMore,
   onOpen,
   onViewChange,
+  refreshing,
   runs,
   view,
 }: {
   error: string | undefined;
+  generation: number;
   loadingMore: boolean;
   nextCursor: string | null;
   onLoadMore: () => Promise<boolean>;
   onOpen: (id: string) => void;
   onViewChange: (view: FormRunView) => void;
+  refreshing: boolean;
   runs: FormSummary[] | undefined;
   view: FormRunView;
 }) {
@@ -293,6 +299,8 @@ function FormHistory({
                 autoLoad={!error}
                 busy={loadingMore}
                 cursor={nextCursor}
+                disabled={refreshing}
+                key={generation}
                 onLoadMore={onLoadMore}
               >
                 Load more forms

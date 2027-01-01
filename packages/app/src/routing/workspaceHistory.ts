@@ -19,8 +19,8 @@ const entryKey = "workspaceEntry";
 const fromKey = "workspaceFrom";
 
 /**
- * The entry on screen and how to leave it. Every address the workspace shows
- * goes through here: it is the only writer of `window.history`.
+ * The entry on screen and how to leave it. Pages change the address through
+ * `navigate`, so the route they read stays the one the address bar shows.
  */
 export function useWorkspaceNavigation(movedPath: MovedPath) {
   const [scroll] = useState(() => createScrollMemory(window));

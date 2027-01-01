@@ -1,7 +1,7 @@
 import { afterEach, expect, it, spyOn } from "bun:test";
 import { DialogHost } from "@balebase/ui/react";
 import type { JobDefinition, JobRun } from "@balebase/validators/adminJobs";
-import { act, StrictMode } from "react";
+import { Activity, act, StrictMode } from "react";
 import { holdTimers, installDom } from "../testing/dom";
 import { IntersectionObserverFixture } from "../testing/intersectionObserver";
 import { AdminJobRun, runPollMs } from "./AdminJobRun";
@@ -525,6 +525,43 @@ it("loads older runs on intersection once, deduplicates overlaps, and preserves 
   expect(button("Hide run").getAttribute("aria-expanded")).toBe("true");
   await act(async () => IntersectionObserverFixture.intersect());
   expect(olderRequests).toBe(1);
+});
+
+it("keeps the older runs it loaded when its page is shown again", async () => {
+  respond((url) => {
+    if (!/\/(runs|jobs)$/.test(url.pathname))
+      return Response.json({ events: [], requests: [], nextCursor: null });
+    if (!url.pathname.endsWith("/runs"))
+      return Response.json({ jobs: definitions });
+    return Response.json(
+      url.searchParams.has("cursor")
+        ? {
+            runs: [
+              {
+                ...queued,
+                createdAt: "2026-10-25T12:00:00.000Z",
+                runId: "older-run",
+              },
+            ],
+            nextCursor: null,
+          }
+        : { runs: [queued], nextCursor: "older" },
+    );
+  });
+  const page = (mode: "hidden" | "visible") => (
+    <Activity mode={mode}>
+      <AdminJobs onNavigate={() => {}} pathname="/root/jobs" />
+    </Activity>
+  );
+  const view = await mount(page("visible"));
+  const runs = () => view.container.querySelectorAll(".adminJobHistoryItem");
+  await act(async () => IntersectionObserverFixture.intersect());
+  expect(runs()).toHaveLength(2);
+  const first = runs()[0];
+  await view.render(page("hidden"));
+  await view.render(page("visible"));
+  expect(runs()).toHaveLength(2);
+  expect(runs()[0]).toBe(first as Element);
 });
 
 it("discards old pages and observer notifications after job and status filters change", async () => {
