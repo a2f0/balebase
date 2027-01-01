@@ -93,6 +93,11 @@ export class CategoryQueue {
     this.#dispatch({ through, type: "caughtUp" });
   }
 
+  /** A transaction's category was saved without the queue, and is newer. */
+  savedElsewhere(id: string, to: string | null) {
+    this.#dispatch({ id, to, type: "savedElsewhere" });
+  }
+
   clear() {
     this.#dispatch({ type: "cleared" });
   }
@@ -210,6 +215,15 @@ function categoryQueueFor(scope: CacheScope) {
 /** Resolves once a transaction's category is not being changed in `scope`. */
 export async function categorySaved(scope: CacheScope | undefined, id: string) {
   if (scope) await queues.get(queueKey(scope))?.finished(id);
+}
+
+/** Lets a category saved on a transaction's own page replace any kept here. */
+export function categorySavedElsewhere(
+  scope: CacheScope | undefined,
+  id: string,
+  to: string | null,
+) {
+  if (scope) queues.get(queueKey(scope))?.savedElsewhere(id, to);
 }
 
 /** The queue for `scope` and its state; the page's own without a scope. */

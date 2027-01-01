@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { DialogHost } from "@balebase/ui/react";
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { balebase } from "../balebase";
 import { installDom } from "../testing/dom";
 import { IntersectionObserverFixture } from "../testing/intersectionObserver";
 import { guardWorkspaceChange } from "../workspace/navigationGuard";
 import { CategoryQueue, categorySaved } from "./categoryQueue";
 import { Finance } from "./Finance";
+import { FinanceSection } from "./FinanceSection";
+import { FinanceTransactionPage } from "./FinanceTransactionPage";
 import { createFinanceDomHarness, isFeed } from "./financeDomFixture";
 import { financeData, financeDomTransaction } from "./financeFixture";
 
@@ -53,7 +55,12 @@ beforeEach(async () => {
   respond(async (url, init) => {
     if (init?.method === "PUT") {
       const { promise, resolve } = Promise.withResolvers<number>();
-      const body = JSON.parse(String(init.body));
+      const input = JSON.parse(String(init.body));
+      // A transaction's own page saves it alone, naming it in the path.
+      const body = {
+        transactionIds: [url.pathname.split("/").at(-2)],
+        ...input,
+      };
       saves.push({
         ...body,
         answer: (status = 200) =>
@@ -72,14 +79,18 @@ beforeEach(async () => {
       rules++;
       return Response.json({ error: "Not now." }, { status: 409 });
     }
-    const listing = Response.json({
-      ...financeData,
-      categories,
-      transactions: rows.map((row) => ({
-        ...row,
-        expenseCategoryId: stored.get(row.id) ?? null,
-      })),
-    });
+    if (url.pathname.endsWith("/issues"))
+      return Response.json({ issues: [], nextCursor: null });
+    const transactions = rows.map((row) => ({
+      ...row,
+      expenseCategoryId: stored.get(row.id) ?? null,
+    }));
+    const opened = transactions.find(({ id }) =>
+      url.pathname.endsWith(`/transactions/${id}`),
+    );
+    if (opened)
+      return Response.json({ categories, source: {}, transaction: opened });
+    const listing = Response.json({ ...financeData, categories, transactions });
     if (isFeed(url)) {
       loads++;
       await feedHeld;
@@ -97,7 +108,10 @@ function picker(name: string) {
 }
 
 async function pick(name: string, categoryId: string) {
-  const select = picker(name);
+  await choose(picker(name), categoryId);
+}
+
+async function choose(select: HTMLSelectElement, categoryId: string) {
   expect(select.disabled).toBe(false);
   await act(async () => {
     select.value = categoryId;
@@ -294,26 +308,75 @@ describe("Categorizing in the background", () => {
     expect(warnsOnClose()).toBe(false);
   });
 
-  it("creates a rule only after earlier changes have saved", async () => {
-    await mountFinance();
-    await pick("Coffee", "meals");
-    await click("By payee");
-    await finance.openRowMenu("Taxi");
-    await finance.choose("Create rule…");
-    const form = finance.container.querySelector("form.financePayeeAction");
-    const select = form?.querySelector<HTMLSelectElement>(
-      "select:has(option[value='meals'])",
+  it("shows a category saved later on the transaction's own page", async () => {
+    const section = (pathname: string, record?: ReactNode) => (
+      <FinanceSection
+        navigate={() => undefined}
+        opensByPayee={false}
+        opensPeriod="allTime"
+        pathname={pathname}
+        record={record}
+        scope={scope}
+      />
     );
-    if (!select) throw new Error("Missing rule category");
-    await act(async () => {
-      select.value = "meals";
-      select.dispatchEvent(
-        new dom.Event("change", { bubbles: true }) as unknown as Event,
-      );
-    });
-    await click("Create rule");
-    expect(rules).toBe(0);
+    const view = await mount(section("/finance"));
+    await pick("Coffee", "meals");
+    await view.render(
+      section(
+        "/finance/transactions/Coffee",
+        <FinanceTransactionPage
+          id="Coffee"
+          onNavigate={() => undefined}
+          scope={scope}
+        />,
+      ),
+    );
     await save(0).answer();
-    expect(rules).toBe(1);
+    await act(async () => Bun.sleep(5));
+    const pickers = finance.container.querySelectorAll<HTMLSelectElement>(
+      '[aria-label="Expense category for Coffee"]',
+    );
+    // The page's own, after the list hidden beneath it.
+    const own = pickers[pickers.length - 1];
+    if (!own) throw new Error("Missing the page's category picker");
+    expect(own.value).toBe("meals");
+    await choose(own, "travel");
+    await save(1).answer();
+    await act(async () => Bun.sleep(5));
+    expect(stored.get("Coffee")).toBe("travel");
+
+    // Back on the list, before and after it is read again.
+    const held = Promise.withResolvers<void>();
+    feedHeld = held.promise;
+    await view.render(section("/finance"));
+    expect(picker("Coffee").value).toBe("travel");
+    await act(async () => held.resolve());
+    expect(picker("Coffee").value).toBe("travel");
   });
+
+  for (const status of [200, 500]) {
+    const outcome = status === 200 ? "have saved" : "did not fail";
+    it(`creates a rule only if earlier changes ${outcome}`, async () => {
+      await mountFinance();
+      await pick("Coffee", "meals");
+      await click("By payee");
+      await finance.openRowMenu("Taxi");
+      await finance.choose("Create rule…");
+      const form = finance.container.querySelector("form.financePayeeAction");
+      const select = form?.querySelector<HTMLSelectElement>(
+        "select:has(option[value='meals'])",
+      );
+      if (!select) throw new Error("Missing rule category");
+      await choose(select, "meals");
+      await click("Create rule");
+      expect(rules).toBe(0);
+      await save(0).answer(status);
+      expect(rules).toBe(status === 200 ? 1 : 0);
+      expect(
+        finance.container.textContent?.includes(
+          "Retry or dismiss the unsaved categories first.",
+        ),
+      ).toBe(status !== 200);
+    });
+  }
 });

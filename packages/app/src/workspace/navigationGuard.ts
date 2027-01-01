@@ -11,7 +11,7 @@ type NavigationGuard = () => boolean | Promise<boolean>;
 const guards = new Set<NavigationGuard>();
 /** Asked only before the account or organization changes. */
 const workspaceGuards = new Set<NavigationGuard>();
-let pendingCheck: Promise<boolean> | undefined;
+const pendingChecks = new Map<ReadonlySet<NavigationGuard>, Promise<boolean>>();
 
 /** Guards session changes before their API calls can replace the workspace. */
 export function guardWorkspaceChange<Args extends unknown[]>(
@@ -308,23 +308,26 @@ function navigationGuarded() {
   return guards.size > 0;
 }
 
-/**
- * Asks each guard in turn whether the workspace may navigate. Overlapping
- * requests share one answer, so they never stack a second dialog.
- */
+/** Whether the workspace may navigate. */
 export function canNavigate() {
-  if (!pendingCheck) {
-    const check = ask(guards);
-    const settle = () => {
-      if (pendingCheck === check) pendingCheck = undefined;
-    };
-    pendingCheck = check;
-    check.then(settle, settle);
-  }
-  return pendingCheck;
+  return ask(guards);
 }
 
-async function ask(asked: ReadonlySet<NavigationGuard>) {
+/**
+ * Asks each guard in turn. Overlapping requests share one answer, so they
+ * never stack a second dialog.
+ */
+function ask(asked: ReadonlySet<NavigationGuard>) {
+  const pending = pendingChecks.get(asked);
+  if (pending) return pending;
+  const check = askEach(asked);
+  const settle = () => pendingChecks.delete(asked);
+  pendingChecks.set(asked, check);
+  check.then(settle, settle);
+  return check;
+}
+
+async function askEach(asked: ReadonlySet<NavigationGuard>) {
   for (const guard of [...asked]) {
     if (!(await guard())) return false;
   }

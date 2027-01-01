@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import {
   addNavigationGuard,
   addWorkspaceGuard,
+  canLeaveWorkspace,
   createWorkspaceNavigation,
   guardWorkspaceChange,
 } from "./navigationGuard";
@@ -249,6 +250,23 @@ describe("changing account or organization", () => {
 
   it("stays when an editor's work is to be kept", async () => {
     expect(await change(true, false)).toEqual(["saves", "editor"]);
+  });
+
+  it("asks once for changes that overlap", async () => {
+    let asked = 0;
+    removals.push(
+      addWorkspaceGuard(async () => {
+        asked++;
+        await settle();
+        return true;
+      }),
+    );
+    expect(
+      await Promise.all([canLeaveWorkspace(), canLeaveWorkspace()]),
+    ).toEqual([true, true]);
+    expect(asked).toBe(1);
+    await canLeaveWorkspace();
+    expect(asked).toBe(2);
   });
 
   it("does not ask about background saves within the workspace", async () => {

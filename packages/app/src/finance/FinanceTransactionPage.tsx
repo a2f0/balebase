@@ -20,7 +20,7 @@ import { balebase } from "../balebase";
 import { IssueList } from "../issues/IssueList";
 import { useAction } from "../shared/useAction";
 import { transactionIssuePath } from "../workspace/workspacePaths";
-import { categorySaved } from "./categoryQueue";
+import { categorySaved, categorySavedElsewhere } from "./categoryQueue";
 import { FinanceTransactionRow } from "./FinanceTransactionRow";
 import { FinanceTransactionSourceData } from "./FinanceTransactionSourceData";
 import { useCacheScope, useGuardedLoad } from "./useCacheScope";
@@ -182,6 +182,7 @@ function useTransaction(id: string, givenScope: CacheScope | undefined) {
       await guard(
         balebase().api.finance.setTransactionCategory(id, categoryId),
       );
+      categorySavedElsewhere(pageScope, id, categoryId);
       updateTransaction({ expenseCategoryId: categoryId });
     });
     void catchUp();

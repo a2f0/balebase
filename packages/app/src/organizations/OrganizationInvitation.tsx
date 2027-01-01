@@ -46,9 +46,10 @@ export function OrganizationInvitation({
   const error = acceptance.error ?? loaded.error;
 
   async function accept() {
-    // Accepting makes the new organization the session's active one.
-    if (!invitationId || !(await canLeaveWorkspace())) return;
+    if (!invitationId) return;
     await acceptance.run(async () => {
+      // Accepting makes the new organization the session's active one.
+      if (!(await canLeaveWorkspace())) return;
       const { error } = await balebase().auth.organization.acceptInvitation({
         invitationId,
       });

@@ -12,6 +12,7 @@ import { financeLimits } from "@balebase/validators/rules";
  * | `sending` | `refused`   | `idle` with nothing kept: access ended         |
  * | any       | `caughtUp`  | unchanged, without saves the shown data has    |
  * | any       | `dismissed` | unchanged, without `failed`                    |
+ * | any       | `savedElsewhere` | unchanged, keeping only that save of the transaction |
  * | any       | `cleared`   | `idle` with nothing kept                       |
  *
  * One request is out at a time, so a transaction's changes land in the order
@@ -38,8 +39,11 @@ interface Kept {
 }
 
 export interface CategoryChoice {
-  /** The category the server has once every earlier choice has saved. */
-  from: string | null;
+  /**
+   * The category the server has once every earlier choice has saved. Unknown
+   * (undefined) once one fails: a request can fail after the server saved it.
+   */
+  from: string | null | undefined;
   id: string;
   /** What lists call the transaction, to say which ones failed. */
   title: string;
@@ -60,6 +64,8 @@ export type CategoryQueueEvent =
   /** Data read after request `through` was answered is on screen. */
   | { type: "caughtUp"; through: number }
   | { type: "dismissed" }
+  /** A transaction's own page saved its category, after any kept here. */
+  | { type: "savedElsewhere"; id: string; to: string | null }
   | { type: "cleared" };
 
 export const initialCategoryQueue: CategoryQueueState = {
@@ -95,6 +101,16 @@ export function categoryQueueTransition(
     }
     case "dismissed":
       return state.failed ? { ...state, failed: undefined } : state;
+    case "savedElsewhere": {
+      // Numbered so that only data read from now on counts as having it.
+      const request = answeredRequests(state) + 1;
+      return {
+        ...state,
+        failed: withoutChoices(state.failed, new Set([event.id])),
+        requests: request,
+        saved: new Map(state.saved).set(event.id, { request, to: event.to }),
+      };
+    }
     case "cleared":
       return cleared(state);
     default:
@@ -142,28 +158,34 @@ function cleared({ requests }: CategoryQueueState): CategoryQueueState {
   return { ...initialCategoryQueue, requests };
 }
 
+function withoutChoices(
+  failed: FailedChoices | undefined,
+  ids: ReadonlySet<string>,
+): FailedChoices | undefined {
+  const choices = failed?.choices.filter(({ id }) => !ids.has(id)) ?? [];
+  return failed && choices.length ? { ...failed, choices } : undefined;
+}
+
 function chosen(
   state: CategoryQueueState,
   choices: readonly CategoryChoice[],
 ): CategoryQueueState {
+  // Choosing again, or retrying, settles an earlier failure.
   const ids = new Set(choices.map(({ id }) => id));
-  // Choosing again settles an earlier failure.
-  const left = state.failed?.choices.filter(({ id }) => !ids.has(id)) ?? [];
-  const kept = {
-    ...state,
-    failed:
-      state.failed && left.length
-        ? { ...state.failed, choices: left }
-        : undefined,
-  };
+  const kept = { ...state, failed: withoutChoices(state.failed, ids) };
   const waiting = new Map(
     state.status === "sending"
       ? state.waiting.map((choice) => [choice.id, choice])
       : [],
   );
+  const replaced = new Map([
+    ...(state.failed?.choices ?? []).map(
+      (choice) => [choice.id, choice] as const,
+    ),
+    ...waiting,
+  ]);
   for (const choice of choices) {
-    // The category a replaced choice started from can be none (null).
-    const { from } = waiting.get(choice.id) ?? choice;
+    const { from } = replaced.get(choice.id) ?? choice;
     // Back where the server has it: nothing to send.
     if (choice.to === from) waiting.delete(choice.id);
     else waiting.set(choice.id, { ...choice, from });
@@ -174,18 +196,17 @@ function chosen(
 }
 
 function failed(state: Sending, error: string): CategoryQueueState {
-  const unsaved = new Map(state.batch.map((choice) => [choice.id, choice]));
-  // A later choice for the same transaction now starts from where it was. It
-  // is sent even if that is what it chose: a request can fail after the
-  // server saved it, and the server leaves rows already in a category alone.
-  const waiting = state.waiting.map((choice) => ({
-    ...choice,
-    from: (unsaved.get(choice.id) ?? choice).from,
-  }));
+  // From unknown, a choice is always sent, even one that undoes the failed
+  // one: the server leaves rows already in a category alone.
+  const unsure = (choice: CategoryChoice) => ({ ...choice, from: undefined });
+  const sent = new Set(state.batch.map(({ id }) => id));
+  const waiting = state.waiting.map((choice) =>
+    sent.has(choice.id) ? unsure(choice) : choice,
+  );
   const replaced = new Set(state.waiting.map(({ id }) => id));
   const choices = [
     ...(state.failed?.choices ?? []),
-    ...state.batch.filter(({ id }) => !replaced.has(id)),
+    ...state.batch.filter(({ id }) => !replaced.has(id)).map(unsure),
   ];
   return next(
     { ...state, failed: choices.length ? { choices, error } : undefined },

@@ -20,6 +20,11 @@ function choice(
   return { from, id, title: id, to };
 }
 
+/** One whose transaction may or may not have an earlier, failed choice. */
+function unsure(id: string, to: string | null): CategoryChoice {
+  return { ...choice(id, to), from: undefined };
+}
+
 const coffee = choice("coffee", "meals");
 const lunch = choice("lunch", "meals");
 const taxi = choice("taxi", "travel");
@@ -52,7 +57,10 @@ function sending(
 }
 
 const savedCoffee = new Map([["coffee", { request: 1, to: "meals" }]]);
-const failedCoffee = { choices: [coffee], error: "Unavailable." };
+const failedCoffee = {
+  choices: [unsure("coffee", "meals")],
+  error: "Unavailable.",
+};
 
 describe("categoryQueueTransition", () => {
   it.each<[string, CategoryQueueState, CategoryQueueEvent, CategoryQueueState]>(
@@ -143,14 +151,19 @@ describe("categoryQueueTransition", () => {
         "adds to earlier failures",
         sending([], { failed: { choices: [lunch], error: "Earlier." } }),
         { type: "failed", request: 1, error: "Unavailable." },
-        idle({ failed: { choices: [lunch, coffee], error: "Unavailable." } }),
+        idle({
+          failed: {
+            choices: [lunch, unsure("coffee", "meals")],
+            error: "Unavailable.",
+          },
+        }),
       ],
       [
-        "sends a later choice from where its failed one left the transaction",
+        "sends a later choice once its earlier one failed",
         sending([choice("coffee", "travel", "meals")]),
         { type: "failed", request: 1, error: "Unavailable." },
         {
-          batch: [choice("coffee", "travel")],
+          batch: [unsure("coffee", "travel")],
           failed: undefined,
           request: 2,
           requests: 2,
@@ -164,7 +177,7 @@ describe("categoryQueueTransition", () => {
         sending([choice("coffee", null, "meals")]),
         { type: "failed", request: 1, error: "Timed out." },
         {
-          batch: [choice("coffee", null)],
+          batch: [unsure("coffee", null)],
           failed: undefined,
           request: 2,
           requests: 2,
@@ -200,6 +213,57 @@ describe("categoryQueueTransition", () => {
           request: 2,
           requests: 2,
         } as Partial<CategoryQueueState>),
+      ],
+      [
+        "retries a failed undo, as the change undone may have saved",
+        idle({
+          failed: { choices: [unsure("coffee", null)], error: "Timed out." },
+        }),
+        { type: "chosen", choices: [unsure("coffee", null)] },
+        {
+          batch: [unsure("coffee", null)],
+          failed: undefined,
+          request: 2,
+          requests: 2,
+          saved: new Map(),
+          status: "sending",
+          waiting: [],
+        },
+      ],
+      [
+        "sends a choice of what is shown where a failed one may have saved",
+        idle({ failed: failedCoffee }),
+        { type: "chosen", choices: [choice("coffee", null)] },
+        {
+          batch: [unsure("coffee", null)],
+          failed: undefined,
+          request: 2,
+          requests: 2,
+          saved: new Map(),
+          status: "sending",
+          waiting: [],
+        },
+      ],
+      [
+        "lets a category saved elsewhere replace what it kept",
+        idle({
+          failed: { choices: [coffee, lunch], error: "Unavailable." },
+          saved: savedCoffee,
+        }),
+        { type: "savedElsewhere", id: "coffee", to: "travel" },
+        idle({
+          failed: { choices: [lunch], error: "Unavailable." },
+          requests: 2,
+          saved: new Map([["coffee", { request: 2, to: "travel" }]]),
+        }),
+      ],
+      [
+        "keeps one saved elsewhere until data is read after this request",
+        sending(),
+        { type: "savedElsewhere", id: "taxi", to: "travel" },
+        sending([], {
+          saved: new Map([["taxi", { request: 1, to: "travel" }]]),
+        }),
       ],
       [
         "lets go of saves the data shown has",

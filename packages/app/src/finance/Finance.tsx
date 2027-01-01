@@ -209,6 +209,8 @@ function financeActions(
       save(async () => {
         // A rule fills uncategorized transactions: as people left them.
         await queue.finished();
+        if (queue.getState().failed)
+          throw new Error("Retry or dismiss the unsaved categories first.");
         return create();
       }),
     ),
