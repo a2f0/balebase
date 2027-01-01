@@ -25,9 +25,10 @@ import {
   isFinanceOverview,
   transactionIssuePath,
 } from "../workspace/workspacePaths";
+import { categorySaved, categorySavedElsewhere } from "./categoryQueue";
 import { FinanceTransactionRow } from "./FinanceTransactionRow";
 import { FinanceTransactionSourceData } from "./FinanceTransactionSourceData";
-import { useGuardedLoad } from "./useCacheScope";
+import { useCacheScope, useGuardedLoad } from "./useCacheScope";
 
 export function FinanceTransactionPage({
   id,
@@ -139,9 +140,14 @@ export function FinanceTransactionPage({
   );
 }
 function useTransaction(id: string, givenScope: CacheScope | undefined) {
+  const pageScope = useCacheScope(givenScope);
   const loaded = useGuardedLoad(
-    givenScope,
-    useCallback(() => balebase().api.finance.transaction(id), [id]),
+    pageScope,
+    // Finance may still be saving this transaction's category.
+    useCallback(async () => {
+      await categorySaved(pageScope, id);
+      return balebase().api.finance.transaction(id);
+    }, [id, pageScope]),
     "Could not load transaction.",
   );
   const { guard, scope, setData } = loaded;
@@ -177,11 +183,15 @@ function useTransaction(id: string, givenScope: CacheScope | undefined) {
       // A refusal has cleared the page; anything else waits for a load.
     });
   }
-  async function categorize(_: FinanceTransaction, categoryId: string | null) {
+  async function categorize(
+    _: FinanceTransaction[],
+    categoryId: string | null,
+  ) {
     await action.run(async () => {
       await guard(
         balebase().api.finance.setTransactionCategory(id, categoryId),
       );
+      categorySavedElsewhere(pageScope, id, categoryId);
       updateTransaction({ expenseCategoryId: categoryId });
     });
     void catchUp();

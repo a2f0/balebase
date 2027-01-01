@@ -2,14 +2,11 @@ import { describe, expect, it } from "bun:test";
 import type { FinanceData } from "@balebase/validators/finance";
 import { act } from "react";
 import { balebase } from "../balebase";
-import { PageRouteProvider } from "../routing/PageRoute";
-import { PageStack } from "../routing/PageStack";
 import type { Route } from "../routing/route";
 import { apiUrl } from "../shared/config";
 import { holdTimers, installDom } from "../testing/dom";
 import { IntersectionObserverFixture } from "../testing/intersectionObserver";
 import { visits } from "../testing/visits";
-import { financeRecordForPath } from "../workspace/workspacePaths";
 import { Finance } from "./Finance";
 import { syncPollMs } from "./financeConnectionActions";
 import { createFinanceDomHarness, isFeed } from "./financeDomFixture";
@@ -17,7 +14,7 @@ import {
   financeData as data,
   financeDomTransaction as transaction,
 } from "./financeFixture";
-import { useDiscardedFinance } from "./useRevokedFinanceCleanup";
+import { FinanceWorkspace } from "./financeWorkspaceFixture";
 
 const installed = installDom({
   url: "http://localhost:5173/finance",
@@ -40,45 +37,9 @@ const {
 } = finance;
 
 const scope = { organizationId: "organization", userId: "person" };
-/** Finance in the workspace at `route`; transaction paths name a record. */
-function Workspace({ route }: { route: Route }) {
-  const discardWhen = useDiscardedFinance(scope.userId, scope.organizationId);
-  return (
-    <PageRouteProvider
-      value={{
-        isShown: () => true,
-        navigate: () => undefined,
-        route,
-        stepBack: () => false,
-      }}
-    >
-      <PageStack
-        access=""
-        discardWhen={discardWhen}
-        pageFor={(pathname) => {
-          const record = financeRecordForPath(pathname);
-          return record
-            ? { kept: false, name: pathname }
-            : { kept: true, name: "/finance" };
-        }}
-        render={({ navigate, route: { pathname } }) =>
-          financeRecordForPath(pathname) ? (
-            <p>Record</p>
-          ) : (
-            <Finance
-              onNavigate={navigate}
-              opensByPayee={false}
-              opensPeriod="allTime"
-              pathname={pathname}
-              scope={scope}
-            />
-          )
-        }
-      />
-    </PageRouteProvider>
-  );
-}
-const section = (route: Route) => <Workspace route={route} />;
+const section = (route: Route) => (
+  <FinanceWorkspace record={<p>Record</p>} route={route} scope={scope} />
+);
 
 describe("Finance cache and access", () => {
   it("shows the saved copy when the server cannot be reached, and recovers", async () => {

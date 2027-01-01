@@ -32,6 +32,7 @@ import {
 import { ruleNameFits } from "./FinancePayeeList";
 import { TransactionSelectCheckbox } from "./FinanceTransactionSelection";
 import { formatMoney } from "./financeFormat";
+import type { Categorize } from "./financeOverviewHandlers";
 import { transactionTitle } from "./payeeGroups";
 
 export interface AnnotationHandlers {
@@ -42,11 +43,10 @@ export interface AnnotationHandlers {
     transaction: FinanceTransaction,
     input: FinanceTransactionAnnotation,
   ) => Promise<void>;
-  onCategorize: (
-    transaction: FinanceTransaction,
-    categoryId: string | null,
-  ) => Promise<void>;
+  onCategorize: Categorize;
   onSelectAnnotation: (transactionId: string) => void;
+  /** Newer data is loading: a note waits for it, so it replaces none unseen. */
+  refreshing?: boolean | undefined;
   /** Lists only transactions shown under a name; absent outside the list. */
   onFilterByName?: ((name: string) => void) | undefined;
   selectedTransactionId: string | undefined;
@@ -144,6 +144,7 @@ function TransactionRowContent({
   onNavigate,
   onOpen,
   onSelectAnnotation,
+  refreshing,
   select,
   selectedTransactionId,
   target,
@@ -197,7 +198,7 @@ function TransactionRowContent({
               !transaction.expenseCategoryId && "financeCategoryUnset",
             )}
             onChange={(event) =>
-              void onCategorize(transaction, event.target.value || null)
+              onCategorize([transaction], event.target.value || null)
             }
             value={transaction.expenseCategoryId ?? ""}
           >
@@ -227,7 +228,7 @@ function TransactionRowContent({
       <div className="financeTransactionActions">{menuButton}</div>
       {expanded && (
         <TransactionAnnotationForm
-          busy={busy}
+          busy={busy || Boolean(refreshing)}
           id={`annotation-${transaction.id}`}
           key={transaction.id}
           onClose={() => onSelectAnnotation(transaction.id)}

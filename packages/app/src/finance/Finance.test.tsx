@@ -66,6 +66,8 @@ function renderFinance(
     <FinanceView
       filters={initialFilters}
       loading={false}
+      categoriesSaved={async () => undefined}
+      categorizing={false}
       refreshing={false}
       loadError={options.loadError}
       savedCopy={undefined}
@@ -78,8 +80,7 @@ function renderFinance(
       error={options.error}
       notice={options.notice}
       onAnnotate={async () => undefined}
-      onCategorize={async () => undefined}
-      onCategorizeMany={async () => true}
+      onCategorize={() => undefined}
       onCreateRule={async () => true}
       onConnect={async () => undefined}
       onDeleteData={async () => undefined}

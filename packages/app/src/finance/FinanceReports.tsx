@@ -47,10 +47,13 @@ import { formatMoney } from "./financeFormat";
  * `category` the path opens. The period carries over between the two.
  */
 export function FinanceReports({
+  categorizing,
   category,
   onRefused,
   ...listing
 }: ReportCategoryProps & {
+  /** Category changes still being saved would be missing from totals. */
+  categorizing: boolean;
   category: ExpenseCategoryFilters | undefined;
   data: FinanceData;
   /** The report was refused: access ended. */
@@ -89,7 +92,7 @@ export function FinanceReports({
   }
   return (
     <ReportTotals
-      busy={listing.busy}
+      busy={listing.busy || categorizing}
       categories={listing.data.categories}
       controls={controls}
       invalid={invalid}

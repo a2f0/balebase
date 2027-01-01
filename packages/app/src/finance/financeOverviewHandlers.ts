@@ -5,22 +5,23 @@ import type {
 } from "@balebase/validators/finance";
 import type { CreateRule } from "./financeRuleAction";
 
+export type Categorize = (
+  transactions: FinanceTransaction[],
+  categoryId: string | null,
+) => void;
+
 /** What Finance's pages act with, and how its overview starts. */
 export interface OverviewHandlers {
   busy: boolean;
+  /** Waits for category changes to save; throws if some did not. */
+  categoriesSaved: () => Promise<void>;
   onCreateRule: CreateRule;
   onAnnotate: (
     transaction: FinanceTransaction,
     input: FinanceTransactionAnnotation,
   ) => Promise<void>;
-  onCategorize: (
-    transaction: FinanceTransaction,
-    categoryId: string | null,
-  ) => Promise<void>;
-  onCategorizeMany: (
-    transactions: FinanceTransaction[],
-    categoryId: string | null,
-  ) => Promise<boolean>;
+  /** Gives transactions one category (null clears it), in the background. */
+  onCategorize: Categorize;
   onConnect: () => Promise<void>;
   onDeleteData: (connection: FinanceConnection) => Promise<void>;
   onDisconnect: (connection: FinanceConnection) => Promise<void>;

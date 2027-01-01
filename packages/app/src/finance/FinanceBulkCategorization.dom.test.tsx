@@ -192,24 +192,24 @@ describe("Bulk categorization", () => {
     expect(categoryOf("Lunch")).toBe("");
   });
 
-  it("restores the rows and keeps the selection when saving fails", async () => {
-    respond((_url, init) =>
-      init?.method === "PUT"
-        ? Response.json(
-            { error: "Could not save categories." },
-            { status: 500 },
-          )
-        : Response.json(listing),
-    );
+  it("restores and names the rows when saving fails, and retries them", async () => {
+    const { saves } = serveCategories({ fail: (attempt) => attempt === 0 });
     await mountFinance();
     await check("Select Coffee");
     await check("Select Supplies");
     await setBulkCategory("meals");
+    expect(finance.container.textContent).toContain("Could not save.");
     expect(finance.container.textContent).toContain(
-      "Could not save categories.",
+      "Category not saved for Coffee and Supplies.",
     );
     expect(rows.map(({ id }) => categoryOf(id))).toEqual(["", "", "", ""]);
-    expect(checkedRows()).toEqual(["Coffee", "Supplies"]);
+
+    await click("Retry");
+    expect(saves).toEqual([
+      { categoryId: "meals", transactionIds: ["Coffee", "Supplies"] },
+    ]);
+    expect(categoryOf("Coffee")).toBe("meals");
+    expect(finance.container.textContent).not.toContain("Could not save.");
   });
 
   it("starts a new selection whichever control changes the filters", async () => {
@@ -245,10 +245,10 @@ describe("Bulk categorization", () => {
       await setBulkCategory("meals");
       expect(categoryOf("Coffee")).toBe("meals");
       // A load mid-save (here, leaving and coming back) reads the rows as the
-      // server has them now.
+      // server has them now; the change still on its way shows over them.
       await navigate("/finance/categories");
       await navigate("/finance");
-      expect(categoryOf("Coffee")).toBe("");
+      expect(categoryOf("Coffee")).toBe("meals");
       const before = server.loads;
       await act(async () => save.resolve());
       expect(server.loads).toBe(before + 1);
@@ -274,15 +274,17 @@ describe("Bulk categorization", () => {
     expect(categoryOf("Row 249")).toBe("meals");
     expect(categoryOf("Row 250")).toBe("");
     expect(categoryOf("Row 251")).toBe("");
-    expect(finance.container.textContent).toContain("252 selected");
+    expect(finance.container.textContent).toContain(
+      "Category not saved for Row 250 and Row 251.",
+    );
 
-    await setBulkCategory("meals");
+    await click("Retry");
     // The retry sends one request, for the refused rows only.
     expect(server.saves.slice(1)).toEqual([
       { categoryId: "meals", transactionIds: ["Row 250", "Row 251"] },
     ]);
     expect(categoryOf("Row 251")).toBe("meals");
-    expect(finance.container.textContent).not.toContain("252 selected");
+    expect(finance.container.textContent).not.toContain("Could not save.");
   });
 
   it("clears what is shown when a bulk save finds access gone", async () => {
@@ -304,59 +306,6 @@ describe("Bulk categorization", () => {
     await setBulkCategory("meals");
     expect(rowNames()).toEqual([]);
     expect(finance.container.textContent).toContain("Finance access required.");
-  });
-
-  it("holds bulk changes until a row's own category save finishes", async () => {
-    const save = Promise.withResolvers<void>();
-    let saved = false;
-    respond(async (_url, init) => {
-      if (init?.method === "PUT") {
-        await save.promise;
-        saved = true;
-        return Response.json({ expenseCategoryId: "meals" });
-      }
-      return Response.json({
-        ...listing,
-        transactions: listing.transactions.map((row) =>
-          saved && row.id === "Coffee"
-            ? { ...row, expenseCategoryId: "meals" }
-            : row,
-        ),
-      });
-    });
-    await mountFinance();
-    const select = finance.container.querySelector<HTMLSelectElement>(
-      '[aria-label="Expense category for Coffee"]',
-    );
-    if (!select) throw new Error("Missing category picker");
-    await act(async () => {
-      select.value = "meals";
-      select.dispatchEvent(
-        new dom.Event("change", { bubbles: true }) as unknown as Event,
-      );
-    });
-    expect(checkbox("Select all shown transactions").disabled).toBe(true);
-    expect(checkbox("Select Lunch").disabled).toBe(true);
-    await act(async () => save.resolve());
-    expect(checkbox("Select all shown transactions").disabled).toBe(false);
-    expect(categoryOf("Coffee")).toBe("meals");
-  });
-
-  it("holds every row's category picker until a bulk save finishes", async () => {
-    const save = Promise.withResolvers<void>();
-    serveCategories({ hold: save.promise });
-    await mountFinance();
-    await check("Select Coffee");
-    await setBulkCategory("meals");
-    const picker = (name: string) =>
-      finance.container.querySelector<HTMLSelectElement>(
-        `[aria-label="Expense category for ${name}"]`,
-      );
-    expect(picker("Lunch")?.disabled).toBe(true);
-    expect(checkbox("Select Lunch").disabled).toBe(true);
-    await act(async () => save.resolve());
-    expect(picker("Lunch")?.disabled).toBe(false);
-    expect(categoryOf("Coffee")).toBe("meals");
   });
 
   it("saves more than one request's worth of rows in batches", async () => {

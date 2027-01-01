@@ -19,12 +19,7 @@ import {
 /** What a report category's list reads and acts with. */
 export type ReportCategoryProps = Pick<
   OverviewHandlers,
-  | "busy"
-  | "onAnnotate"
-  | "onCategorize"
-  | "onCategorizeMany"
-  | "onCreateRule"
-  | "onNavigate"
+  "busy" | "onAnnotate" | "onCategorize" | "onCreateRule" | "onNavigate"
 > &
   Pick<
     FinanceListingState,
@@ -56,7 +51,6 @@ export function FinanceReportCategory({
   loading,
   onAnnotate,
   onCategorize,
-  onCategorizeMany,
   onCreateRule,
   onNavigate,
   onReload,
@@ -84,14 +78,13 @@ export function FinanceReportCategory({
       <FinanceSavedCopyBanner onReload={onReload} savedCopy={savedCopy} />
       <FinanceTransactionHistory
         accountName={undefined}
-        busy={busy || refreshing}
+        busy={busy}
         categories={categories}
         filters={filters}
         loadError={loadError}
         matching={matching}
         onAnnotate={onAnnotate}
         onCategorize={onCategorize}
-        onCategorizeMany={onCategorizeMany}
         onClearFilter={() => undefined}
         onCreateRule={onCreateRule}
         onFiltersChange={(next) => {
@@ -104,6 +97,7 @@ export function FinanceReportCategory({
         }}
         onNavigate={onNavigate}
         onReload={onReload}
+        refreshing={refreshing}
         report={{ range, title: categoryTitle(category, categories) }}
         saving={saving}
         visible={visible}

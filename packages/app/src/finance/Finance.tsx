@@ -15,7 +15,7 @@ import type {
   FinanceTransactionAnnotation,
 } from "@balebase/validators/finance";
 import type { FinancePeriod } from "@balebase/validators/rules";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { balebase } from "../balebase";
 import type { Navigate } from "../routing/route";
 import { AppLink } from "../shared/AppLink";
@@ -30,12 +30,14 @@ import {
   financePages,
   reportCategoryFiltersFor,
 } from "../workspace/workspacePaths";
+import type { CategoryQueue } from "./categoryQueue";
 import {
   FinanceAccounts,
   FinanceConnectionAlert,
   FinanceConnections,
 } from "./FinanceAccounts";
 import { FinanceCategories } from "./FinanceCategories";
+import { FinanceFailedCategories } from "./FinanceFailedCategories";
 import { FinanceReports } from "./FinanceReports";
 import { FinanceRules } from "./FinanceRules";
 import { FinanceSavedCopyBanner } from "./FinanceSavedCopyBanner";
@@ -43,10 +45,6 @@ import {
   FinanceTransactionHistory,
   financeLoadingLabel,
 } from "./FinanceTransactionHistory";
-import {
-  categorizeTransaction,
-  categorizeTransactions,
-} from "./financeCategorize";
 import {
   confirmDataDeletion,
   confirmDisconnect,
@@ -82,13 +80,19 @@ export function Finance({
 }) {
   const page = financePageFor(pathname);
   const reportCategory = reportCategoryFiltersFor(pathname);
-  const { load, onRefused, setData, onFiltersChange, ...listing } =
-    useFinanceData(
-      page === "overview" ? expenseCategoryFiltersFor(pathname) : null,
-      page === "overview" || reportCategory !== undefined,
-      scope,
-      opensPeriod,
-    );
+  const {
+    failedCategories,
+    load,
+    onRefused,
+    queue,
+    onFiltersChange,
+    ...listing
+  } = useFinanceData(
+    page === "overview" ? expenseCategoryFiltersFor(pathname) : null,
+    page === "overview" || reportCategory !== undefined,
+    scope,
+    opensPeriod,
+  );
   const { error, notice, run, setError, setNotice, ...action } = useAction(
     "Could not update finances.",
   );
@@ -98,61 +102,61 @@ export function Finance({
   latestLoad.current = load;
   const reloadLatest = useCallback(() => latestLoad.current(), []);
   const plaid = usePlaidConnect(reloadLatest, onRefused, setError, setNotice);
-  const actions = financeActions(reloadLatest, onRefused, run);
-  // A category save, a row's or a bulk one, holds every category control
-  // until it finishes, so two saves never land out of order.
-  const [categorizing, setCategorizing] = useState(false);
-  const busy = action.busy || plaid.busy || categorizing;
+  const actions = financeActions(queue, reloadLatest, onRefused, run);
+  // Stays connected once this page is gone, as saves go on without it.
+  useEffect(
+    () => queue.connect({ onRefused, reload: reloadLatest }),
+    [onRefused, queue, reloadLatest],
+  );
 
   return (
-    <FinanceView
-      busy={busy}
-      {...listing}
-      error={error}
-      notice={notice}
-      onAnnotate={actions.annotate}
-      onCreateRule={actions.createRule}
-      onCategorize={categorizeTransaction(
-        setData,
-        setError,
-        setCategorizing,
-        reloadLatest,
-        onRefused,
+    <>
+      {failedCategories && (
+        <FinanceFailedCategories failed={failedCategories} queue={queue} />
       )}
-      onCategorizeMany={categorizeTransactions(
-        setData,
-        setError,
-        setCategorizing,
-        reloadLatest,
-        onRefused,
-      )}
-      onConnect={plaid.connect}
-      onDeleteData={actions.deleteData}
-      onDisconnect={actions.disconnect}
-      onFiltersChange={(next) => {
-        onFiltersChange(next);
-        // Category filters live in the path so they can be bookmarked. On the
-        // list they refine it; from Categories they open it.
-        const path = financeOverviewPath(next);
-        if (path !== pathname)
-          onNavigate(path, { replace: page === "overview" });
-      }}
-      onNavigate={onNavigate}
-      onPeriodChange={(year) => onFiltersChange({ ...listing.filters, year })}
-      onRefused={onRefused}
-      // Category and rule saves on Categories reload once they finish, maybe
-      // after navigation: with the loader for the page shown by then.
-      onReload={reloadLatest}
-      onRepair={plaid.repair}
-      onSync={actions.sync}
-      opensByPayee={opensByPayee}
-      page={page}
-      reportCategory={reportCategory}
-    />
+      <FinanceView
+        busy={action.busy || plaid.busy}
+        categoriesSaved={queue.allSaved}
+        {...listing}
+        error={error}
+        notice={notice}
+        onAnnotate={actions.annotate}
+        onCreateRule={actions.createRule}
+        onCategorize={(transactions, categoryId) => {
+          setError(undefined);
+          const { loadError, refreshing, savedCopy } = listing;
+          const current = !(loadError || refreshing || savedCopy);
+          queue.choose(transactions, categoryId, current);
+        }}
+        onConnect={plaid.connect}
+        onDeleteData={actions.deleteData}
+        onDisconnect={actions.disconnect}
+        onFiltersChange={(next) => {
+          onFiltersChange(next);
+          // Category filters live in the path so they can be bookmarked. On the
+          // list they refine it; from Categories they open it.
+          const path = financeOverviewPath(next);
+          if (path !== pathname)
+            onNavigate(path, { replace: page === "overview" });
+        }}
+        onNavigate={onNavigate}
+        onPeriodChange={(year) => onFiltersChange({ ...listing.filters, year })}
+        onRefused={onRefused}
+        // Category and rule saves on Categories reload once they finish, maybe
+        // after navigation: with the loader for the page shown by then.
+        onReload={reloadLatest}
+        onRepair={plaid.repair}
+        onSync={actions.sync}
+        opensByPayee={opensByPayee}
+        page={page}
+        reportCategory={reportCategory}
+      />
+    </>
   );
 }
 
 function financeActions(
+  queue: CategoryQueue,
   load: () => Promise<void>,
   onRefused: (cause: unknown) => Promise<void>,
   runAction: ReturnType<typeof useAction>["run"],
@@ -207,7 +211,13 @@ function financeActions(
     },
     sync: (id: string) =>
       run(async () => syncNotice(await balebase().api.finance.startSync(id))),
-    createRule: createRuleAction(save),
+    createRule: createRuleAction(async (create) =>
+      save(async () => {
+        // A rule fills uncategorized transactions: as people left them.
+        await queue.allSaved();
+        return create();
+      }),
+    ),
   };
 }
 
@@ -285,6 +295,7 @@ export function FinanceView({
         {page === "rules" && (
           <FinanceRules
             categories={data?.categories}
+            categoriesSaved={handlers.categoriesSaved}
             onChanged={onReload}
             onNavigate={handlers.onNavigate}
             onRefused={handlers.onRefused}
@@ -341,8 +352,8 @@ function FinanceOverview({
   data,
   filters,
   loading,
-  refreshing,
   loadError,
+  refreshing,
   savedCopy,
   saving,
   visible,
@@ -393,15 +404,15 @@ function FinanceOverview({
         saving={saving}
         onLoadMore={onLoadMore}
         onReload={onReload}
-        busy={handlers.busy || refreshing}
+        busy={handlers.busy}
         categories={data?.categories ?? []}
         onAnnotate={handlers.onAnnotate}
         onCategorize={handlers.onCategorize}
-        onCategorizeMany={handlers.onCategorizeMany}
         onClearFilter={() => onFiltersChange({ ...filters, accountIds: [] })}
         onNavigate={handlers.onNavigate}
         onCreateRule={handlers.onCreateRule}
         matching={matching}
+        refreshing={refreshing}
         visible={visible}
       />
     </>

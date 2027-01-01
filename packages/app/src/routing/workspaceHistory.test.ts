@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { addNavigationGuard } from "../workspace/navigationGuard";
+import {
+  addNavigationGuard,
+  addWorkspaceGuard,
+} from "../workspace/navigationGuard";
 import type { Route } from "./route";
 import { createWorkspaceNavigation } from "./workspaceHistory";
 
@@ -278,13 +281,11 @@ describe("workspace navigation", () => {
     // Back three entries at once, past the workspace's first entry.
     browser.history.go(-3);
     await settle();
-    await settle();
     expect(browser.location.pathname).toBe("/welcome");
     expect(pages.at(-1)).toBe("/welcome");
 
     // The workspace knows where it is: Forward lands on its first entry.
     browser.history.go(1);
-    await settle();
     await settle();
     expect(browser.location.pathname).toBe("/");
     expect(pages.at(-1)).toBe("/");
@@ -338,6 +339,16 @@ describe("workspace navigation", () => {
     await settle();
     expect(browser.location.pathname).toBe("/activity");
     expect(pages.at(-1)).toBe("/activity");
+    navigation.dispose();
+  });
+
+  it("does not ask about background saves within the workspace", async () => {
+    const browser = fakeBrowser();
+    removals.push(addWorkspaceGuard(() => false));
+    const navigation = createWorkspaceNavigation(browser, () => undefined);
+    navigation.navigate("/activity");
+    await settle();
+    expect(browser.location.pathname).toBe("/activity");
     navigation.dispose();
   });
 });

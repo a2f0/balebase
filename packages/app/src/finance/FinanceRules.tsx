@@ -7,11 +7,14 @@ import { useFinanceSave } from "./financeSave";
 /** Finance's Rules tab: categorization rules and the form that adds them. */
 export function FinanceRules({
   categories,
+  categoriesSaved,
   onChanged,
   onNavigate,
   onRefused,
 }: {
   categories: ExpenseCategory[] | undefined;
+  /** Waits for category changes to save; throws if some did not. */
+  categoriesSaved: () => Promise<void>;
   onChanged: () => Promise<void>;
   onNavigate: (pathname: string) => void;
   /** A save or load was refused: access ended. */
@@ -45,6 +48,7 @@ export function FinanceRules({
         <FinanceCategoryRules
           busy={busy}
           categories={categories}
+          categoriesSaved={categoriesSaved}
           onRefused={onRefused}
           run={run}
         />

@@ -45,7 +45,9 @@ import { authCallbackUrl } from "./shared/config";
 import { useSession } from "./shared/useSession";
 import { capabilityGate } from "./workspace/capabilityGate";
 import {
+  currentLocation,
   guardWorkspaceChange,
+  openSessionPage,
   useDismissDialogsOnWorkspaceChange,
 } from "./workspace/navigationGuard";
 import {
@@ -302,7 +304,9 @@ function AuthenticatedWorkspace({
     session.user.id,
     workspace.activeOrganizationId,
   );
-  const addAccount = () => navigate(addAccountPath(currentLocation()));
+  // Signing in there changes the session; navigating asks about the rest.
+  const addAccount = () =>
+    openSessionPage((from) => navigate(addAccountPath(from)));
   const hasWorkspace = workspace.organizations.length > 0;
   const showContent =
     hasWorkspace ||
@@ -342,7 +346,7 @@ function AuthenticatedWorkspace({
               {showContent ? (
                 <WorkspacePages
                   access={access}
-                  addAccount={addAccount}
+                  addAccount={() => void addAccount()}
                   onSessionChanged={onSessionChanged}
                   user={session.user}
                   verificationNotice={verificationNotice}
@@ -479,10 +483,6 @@ async function resendVerification(email: string) {
       result.error.message ?? "Could not send verification email.",
     );
   }
-}
-
-function currentLocation() {
-  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
 }
 
 function AdminAccessDenied({ onNavigate }: { onNavigate: () => void }) {

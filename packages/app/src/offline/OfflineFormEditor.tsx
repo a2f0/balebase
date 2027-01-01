@@ -17,7 +17,7 @@ import {
 } from "@balebase/ui/react";
 import { formLimits } from "@balebase/validators/rules";
 import { useState } from "react";
-import { guardWorkspaceChange } from "../workspace/navigationGuard";
+import { canNavigate } from "../workspace/navigationGuard";
 import { formRunPath } from "../workspace/workspacePaths";
 import { OfflineIssueCreator, OfflineIssueList } from "./OfflineIssues";
 import { useOfflineAnswers } from "./useOfflineAnswers";
@@ -50,6 +50,11 @@ export function OfflineFormEditor({
     useOfflineAnswers(form, workspace.key);
   const writes = formWrites(workspace.jobs, form.id);
   const completed = form.status === "completed";
+  async function toggleIssue(itemId: string) {
+    // An issue being written asks before it closes.
+    if (await canNavigate())
+      setIssueItem(issueItem === itemId ? undefined : itemId);
+  }
   return (
     <PageSection title={`Questions · v${form.template.version}`}>
       {error && (
@@ -89,13 +94,7 @@ export function OfflineFormEditor({
                 answer={own(form.replaced, item.id)}
                 responseType={item.responseType}
               />
-              <Button
-                onClick={() =>
-                  void guardWorkspaceChange(async () =>
-                    setIssueItem(issueItem === item.id ? undefined : item.id),
-                  )()
-                }
-              >
+              <Button onClick={() => void toggleIssue(item.id)}>
                 Raise issue
               </Button>
               {issueItem === item.id && (

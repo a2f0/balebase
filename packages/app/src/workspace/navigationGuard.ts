@@ -3,14 +3,18 @@ import { useEffect, useRef } from "react";
 
 type NavigationGuard = () => boolean | Promise<boolean>;
 const guards = new Set<NavigationGuard>();
-let pendingCheck: Promise<boolean> | undefined;
+/** Asked only before the account or organization changes. */
+const workspaceGuards = new Set<NavigationGuard>();
+const pendingChecks = new Map<ReadonlySet<NavigationGuard>, Promise<boolean>>();
 
 /** Guards session changes before their API calls can replace the workspace. */
 export function guardWorkspaceChange<Args extends unknown[]>(
   action: (...args: Args) => Promise<void>,
 ) {
   return async (...args: Args) => {
-    if (await canNavigate()) await action(...args);
+    // Last, the guards that answer for what an editor holds by then.
+    if ((await canLeaveWorkspace()) && (await canNavigate()))
+      await action(...args);
   };
 }
 
@@ -57,28 +61,62 @@ export function addNavigationGuard(guard: NavigationGuard) {
   };
 }
 
+/**
+ * Lets background saves finish before the session they belong to changes;
+ * moving between pages does not wait for them.
+ */
+export function addWorkspaceGuard(guard: NavigationGuard) {
+  workspaceGuards.add(guard);
+  return () => {
+    workspaceGuards.delete(guard);
+  };
+}
+
+/** Whether background saves for this session are done, or may be given up. */
+export function canLeaveWorkspace() {
+  return ask(workspaceGuards);
+}
+
+/**
+ * Opens a page that can change the session, such as adding an account, once
+ * background saves allow it; not if the person has moved on meanwhile, as
+ * another click may have them.
+ */
+export async function openSessionPage(open: (from: string) => void) {
+  const from = currentLocation();
+  if ((await canLeaveWorkspace()) && currentLocation() === from) open(from);
+}
+
+/** The page shown, as the path to come back to it by. */
+export function currentLocation() {
+  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
+}
+
 export function navigationGuarded() {
   return guards.size > 0;
 }
 
-/**
- * Asks each guard in turn whether the workspace may navigate. Overlapping
- * requests share one answer, so they never stack a second dialog.
- */
+/** Whether the workspace may navigate. */
 export function canNavigate() {
-  if (!pendingCheck) {
-    const check = askGuards();
-    const settle = () => {
-      if (pendingCheck === check) pendingCheck = undefined;
-    };
-    pendingCheck = check;
-    check.then(settle, settle);
-  }
-  return pendingCheck;
+  return ask(guards);
 }
 
-async function askGuards() {
-  for (const guard of [...guards]) {
+/**
+ * Asks each guard in turn. Overlapping requests share one answer, so they
+ * never stack a second dialog.
+ */
+function ask(asked: ReadonlySet<NavigationGuard>) {
+  const pending = pendingChecks.get(asked);
+  if (pending) return pending;
+  const check = askEach(asked);
+  const settle = () => pendingChecks.delete(asked);
+  pendingChecks.set(asked, check);
+  check.then(settle, settle);
+  return check;
+}
+
+async function askEach(asked: ReadonlySet<NavigationGuard>) {
+  for (const guard of [...asked]) {
     if (!(await guard())) return false;
   }
   return true;

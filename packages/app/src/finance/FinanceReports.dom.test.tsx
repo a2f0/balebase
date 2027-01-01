@@ -62,10 +62,11 @@ function respondWithReport() {
     }
     if (init?.method === "PUT") {
       await saving;
-      const { categoryId } = JSON.parse(String(init.body));
-      const id = url.pathname.split("/").at(-2);
+      const { categoryId, transactionIds } = JSON.parse(String(init.body));
       transactions = transactions.map((row) =>
-        row.id === id ? { ...row, expenseCategoryId: categoryId } : row,
+        transactionIds.includes(row.id)
+          ? { ...row, expenseCategoryId: categoryId }
+          : row,
       );
       return Response.json({ expenseCategoryId: categoryId });
     }

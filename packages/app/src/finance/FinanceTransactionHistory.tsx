@@ -42,12 +42,6 @@ import {
 import { groupByPayee, type PayeeGroup, type PayeeSort } from "./payeeGroups";
 import { initialFilters } from "./useFinanceData";
 
-/** Gives several transactions one category; true once it is saved. */
-type CategorizeMany = (
-  transactions: FinanceTransaction[],
-  categoryId: string | null,
-) => Promise<boolean>;
-
 type HistoryProps = Omit<
   AnnotationHandlers,
   "onFilterByName" | "onSelectAnnotation" | "selectedTransactionId"
@@ -66,7 +60,6 @@ type HistoryProps = Omit<
   matching: FinanceTransaction[] | undefined;
   /** How many rows (transactions or payees) to show; the end shows more. */
   visible: number;
-  onCategorizeMany: CategorizeMany;
   onClearFilter: () => void;
   filters: FinanceFilters;
   onFiltersChange: (filters: FinanceFilters) => void;
@@ -215,7 +208,6 @@ function TransactionResults({
   filters,
   loadError,
   listing,
-  onCategorizeMany,
   onFiltersChange,
   onLoadMore,
   onReload,
@@ -245,7 +237,6 @@ function TransactionResults({
         <FinancePayeeList
           {...handlers}
           matching={matching ?? []}
-          onCategorizeMany={onCategorizeMany}
           onSelect={(name) => {
             listing.setView("list");
             onFiltersChange({ ...filters, name });
@@ -257,7 +248,6 @@ function TransactionResults({
         <TransactionContent
           empty={emptyListing(filters, listing.search, Boolean(report))}
           loadingLabel={financeLoadingLabel(saving)}
-          onCategorizeMany={onCategorizeMany}
           onFilterByName={(name) => onFiltersChange({ ...filters, name })}
           onSelectAnnotation={(transactionId) =>
             setSelectedTransactionId((current) =>
@@ -439,14 +429,12 @@ function CategoryFilterNotice({
 function TransactionContent({
   empty,
   loadingLabel,
-  onCategorizeMany,
   selection,
   transactions,
   ...handlers
 }: AnnotationHandlers & {
   empty: EmptyListing;
   loadingLabel: string;
-  onCategorizeMany: CategorizeMany;
   selection: TransactionSelection;
   transactions: FinanceTransaction[] | undefined;
 }) {
@@ -466,7 +454,7 @@ function TransactionContent({
         <TransactionSelectionBar
           busy={handlers.busy}
           categories={handlers.categories}
-          onCategorize={onCategorizeMany}
+          onCategorize={handlers.onCategorize}
           selection={selection}
         />
       )}

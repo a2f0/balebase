@@ -41,11 +41,14 @@ import { RuleMatchTypeField, ruleMatchTypeLabels } from "./RuleMatchTypeField";
 export function FinanceCategoryRules({
   busy,
   categories,
+  categoriesSaved,
   onRefused,
   run,
 }: {
   busy: boolean;
   categories: ExpenseCategory[];
+  /** Waits for category changes to save; throws if some did not. */
+  categoriesSaved: () => Promise<void>;
   /** Loading the rules was refused: access ended. */
   onRefused: (cause: unknown) => Promise<void>;
   run: RunChange;
@@ -85,10 +88,16 @@ export function FinanceCategoryRules({
       await rules.reload();
       return message;
     });
+  // Filling uncategorized transactions starts from how people left them.
+  const fill: RunChange = (work) =>
+    change(async () => {
+      await categoriesSaved();
+      return work();
+    });
   return (
     <>
       {categories.length > 0 && (
-        <AddRuleForm busy={busy} categories={categories} run={change} />
+        <AddRuleForm busy={busy} categories={categories} run={fill} />
       )}
       <PageSection
         actions={
@@ -116,6 +125,7 @@ export function FinanceCategoryRules({
         <RuleList
           busy={busy}
           categories={categories}
+          fill={fill}
           rules={rules.data}
           run={change}
         />
@@ -273,11 +283,13 @@ function AddRuleForm({
 function RuleList({
   busy,
   categories,
+  fill,
   rules,
   run,
 }: {
   busy: boolean;
   categories: ExpenseCategory[];
+  fill: RunChange;
   rules: CategorizationRule[] | undefined;
   run: RunChange;
 }) {
@@ -298,6 +310,7 @@ function RuleList({
             categories={categories}
             key={rule.id}
             rule={rule}
+            fill={fill}
             run={run}
           />
         ))}
@@ -313,11 +326,13 @@ function RuleList({
 function RuleRow({
   busy,
   categories,
+  fill,
   rule,
   run,
 }: {
   busy: boolean;
   categories: ExpenseCategory[];
+  fill: RunChange;
   rule: CategorizationRule;
   run: RunChange;
 }) {
@@ -346,7 +361,7 @@ function RuleRow({
     );
   }
   const apply = () =>
-    run(async () => {
+    fill(async () => {
       const { applied } = await balebase().api.finance.applyCategorizationRule(
         rule.id,
       );
